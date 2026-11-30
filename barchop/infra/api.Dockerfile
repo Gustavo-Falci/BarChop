@@ -10,7 +10,7 @@
 # Debian e não Alpine, como sempre foi (o motor do Prisma 5 pedia glibc;
 # o 7 não pede mais, e trocar de base não é assunto desta imagem).
 # Node ≥ 22.12 porque o pg-boss é ESM e a API é CJS (require(esm)).
-FROM node:26-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1 AS base
+FROM node:26-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9 AS base
 RUN apt-get update \
   && apt-get install -y --no-install-recommends openssl ca-certificates \
   && rm -rf /var/lib/apt/lists/*

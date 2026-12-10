@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { criarApiClientFalso } from "@barchop/api-client";
 import { DetalheDoAgendamento } from "../../../src/telas/painel/DetalheDoAgendamento";
 import { navegacaoFalsa } from "../../ajudantes/navegacao";
@@ -54,8 +54,15 @@ function semear() {
 
 describe("detalhe do agendamento no celular", () => {
   beforeEach(() => {
+    // Relógio parado antes de 08/12: com o de verdade, o agendamento vira passado.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-01T10:00:00-03:00"));
     localStorage.clear();
     navegacaoFalsa.redefinir({ pathname: "/painel/agendamentos/a1", params: { id: "a1" } });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("Mudar horário entra na lista de ações, antes de Marcar falta", async () => {

@@ -23,6 +23,8 @@ function comAgendamento(
   opcoes: { papel?: "dono" | "profissional"; limite?: string; servicos?: (typeof CORTE)[]; horaFim?: string } = {}
 ) {
   return criarApiClientFalso({
+    // Fixo: com o relógio de verdade o agendamento de 08/12 vira passado.
+    hoje: "2026-12-08",
     papel: opcoes.papel ?? "dono",
     servicos: [
       { id: "s1", nome: "Corte", duracaoMinutos: 30, preco: "30.00", ativo: true, categoria: null, descricao: null, fotoUrl: null },

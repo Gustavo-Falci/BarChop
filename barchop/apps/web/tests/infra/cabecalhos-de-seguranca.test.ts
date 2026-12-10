@@ -160,4 +160,13 @@ describe("borda", () => {
     expect(caddyfile()).toMatch(/@otimizador path \/_next\/image\*/);
     expect(caddyfile()).toMatch(/respond @otimizador 404/);
   });
+
+  it("o log de acesso não grava o token do lembrete que volta na resposta", () => {
+    // O proxy.ts reescreve /lembrete/<token> pra /<slug>/lembrete/<token>,
+    // e o Next devolve o caminho reescrito nesses dois cabeçalhos. O
+    // filtro do request>uri não alcança a resposta: o token ia inteiro
+    // pro log (achado em 10/12/2026, no deploy do #455).
+    expect(caddyfile()).toMatch(/resp_headers>X-Middleware-Rewrite delete/);
+    expect(caddyfile()).toMatch(/resp_headers>X-Nextjs-Rewritten-Path delete/);
+  });
 });

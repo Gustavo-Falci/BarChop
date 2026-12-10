@@ -1,4 +1,5 @@
 import { prisma } from "@barchop/database";
+import { pedirConferenciaDaAgenda } from "../lib/agenda-cheia-avisos";
 import { ErroHttp, naoEncontrado } from "../lib/erro-http";
 import { ErroDeNegocio } from "../lib/erro-negocio";
 import { dataParaDate, dateParaData, dateParaHora, horaParaDate } from "../lib/horas";
@@ -146,6 +147,9 @@ export function registrarRotasBloqueios(app: App): void {
         motivo: motivo?.trim() || null,
       },
     });
+    // A lotação "parada" (plano agenda-cheia-lotacao-parada): a folga
+    // enche a agenda sem agendamento mudar.
+    await pedirConferenciaDaAgenda({ fila: app.fila, log: request.log }, membro.barbeariaId);
 
     return reply.code(201).send(serializarBloqueio(bloqueio));
   });
@@ -163,6 +167,7 @@ export function registrarRotasBloqueios(app: App): void {
       },
     });
     if (apagados.count === 0) throw naoEncontrado();
+    await pedirConferenciaDaAgenda({ fila: app.fila, log: request.log }, membro.barbeariaId);
 
     return reply.code(204).send();
   });

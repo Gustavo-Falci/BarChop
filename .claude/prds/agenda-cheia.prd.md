@@ -61,9 +61,9 @@ We'll know we're right when **o aviso aparece sempre que o link não oferece nen
 
 ## Open Questions
 - [x] Quanto tempo depois do agendamento que lotou o e-mail pode chegar? Na hora: a conferência roda na fila logo depois do agendamento (decisão do dono, 27/11).
-- [ ] A lotação que acontece "parada", sem ninguém agendar (o dono fecha um dia, uma folga entra), também avisa? Fora do marco 2: a conferência só roda quando um agendamento muda. Decidir depois de ver o aviso em uso.
+- [x] A lotação que acontece "parada", sem ninguém agendar (o dono fecha um dia, uma folga entra), também avisa? **Decidido em 10/12/2026: avisa.** As rotas de configuração (horário de funcionamento, data especial, folga, equipe, serviços e regras de agendamento) pedem a mesma conferência, e uma varredura de hora em hora (7h às 22h) pega o tempo passando. Plano: `.claude/plans/agenda-cheia-lotacao-parada.plan.md`.
 - [x] Profissional sem e-mail cadastrado: recebe só o sininho (o e-mail do profissional é opcional no banco). Fechada no plano do marco 3.
-- [ ] O dono que também atende recebe os dois avisos (o da barbearia e o da agenda dele) no mesmo dia? Proposta do plano do marco 3: quando a barbearia lota, o dono recebe só o da barbearia; se só a agenda dele lota, recebe o de profissional. Validar com o dono.
+- [x] O dono que também atende recebe os dois avisos (o da barbearia e o da agenda dele) no mesmo dia? **Decidido em 10/12/2026: não.** Fica a regra do marco 3: quando a barbearia inteira lota (contando a agenda do dono), ele recebe só o aviso da barbearia; se só a agenda dele lota, recebe o de profissional.
 
 ## Risks
 | Risk | Likelihood | Impact | Mitigation |

@@ -1,4 +1,5 @@
 import { prisma } from "@barchop/database";
+import { pedirConferenciaDaAgenda } from "../lib/agenda-cheia-avisos";
 import { marcarAreas } from "../lib/areas";
 import { ErroDeNegocio } from "../lib/erro-negocio";
 import { naoEncontrado } from "../lib/erro-http";
@@ -213,6 +214,9 @@ export function registrarRotasHorarios(app: App): void {
 
       // Salvar a semana decide Horários, mesmo sem mudar nada (painel v2).
       await marcarAreas(barbeariaId, ["horarios"]);
+      // A lotação "parada" (plano agenda-cheia-lotacao-parada): fechar um
+      // dia da semana enche a agenda sem agendamento mudar.
+      await pedirConferenciaDaAgenda({ fila: app.fila, log: request.log }, barbeariaId);
 
       return { horarios: completarSemana(gravados) };
     }
@@ -283,6 +287,7 @@ export function registrarRotasHorarios(app: App): void {
           ).length;
 
       await marcarAreas(barbeariaId, ["horarios"]);
+      await pedirConferenciaDaAgenda({ fila: app.fila, log: request.log }, barbeariaId);
 
       return { excecao: serializarExcecao(excecao), foraDoHorario };
     }
@@ -302,6 +307,7 @@ export function registrarRotasHorarios(app: App): void {
         where: { barbeariaId: request.user.barbeariaId, data },
       });
       if (count === 0) throw naoEncontrado("não há exceção nessa data");
+      await pedirConferenciaDaAgenda({ fila: app.fila, log: request.log }, request.user.barbeariaId);
       return reply.code(204).send();
     }
   );

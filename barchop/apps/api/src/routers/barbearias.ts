@@ -23,6 +23,7 @@ import {
   juntarAreas,
   normalizarAparencia,
 } from "@barchop/formato";
+import { pedirConferenciaDaAgenda } from "../lib/agenda-cheia-avisos";
 import { conflito } from "../lib/erro-http";
 import { foraDoLink } from "../lib/assinatura";
 import { PODE_ATENDER } from "../lib/disponibilidade";
@@ -98,6 +99,17 @@ const corpoPatchBarbearia = {
     prazoCancelarHoras: { type: "integer", enum: [...PRAZOS_HORAS] },
   },
 } as const;
+
+// As regras que entram na grade de horários do link (lib/regras.ts). Os
+// prazos de remarcar e cancelar não mudam o que o link oferece.
+const REGRAS_DA_LOTACAO = [
+  "intervaloMinutos",
+  "antecedenciaMinutos",
+  "aceitaMesmoDia",
+  "janelaDias",
+  "cabeAntesDeFechar",
+  "logoDepoisDoAnterior",
+] as const;
 
 // A Aparência inteira, como a tela manda: todo campo obrigatório e nada
 // a mais. As cores vão parar num <style> da página pública, então o hex
@@ -195,6 +207,11 @@ export function registrarRotasBarbeariasProtegidas(app: App): void {
       // agendamentos que entraram com ele desligado ganham o lembrete.
       if (!antes.lembreteAtivo && barbearia.lembreteAtivo) {
         await enfileirarLembretesFuturos({ fila: app.fila, log: request.log }, barbearia.id);
+      }
+      // A lotação "parada" (plano agenda-cheia-lotacao-parada): a regra
+      // que muda a grade muda os horários do link sem agendamento mudar.
+      if (REGRAS_DA_LOTACAO.some((campo) => request.body[campo] !== undefined)) {
+        await pedirConferenciaDaAgenda({ fila: app.fila, log: request.log }, barbearia.id);
       }
 
       return serializarBarbeariaDoPainel(barbearia, app.armazenamento.urlPublica);

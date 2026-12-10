@@ -1,5 +1,6 @@
 import { prisma } from "@barchop/database";
 import { CATEGORIAS_DE_SERVICO } from "@barchop/formato";
+import { pedirConferenciaDaAgenda } from "../lib/agenda-cheia-avisos";
 import { corpoDaOrdem, garantirMesmoConjunto, ordemNaPosicao } from "../lib/ordem";
 import { PADRAO_PRECO, PADRAO_SLUG, PADRAO_UUID } from "../lib/padroes";
 import { serializarServico } from "../lib/serializar";
@@ -126,6 +127,9 @@ export function registrarRotasServicos(app: App): void {
           descricao: limparTextoOpcional(request.body.descricao) ?? null,
         },
       });
+      // A lotação "parada" (plano agenda-cheia-lotacao-parada): o serviço
+      // novo, mais curto ou desativado muda os horários do link.
+      await pedirConferenciaDaAgenda({ fila: app.fila, log: request.log }, request.user.barbeariaId);
 
       return reply.code(201).send(serializarServico(servico, app.armazenamento.urlPublica));
     }
@@ -149,6 +153,10 @@ export function registrarRotasServicos(app: App): void {
           descricao: limparTextoOpcional(request.body.descricao),
         },
       });
+      // Nome, preço, categoria e descrição não mudam os horários.
+      if (request.body.ativo !== undefined || request.body.duracaoMinutos !== undefined) {
+        await pedirConferenciaDaAgenda({ fila: app.fila, log: request.log }, request.user.barbeariaId);
+      }
 
       return serializarServico(servico, app.armazenamento.urlPublica);
     }
@@ -165,6 +173,7 @@ export function registrarRotasServicos(app: App): void {
         where: { id: request.params.id, barbeariaId: request.user.barbeariaId },
         data: { ativo: false },
       });
+      await pedirConferenciaDaAgenda({ fila: app.fila, log: request.log }, request.user.barbeariaId);
 
       return serializarServico(servico, app.armazenamento.urlPublica);
     }

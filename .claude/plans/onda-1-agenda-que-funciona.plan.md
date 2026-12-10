@@ -4,7 +4,46 @@
 **Selected Milestone**: 1 — Onda 1 — Agenda que funciona (MVP + piloto)
 **Complexity**: Large
 
-## RETOMAR AQUI (2026-11-28 — login do suporte consertado, #449 no ar) — vale mais que as seções abaixo
+## RETOMAR AQUI (2026-12-10 — Dependabot zerado, CI verde, log do caddy sem token) — vale mais que as seções abaixo
+
+**Estado:**
+- **`main` = merge deste PR de docs** (antes `87e5c9a`, #460). **Produção = `87e5c9a`**: API, web e migrar pelo dono em 10/12 (sem migração), e o caddy recriado depois. Conferido por curl e no log. Nada pede deploy.
+- **Nenhum PR aberto.** Branches: `main`, `origin/expo-58` (mergeado) e `origin/midia-instagram` (NÃO mergeado, não tocar).
+
+**Feito em 10/12:**
+- **#456, CI da main verde de novo.** Três motivos, um commit cada:
+  - `cross-spawn@7.0.6` (1 crítico e 2 altos, só de Windows) chegava na produção por `@prisma/client > prisma > @prisma/dev > foreground-child`. Override `cross-spawn@<7.1.2` → `^7.1.2` no `package.json`; sai quando o prisma subir sozinho.
+  - Três arquivos de teste com agendamento "no futuro" fixo em 08/12/2026 viraram bomba em 09/12: `servicos-do-agendamento.test.ts` (api-client, agora com `hoje` na semente do dublê), `mudar-horario.test.tsx` e `detalhe-do-agendamento-no-celular.test.tsx` (web, agora com `vi.useFakeTimers({ toFake: ["Date"] })`).
+- **Dependabot, um por vez:**
+  - #432 caddy (digest do builder);
+  - #455 grupo produção (Next 16.5, pg-boss 12.41, rate-limit 11.3, aws-sdk, jwt, expo 58.1);
+  - #457 grupo desenvolvimento (substituiu o #454);
+  - #436 dotenv 18 (tirou preload e `.env.vault`, que não usamos);
+  - #435 jest-dom 8 (exige vitest 5);
+  - #437 eslint 10;
+  - #451 o Dependabot fechou (node em dia).
+- **#458:** `@eslint/js` 10. O recomendado novo liga o `no-useless-assignment`: 2 valores iniciais nunca lidos (`apps/api/tests/global-setup.ts` e `apps/web/src/site/cena/podeTer3D.ts`).
+- **#459:** patches do Expo pedidos pelo `expo install --check` (expo 58.1.2, react-native 0.88.2, expo-status-bar 58.0.6). Saiu o `ws@7` do mobile: a auditoria não acusa mais nada alto nem crítico.
+- **#460, segurança:** o log de acesso do caddy gravava o token do lembrete inteiro. O `request>uri` já saía com `***`, mas o Next devolve o caminho reescrito no `X-Middleware-Rewrite` e no `X-Nextjs-Rewritten-Path` da resposta. Agora o `log_sem_token` apaga os dois (`delete`, porque o valor de cabeçalho é lista). Conferido na VM: 0 linhas com os cabeçalhos.
+
+**Lições:**
+- **Datas fixas "no futuro" em teste viram bomba.** Relógio parado (`useFakeTimers` só no `Date`) ou `hoje` na semente do dublê.
+- **O CI não roda `next build`.** Minor do Next: buildar local antes do merge.
+- **Dependabot sem conflito não refaz o PR sozinho.** Pra o CI rodar em cima da main nova: comentar `@dependabot rebase`. Com conflito ele refaz, ou fecha e abre outro.
+- **Deploy do caddy:**
+  - O `Caddyfile` é montado como arquivo único. Depois do `git pull` o contêiner segue vendo o arquivo velho: `caddy reload` não basta, precisa de `up -d --force-recreate caddy`.
+  - `docker compose run caddy ...` sem `--no-deps` recria a API e o web junto.
+- **`gh` no PC do trabalho:** a conta ativa voltou sozinha pra `Gustavo-FAC` e o push deu 403. `gh auth switch -u Gustavo-Falci`.
+
+**Ao retomar:**
+1. Nada em andamento. Continuam valendo os itens de 28/11 e 27/11 (abaixo):
+   - `trocar-senha-suporte` (opcional);
+   - questões abertas da agenda cheia;
+   - ícone da aba, só se alguém reclamar;
+   - cópia do backup fora da VM (PC de casa);
+   - limpeza do volume do Postgres 18 (já passou de 03/12).
+
+## RETOMAR AQUI (2026-11-28 — login do suporte consertado, #449 no ar) — histórico
 
 **Estado:**
 - **`main` = merge deste PR de docs** (antes `3cd3b42`, #449). **Produção = main `3cd3b42`** (deploy do web pelo dono em 28/11, conferido: funcionou). Nada pede deploy.

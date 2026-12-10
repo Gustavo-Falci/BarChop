@@ -4,11 +4,14 @@ import { buildApp } from "../../src/app";
 import {
   conferirAgendaCheia,
   CRON_DA_AGENDA_CHEIA,
+  CRON_DA_VARREDURA,
   limparAgendasQueVagaram,
   pedirConferenciaDaAgenda,
   registrarAgendaCheia,
   TRABALHO_AGENDA_CHEIA,
   TRABALHO_LIMPAR_AGENDAS_CHEIAS,
+  TRABALHO_VARRER_AGENDAS_CHEIAS,
+  varrerAgendasCheias,
 } from "../../src/lib/agenda-cheia-avisos";
 import { canalDeMemoria, type CanalDeMensagem, type CanalDeMemoria } from "../../src/lib/canal";
 import { filaDeMemoria } from "../../src/lib/fila";
@@ -241,6 +244,70 @@ describe("limparAgendasQueVagaram (00:05)", () => {
   });
 });
 
+// A lotação "parada" que vem só do tempo (plano agenda-cheia-lotacao-parada,
+// PR 2): ninguém mexe em nada, os últimos horários de hoje passam e a
+// agenda fica cheia. A varredura de hora em hora confere toda barbearia
+// com limite de dias, com as mesmas regras de repetição da conferência.
+describe("varrerAgendasCheias (de hora em hora, 7h às 22h)", () => {
+  // Hoje fica com 09:15 às 10:00 livre (cabe o Corte de 45 min); o resto
+  // da janela, cheio.
+  async function soHojeComVaga(sufixo = "um") {
+    const { agenda } = await preparar(sufixo);
+    await encher(agenda, { exceto: { dia: dataParaDate(HOJE), ate: "09:15" } });
+    return agenda;
+  }
+  const AS_11H = instanteNaBarbearia(HOJE, "11:00");
+
+  it("o horário livre de hoje passou: a varredura avisa", async () => {
+    const agenda = await soHojeComVaga();
+    const canal = canalDeMemoria();
+    await varrerAgendasCheias({ canal, log: silencioso(), agora: AGORA });
+    expect(canal.enviadas).toHaveLength(0);
+
+    await varrerAgendasCheias({ canal, log: silencioso(), agora: AS_11H });
+
+    expect(await sininhos(agenda.barbeiroId)).toHaveLength(1);
+    expect(canal.enviadas.filter((e) => e.para === "um@exemplo.com")).toHaveLength(1);
+    const barbearia = await prisma.barbearia.findUniqueOrThrow({ where: { id: agenda.barbeariaId } });
+    expect(barbearia.agendaCheiaDesde).toEqual(AS_11H);
+  });
+
+  it("varrer de novo com a agenda ainda cheia não repete", async () => {
+    const agenda = await soHojeComVaga();
+    const canal = canalDeMemoria();
+
+    await varrerAgendasCheias({ canal, log: silencioso(), agora: AS_11H });
+    await varrerAgendasCheias({ canal, log: silencioso(), agora: new Date(AS_11H.getTime() + 60 * 60_000) });
+
+    expect(await sininhos(agenda.barbeiroId)).toHaveLength(1);
+  });
+
+  it("barbearia sem limite de dias não é avisada", async () => {
+    const agenda = await soHojeComVaga();
+    await prisma.barbearia.update({ where: { id: agenda.barbeariaId }, data: { janelaDias: null } });
+    const canal = canalDeMemoria();
+
+    await varrerAgendasCheias({ canal, log: silencioso(), agora: AS_11H });
+
+    expect(await sininhos(agenda.barbeiroId)).toHaveLength(0);
+  });
+
+  it("confere todas: a segunda barbearia também é avisada", async () => {
+    const uma = await soHojeComVaga("uma");
+    const outra = await soHojeComVaga("outra");
+    const canal = canalDeMemoria();
+
+    await varrerAgendasCheias({ canal, log: silencioso(), agora: AS_11H });
+
+    expect(await sininhos(uma.barbeiroId)).toHaveLength(1);
+    expect(await sininhos(outra.barbeiroId)).toHaveLength(1);
+  });
+
+  it("roda de hora em hora, das 7h às 22h (no fuso da barbearia)", () => {
+    expect(CRON_DA_VARREDURA).toBe("10 7-22 * * *");
+  });
+});
+
 describe("na fila", () => {
   it("pedirConferenciaDaAgenda enfileira a conferência da barbearia, sem chave", async () => {
     const fila = filaDeMemoria();
@@ -271,7 +338,10 @@ describe("na fila", () => {
     await registrarAgendaCheia(fila, { canal: canalDeMemoria(), log: silencioso() });
 
     expect(CRON_DA_AGENDA_CHEIA).toBe("5 0 * * *");
-    expect(fila.repeticoes).toEqual([{ trabalho: TRABALHO_LIMPAR_AGENDAS_CHEIAS, cron: CRON_DA_AGENDA_CHEIA }]);
+    expect(fila.repeticoes).toEqual([
+      { trabalho: TRABALHO_LIMPAR_AGENDAS_CHEIAS, cron: CRON_DA_AGENDA_CHEIA },
+      { trabalho: TRABALHO_VARRER_AGENDAS_CHEIAS, cron: CRON_DA_VARREDURA },
+    ]);
   });
 
   it("o trabalho da fila confere a barbearia que veio nos dados", async () => {

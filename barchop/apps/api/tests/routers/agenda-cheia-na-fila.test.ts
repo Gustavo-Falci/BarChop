@@ -28,6 +28,8 @@ function esvaziarFila(app: App) {
 async function cenario() {
   const app = buildApp();
   const agenda = await prepararAgenda(app);
+  // Salvar o horário e criar o serviço já pedem a conferência.
+  esvaziarFila(app);
   return { app, agenda };
 }
 

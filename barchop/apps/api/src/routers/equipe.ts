@@ -10,6 +10,7 @@ import {
   planejarInclusao,
   type Inclusao,
 } from "../lib/assinatura";
+import { pedirConferenciaDaAgenda } from "../lib/agenda-cheia-avisos";
 import { enviarConvite } from "../lib/convite";
 import { ErroHttp, naoEncontrado } from "../lib/erro-http";
 import { INCLUIR_PAUSAS } from "../lib/disponibilidade";
@@ -271,6 +272,12 @@ function tiraUmDono(corpo: { papel?: string; ativo?: boolean }): boolean {
   return (corpo.papel !== undefined && corpo.papel !== "dono") || corpo.ativo === false;
 }
 
+// Quem atende, e se está ativo, muda os horários do link; nome, telefone
+// e permissões não (plano agenda-cheia-lotacao-parada).
+function mexeNaLotacao(corpo: { papel?: string; ativo?: boolean; atende?: boolean }): boolean {
+  return corpo.papel !== undefined || corpo.ativo !== undefined || corpo.atende !== undefined;
+}
+
 // Quem conta no limite do plano: ativo, dono ou profissional. A
 // recepção não conta (lib/assinatura.ts).
 function contaNoPlano(membro: { ativo?: boolean; papel?: string }): boolean {
@@ -413,6 +420,9 @@ export function registrarRotasEquipe(app: App, limites: LimitesDaEquipe): void {
       }
 
       await enviarConvite(app, request, { email, barbeariaId: membro.barbeariaId });
+      // A lotação "parada" (plano agenda-cheia-lotacao-parada): alguém
+      // novo no link abre horário sem agendamento mudar.
+      await pedirConferenciaDaAgenda({ fila: app.fila, log: request.log }, barbeariaId);
       return reply.code(201).send(serializarMembro(membro, app.armazenamento.urlPublica));
     }
   );
@@ -551,13 +561,18 @@ export function registrarRotasEquipe(app: App, limites: LimitesDaEquipe): void {
           });
           throw erro;
         }
-        return serializarMembro(await liberarMembro(barbeariaId, id, cobrada), app.armazenamento.urlPublica);
+        const liberado = await liberarMembro(barbeariaId, id, cobrada);
+        await pedirConferenciaDaAgenda({ fila: app.fila, log: request.log }, barbeariaId);
+        return serializarMembro(liberado, app.armazenamento.urlPublica);
       }
 
       // Entrou dentro das vagas pagas, ou saiu: a Stripe acompanha, sem
       // cobrar nem devolver.
       if (anterior && contaNoPlano(anterior) !== contaNoPlano(membro)) {
         await ajustarQuantidade(app.cobranca, barbeariaId, request.log);
+      }
+      if (mexeNaLotacao(request.body)) {
+        await pedirConferenciaDaAgenda({ fila: app.fila, log: request.log }, barbeariaId);
       }
       return serializarMembro(membro, app.armazenamento.urlPublica);
     }
@@ -688,6 +703,7 @@ export function registrarRotasEquipe(app: App, limites: LimitesDaEquipe): void {
           ),
         }),
       ]);
+      await pedirConferenciaDaAgenda({ fila: app.fila, log: request.log }, request.user.barbeariaId);
 
       return lerJornada(id);
     }
@@ -721,6 +737,7 @@ export function registrarRotasEquipe(app: App, limites: LimitesDaEquipe): void {
           data: idsUnicos.map((servicoId) => ({ barbeiroId: id, servicoId })),
         }),
       ]);
+      await pedirConferenciaDaAgenda({ fila: app.fila, log: request.log }, barbeariaId);
 
       return lerServicos(id);
     }

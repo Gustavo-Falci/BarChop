@@ -15,6 +15,9 @@
 # aqui o log de acesso troca o token por *** e descarta o Referer, que
 # leva o caminho inteiro nas navegações dentro do mesmo host. Cookie e
 # Authorization o Caddy já não loga.
+# Na resposta, o Next devolve o caminho reescrito (com o token) no
+# X-Middleware-Rewrite e no X-Nextjs-Rewritten-Path: os dois saem do
+# log inteiros. delete e não regexp: o valor de cabeçalho é lista.
 (log_sem_token) {
 	log {
 		output stdout
@@ -23,6 +26,8 @@
 			fields {
 				request>uri regexp "(/lembretes?/)[^/?]+" "${1}***"
 				request>headers>Referer delete
+				resp_headers>X-Middleware-Rewrite delete
+				resp_headers>X-Nextjs-Rewritten-Path delete
 			}
 		}
 	}

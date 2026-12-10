@@ -191,3 +191,184 @@ describe("a conferência da agenda cheia entra na fila", () => {
     expect(conferencias(app)).toEqual([]);
   });
 });
+
+// A lotação "parada" (plano agenda-cheia-lotacao-parada): a agenda também
+// enche sem nenhum agendamento mudar — o dono fecha um dia, lança uma
+// folga, tira alguém do link ou um serviço, encurta a janela. Essas rotas
+// pedem a mesma conferência.
+describe("a conferência entra na fila quando a configuração muda a lotação", () => {
+  async function dono() {
+    const { app, agenda } = await cenario();
+    esvaziarFila(app);
+    const pedir = (method: "POST" | "PUT" | "PATCH" | "DELETE", url: string, payload?: object) =>
+      app.inject({ method, url, headers: auth(agenda.token), ...(payload ? { payload } : {}) });
+    return { app, agenda, pedir };
+  }
+
+  async function novoMembro(app: App, agenda: Agenda) {
+    const resposta = await app.inject({
+      method: "POST",
+      url: "/equipe",
+      headers: auth(agenda.token),
+      payload: { nome: "Carlos Souza", email: "carlos@exemplo.com", papel: "profissional" },
+    });
+    expect(resposta.statusCode).toBe(201);
+    esvaziarFila(app);
+    return resposta.json() as { id: string };
+  }
+
+  async function novoServico(app: App, agenda: Agenda) {
+    const resposta = await app.inject({
+      method: "POST",
+      url: "/servicos",
+      headers: auth(agenda.token),
+      payload: { nome: "Barba", duracaoMinutos: 30, preco: "25.00" },
+    });
+    expect(resposta.statusCode).toBe(201);
+    esvaziarFila(app);
+    return resposta.json() as { id: string };
+  }
+
+  it("ao mudar o horário de funcionamento", async () => {
+    const { app, agenda, pedir } = await dono();
+
+    const resposta = await pedir("PUT", "/barbearias/me/horarios", {
+      horarios: [{ diaSemana: 4, fechado: true }],
+    });
+
+    expect(resposta.statusCode).toBe(200);
+    expect(conferencias(app)).toEqual([{ barbeariaId: agenda.barbeariaId }]);
+  });
+
+  it("ao fechar um dia (data especial)", async () => {
+    const { app, agenda, pedir } = await dono();
+
+    const resposta = await pedir("PUT", `/barbearias/me/horarios/excecoes/${QUINTA}`, { fechado: true });
+
+    expect(resposta.statusCode).toBe(200);
+    expect(conferencias(app)).toEqual([{ barbeariaId: agenda.barbeariaId }]);
+  });
+
+  it("ao reabrir o dia (apagar a data especial)", async () => {
+    const { app, agenda, pedir } = await dono();
+    await pedir("PUT", `/barbearias/me/horarios/excecoes/${QUINTA}`, { fechado: true });
+    esvaziarFila(app);
+
+    const resposta = await pedir("DELETE", `/barbearias/me/horarios/excecoes/${QUINTA}`);
+
+    expect(resposta.statusCode).toBe(204);
+    expect(conferencias(app)).toEqual([{ barbeariaId: agenda.barbeariaId }]);
+  });
+
+  it("ao lançar uma folga e ao apagá-la", async () => {
+    const { app, agenda, pedir } = await dono();
+
+    const criada = await pedir("POST", "/bloqueios", {
+      barbeiroId: agenda.barbeiroId,
+      dataInicio: QUINTA,
+      dataFim: QUINTA,
+    });
+    expect(criada.statusCode).toBe(201);
+    expect(conferencias(app)).toEqual([{ barbeariaId: agenda.barbeariaId }]);
+    esvaziarFila(app);
+
+    const apagada = await pedir("DELETE", `/bloqueios/${(criada.json() as { id: string }).id}`);
+    expect(apagada.statusCode).toBe(204);
+    expect(conferencias(app)).toEqual([{ barbeariaId: agenda.barbeariaId }]);
+  });
+
+  it("ao entrar alguém novo na equipe", async () => {
+    const { app, agenda, pedir } = await dono();
+
+    const resposta = await pedir("POST", "/equipe", {
+      nome: "Carlos Souza",
+      email: "carlos@exemplo.com",
+      papel: "profissional",
+    });
+
+    expect(resposta.statusCode).toBe(201);
+    expect(conferencias(app)).toEqual([{ barbeariaId: agenda.barbeariaId }]);
+  });
+
+  it("ao desativar alguém da equipe; mudar só o nome não pede", async () => {
+    const { app, agenda, pedir } = await dono();
+    const membro = await novoMembro(app, agenda);
+
+    const nome = await pedir("PATCH", `/equipe/${membro.id}`, { nome: "Carlos S." });
+    expect(nome.statusCode).toBe(200);
+    expect(conferencias(app)).toEqual([]);
+
+    const desativado = await pedir("PATCH", `/equipe/${membro.id}`, { ativo: false });
+    expect(desativado.statusCode).toBe(200);
+    expect(conferencias(app)).toEqual([{ barbeariaId: agenda.barbeariaId }]);
+  });
+
+  it("ao mudar a jornada de alguém", async () => {
+    const { app, agenda, pedir } = await dono();
+
+    const resposta = await pedir("PUT", `/equipe/${agenda.barbeiroId}/jornada`, {
+      jornada: [0, 1, 2, 3, 4, 5, 6].map((diaSemana) => ({ diaSemana, modo: diaSemana === 4 ? "folga" : "barbearia" })),
+    });
+
+    expect(resposta.statusCode).toBe(200);
+    expect(conferencias(app)).toEqual([{ barbeariaId: agenda.barbeariaId }]);
+  });
+
+  it("ao mudar os serviços que alguém faz", async () => {
+    const { app, agenda, pedir } = await dono();
+
+    const resposta = await pedir("PUT", `/equipe/${agenda.barbeiroId}/servicos`, { servicoIds: [] });
+
+    expect(resposta.statusCode).toBe(200);
+    expect(conferencias(app)).toEqual([{ barbeariaId: agenda.barbeariaId }]);
+  });
+
+  it("ao criar um serviço", async () => {
+    const { app, agenda, pedir } = await dono();
+
+    const resposta = await pedir("POST", "/servicos", { nome: "Barba", duracaoMinutos: 30, preco: "25.00" });
+
+    expect(resposta.statusCode).toBe(201);
+    expect(conferencias(app)).toEqual([{ barbeariaId: agenda.barbeariaId }]);
+  });
+
+  it("ao desativar ou mudar a duração de um serviço; mudar só o preço não pede", async () => {
+    const { app, agenda, pedir } = await dono();
+    const servico = await novoServico(app, agenda);
+
+    const preco = await pedir("PATCH", `/servicos/${servico.id}`, { preco: "30.00" });
+    expect(preco.statusCode).toBe(200);
+    expect(conferencias(app)).toEqual([]);
+
+    const duracao = await pedir("PATCH", `/servicos/${servico.id}`, { duracaoMinutos: 45 });
+    expect(duracao.statusCode).toBe(200);
+    expect(conferencias(app)).toEqual([{ barbeariaId: agenda.barbeariaId }]);
+    esvaziarFila(app);
+
+    const inativo = await pedir("PATCH", `/servicos/${servico.id}`, { ativo: false });
+    expect(inativo.statusCode).toBe(200);
+    expect(conferencias(app)).toEqual([{ barbeariaId: agenda.barbeariaId }]);
+  });
+
+  it("ao apagar um serviço", async () => {
+    const { app, agenda, pedir } = await dono();
+    const servico = await novoServico(app, agenda);
+
+    const resposta = await pedir("DELETE", `/servicos/${servico.id}`);
+
+    expect(resposta.statusCode).toBe(200);
+    expect(conferencias(app)).toEqual([{ barbeariaId: agenda.barbeariaId }]);
+  });
+
+  it("ao mudar as regras de agendamento; mudar só o Instagram não pede", async () => {
+    const { app, agenda, pedir } = await dono();
+
+    const instagram = await pedir("PATCH", "/barbearias/me", { instagram: "barbearia.teste" });
+    expect(instagram.statusCode).toBe(200);
+    expect(conferencias(app)).toEqual([]);
+
+    const janela = await pedir("PATCH", "/barbearias/me", { janelaDias: 7 });
+    expect(janela.statusCode).toBe(200);
+    expect(conferencias(app)).toEqual([{ barbeariaId: agenda.barbeariaId }]);
+  });
+});

@@ -16,7 +16,7 @@ export default function setup(): void {
   // adiante — e o TRUNCATE cairia no banco de desenvolvimento. Melhor
   // não rodar do que rodar no banco errado.
   const url = process.env.DATABASE_URL ?? "";
-  let banco = "";
+  let banco: string;
   try {
     // A URL nunca é impressa: ela carrega a senha do banco. Um caractere
     // especial não escapado na senha faz o construtor lançar, e o rastro

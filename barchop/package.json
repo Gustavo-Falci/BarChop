@@ -13,7 +13,7 @@
     "foto-da-cadeira": "pnpm --filter @barchop/api exec tsx ../../scripts/home/foto-da-cadeira.mts"
   },
   "devDependencies": {
-    "@eslint/js": "^9",
+    "@eslint/js": "^10",
     "eslint": "^10",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",

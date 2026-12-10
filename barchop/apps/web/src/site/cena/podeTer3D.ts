@@ -50,7 +50,7 @@ type NavegadorComDicas = Navigator & {
 // fica pro coletor de lixo.
 export function ambienteDoNavegador(): Ambiente {
   const nav = navigator as NavegadorComDicas;
-  let webgl2 = false;
+  let webgl2: boolean;
   try {
     webgl2 = !!document.createElement("canvas").getContext("webgl2");
   } catch {

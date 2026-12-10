@@ -19,6 +19,10 @@ export const TRABALHO_AGENDA_CHEIA = "conferir-agenda-cheia";
 export const TRABALHO_LIMPAR_AGENDAS_CHEIAS = "limpar-agendas-cheias";
 // Logo depois da meia-noite de São Paulo, quando a janela anda um dia.
 export const CRON_DA_AGENDA_CHEIA = "5 0 * * *";
+export const TRABALHO_VARRER_AGENDAS_CHEIAS = "varrer-agendas-cheias";
+// De hora em hora, das 7h às 22h de São Paulo: pega a lotação que vem só
+// do tempo passando, sem e-mail de madrugada.
+export const CRON_DA_VARREDURA = "10 7-22 * * *";
 
 const HORARIOS = "/painel/configuracoes/horarios";
 const AGENDA = "/painel/agenda";
@@ -240,6 +244,26 @@ export async function limparAgendasQueVagaram(deps: DepsDaAgendaCheia): Promise<
   }
 }
 
+// A lotação "parada" que vem só do tempo (plano agenda-cheia-lotacao-parada,
+// PR 2): os últimos horários de hoje passam e a agenda fica cheia sem
+// ninguém mexer em nada. Confere toda barbearia com limite de dias — sem
+// limite, a agenda nunca lota. A conferência é idempotente: rodar de hora
+// em hora não repete aviso. Uma barbearia que falha não para as outras.
+export async function varrerAgendasCheias(deps: DepsDaAgendaCheia): Promise<void> {
+  const comLimite = await prisma.barbearia.findMany({
+    where: { janelaDias: { not: null } },
+    select: { id: true },
+    orderBy: { id: "asc" },
+  });
+  for (const { id } of comLimite) {
+    try {
+      await conferirAgendaCheia(id, deps);
+    } catch (erro) {
+      deps.log.warn({ barbeariaId: id, erro: String(erro) }, "a varredura da agenda cheia falhou nesta barbearia");
+    }
+  }
+}
+
 // Chamado pelas rotas depois do commit de qualquer mudança de agendamento.
 // Sem chave de deduplicação: a política da fila é `exclusive`, e uma
 // conferência pedida enquanto outra roda seria descartada — perdendo a
@@ -261,4 +285,6 @@ export async function registrarAgendaCheia(fila: Fila, deps: Omit<DepsDaAgendaCh
   );
   await fila.trabalhar(TRABALHO_LIMPAR_AGENDAS_CHEIAS, () => limparAgendasQueVagaram(deps));
   await fila.repetir(TRABALHO_LIMPAR_AGENDAS_CHEIAS, CRON_DA_AGENDA_CHEIA);
+  await fila.trabalhar(TRABALHO_VARRER_AGENDAS_CHEIAS, () => varrerAgendasCheias(deps));
+  await fila.repetir(TRABALHO_VARRER_AGENDAS_CHEIAS, CRON_DA_VARREDURA);
 }

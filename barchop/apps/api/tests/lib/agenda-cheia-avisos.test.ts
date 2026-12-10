@@ -249,10 +249,11 @@ describe("limparAgendasQueVagaram (00:05)", () => {
 // agenda fica cheia. A varredura de hora em hora confere toda barbearia
 // com limite de dias, com as mesmas regras de repetição da conferência.
 describe("varrerAgendasCheias (de hora em hora, 7h às 22h)", () => {
-  // Hoje fica com 09:30 às 10:00 livre; o resto da janela, cheio.
+  // Hoje fica com 09:15 às 10:00 livre (cabe o Corte de 45 min); o resto
+  // da janela, cheio.
   async function soHojeComVaga(sufixo = "um") {
     const { agenda } = await preparar(sufixo);
-    await encher(agenda, { exceto: { dia: dataParaDate(HOJE), ate: "09:30" } });
+    await encher(agenda, { exceto: { dia: dataParaDate(HOJE), ate: "09:15" } });
     return agenda;
   }
   const AS_11H = instanteNaBarbearia(HOJE, "11:00");

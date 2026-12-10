@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { criarApiClientFalso, ErroDaApi } from "@barchop/api-client";
 
 import { formatarDataLonga } from "../../../src/formato/datas";
@@ -12,6 +12,8 @@ import { montarPainel } from "../../ajudantes/painel";
 // no lugar do "cancele e crie outro". Dia e horário livres, com quem
 // (pra quem pode trocar) e o aviso por e-mail ao cliente, marcado.
 
+// Relógio parado antes delas: com o de verdade, "futuro" vence.
+const AGORA = new Date("2026-12-01T10:00:00-03:00");
 const FUTURO = "2026-12-08";
 const NOVO_DIA = "2026-12-09";
 
@@ -51,8 +53,14 @@ async function escolherDiaEHora(janela: HTMLElement) {
 
 describe("mudar horário pelo detalhe", () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(AGORA);
     localStorage.clear();
     navegacaoFalsa.redefinir({ pathname: "/painel/agendamentos/a1", params: { id: "a1" } });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("escolhe dia e horário, avisa o cliente e vai pro agendamento novo", async () => {

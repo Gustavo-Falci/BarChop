@@ -71,7 +71,7 @@ async function preencherDados({
   email = "maria@exemplo.com",
   senha = "segredo123",
   confirmacao = senha,
-} = {}) {
+}: { nome?: string; telefone?: string; email?: string; senha?: string; confirmacao?: string } = {}) {
   if (nome) await userEvent.type(screen.getByLabelText(/^nome$/i), nome);
   if (telefone) await userEvent.type(screen.getByLabelText(/telefone/i), telefone);
   if (email) await userEvent.type(screen.getByLabelText(/e-mail/i), email);

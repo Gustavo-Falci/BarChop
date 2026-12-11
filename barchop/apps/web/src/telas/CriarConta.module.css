@@ -1,0 +1,85 @@
+/* Criar conta em duas colunas (11/12). O que é comum com o Entrar
+   (página, cabeçalho, voltar, links) continua em Entrar.module.css; aqui
+   só a moldura das quatro telas, as etapas e o formulário em coluna.
+
+   No celular, uma coluna: o lado (título e etapas) em cima, o formulário
+   embaixo. */
+.lado,
+.principal {
+  display: grid;
+  gap: var(--espaco-md);
+  align-content: start;
+}
+
+/* Os campos sempre um embaixo do outro: lado a lado, o texto de apoio de
+   cada um empurrava o rótulo pra uma altura diferente. */
+.formulario {
+  display: grid;
+  gap: var(--espaco-md);
+}
+
+/* As etapas: uma linha no celular, de cima pra baixo no desktop. O número
+   vem do contador, fora do texto do item. */
+.etapas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: etapa;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-xs) var(--espaco-md);
+  font-size: var(--texto-sm);
+  color: var(--cor-ink-soft);
+}
+.etapas > li {
+  counter-increment: etapa;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-xs);
+}
+.etapas > li::before {
+  content: counter(etapa);
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: var(--borda-padrao) solid var(--cor-line-strong);
+  display: grid;
+  place-items: center;
+  font-size: var(--texto-xs);
+  font-weight: 600;
+}
+/* A etapa atual na cor de destaque; as que já passaram, com a borda dela. */
+.etapas > li[aria-current="step"] {
+  color: var(--cor-ink);
+  font-weight: 600;
+}
+.etapas > li[aria-current="step"]::before {
+  border-color: var(--cor-accent);
+  background: var(--cor-accent);
+  color: var(--cor-on-accent);
+}
+.etapas > .feita::before {
+  border-color: var(--cor-accent);
+  color: var(--cor-accent-text);
+}
+
+/* A marca do "Conta criada", do tamanho dela, e não esticada na coluna. */
+.marca { justify-self: start; }
+
+/* 900px: o corte das larguras do fluxo (layout.module.css), o mesmo da
+   Confirmacao. Título e etapas à esquerda; o formulário à direita. */
+@media (min-width: 900px) {
+  .duasColunas {
+    max-width: var(--fluxo-largura);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
+    column-gap: var(--espaco-xxl);
+    align-items: start;
+  }
+
+  .etapas {
+    flex-direction: column;
+    gap: var(--espaco-sm);
+    padding-top: var(--espaco-sm);
+  }
+}

@@ -384,7 +384,8 @@ export function CriarConta({
   );
 }
 
-const ETAPAS = ["Seus dados", "Código do e-mail", "Pronto"] as const;
+// Curtas de propósito: no celular as três cabem numa linha só.
+const ETAPAS = ["Seus dados", "Código", "Pronto"] as const;
 
 // A moldura das telas do Criar conta: no desktop, título, apoio e etapas
 // à esquerda, e o resto (formulário, horários, ações) à direita. No

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -69,16 +69,32 @@ async function preencherDados({
   nome = "Maria Souza",
   telefone = "11988887777",
   email = "maria@exemplo.com",
-} = {}) {
+  senha = "segredo123",
+  confirmacao = senha,
+}: { nome?: string; telefone?: string; email?: string; senha?: string; confirmacao?: string } = {}) {
   if (nome) await userEvent.type(screen.getByLabelText(/^nome$/i), nome);
   if (telefone) await userEvent.type(screen.getByLabelText(/telefone/i), telefone);
   if (email) await userEvent.type(screen.getByLabelText(/e-mail/i), email);
+  await preencherSenhas(senha, confirmacao);
 }
 
-async function confirmarCodigo(codigo = CODIGO_DO_CLIENTE_FALSO, senha = "segredo123") {
+// Os campos de senha moram na 1ª etapa (11/12): quem chega preenchido
+// do agendamento ainda precisa criar a senha.
+async function preencherSenhas(senha = "segredo123", confirmacao = senha) {
+  if (senha) await userEvent.type(screen.getByLabelText(/^senha$/i), senha);
+  if (confirmacao) await userEvent.type(screen.getByLabelText(/^confirmar senha$/i), confirmacao);
+}
+
+async function confirmarCodigo(codigo = CODIGO_DO_CLIENTE_FALSO) {
   await userEvent.type(await screen.findByLabelText(/^código$/i), codigo);
-  await userEvent.type(screen.getByLabelText(/crie uma senha/i), senha);
   await userEvent.click(screen.getByRole("button", { name: "Criar conta" }));
+}
+
+function etapaAtual() {
+  const etapas = screen.getByRole("list", { name: "Etapas" });
+  return within(etapas)
+    .getAllByRole("listitem")
+    .find((item) => item.getAttribute("aria-current") === "step")?.textContent;
 }
 
 describe("criar conta", () => {
@@ -121,6 +137,68 @@ describe("criar conta", () => {
     expect(screen.getByText(/informe o ddd e o número/i)).toBeInTheDocument();
     expect(screen.getByText(/informe um e-mail válido/i)).toBeInTheDocument();
     expect(pedidos).toEqual([]);
+  });
+
+  it("senhas diferentes: acusa a confirmação e não manda o código", async () => {
+    const falso = montar();
+    const pedidos: DestinoDoCodigo[] = [];
+    falso.publico.pedirCodigoDoCliente = async (_slug, destino) => {
+      pedidos.push(destino);
+    };
+    await userEvent.click(screen.getByRole("button", { name: "Criar conta" }));
+    await preencherDados({ senha: "segredo123", confirmacao: "segredo124" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Mandar o código" }));
+
+    expect(screen.getByText("As senhas não conferem")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^confirmar senha$/i)).toHaveAttribute("aria-invalid", "true");
+    expect(pedidos).toEqual([]);
+  });
+
+  it("senha curta ou sem confirmação acusa na etapa dos dados", async () => {
+    const falso = montar();
+    const pedidos: DestinoDoCodigo[] = [];
+    falso.publico.pedirCodigoDoCliente = async (_slug, destino) => {
+      pedidos.push(destino);
+    };
+    await userEvent.click(screen.getByRole("button", { name: "Criar conta" }));
+    await preencherDados({ senha: "curta", confirmacao: "" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Mandar o código" }));
+
+    expect(screen.getByText(/a senha deve ter pelo menos 8 caracteres/i)).toBeInTheDocument();
+    expect(screen.getByText("Repita a senha")).toBeInTheDocument();
+    expect(pedidos).toEqual([]);
+  });
+
+  it("as etapas acompanham: dados, código, pronto", async () => {
+    montar();
+    await userEvent.click(screen.getByRole("button", { name: "Criar conta" }));
+    expect(etapaAtual()).toMatch(/seus dados/i);
+
+    await preencherDados();
+    await userEvent.click(screen.getByRole("button", { name: "Mandar o código" }));
+    await screen.findByRole("heading", { level: 1, name: "Confirme seu e-mail" });
+    expect(etapaAtual()).toMatch(/código/i);
+    // A etapa do código só pede o código: a senha já veio da anterior.
+    expect(screen.queryByLabelText(/senha/i)).not.toBeInTheDocument();
+
+    await confirmarCodigo();
+    await screen.findByRole("heading", { level: 1, name: "Conta criada" });
+    expect(etapaAtual()).toMatch(/pronto/i);
+  });
+
+  it("corrigir os dados volta com as senhas preenchidas", async () => {
+    montar();
+    await userEvent.click(screen.getByRole("button", { name: "Criar conta" }));
+    await preencherDados();
+    await userEvent.click(screen.getByRole("button", { name: "Mandar o código" }));
+    await screen.findByRole("heading", { level: 1, name: "Confirme seu e-mail" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Corrigir os dados" }));
+
+    expect(screen.getByLabelText(/^senha$/i)).toHaveValue("segredo123");
+    expect(screen.getByLabelText(/^confirmar senha$/i)).toHaveValue("segredo123");
   });
 
   it("cria a conta: código pro e-mail, senha, sessão gravada e a conta pronta", async () => {
@@ -180,7 +258,7 @@ describe("criar conta", () => {
 
     expect(await screen.findByText("Sua conta está pronta.")).toBeInTheDocument();
     expect(screen.queryByText(/já estão nela/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: /horários/i })).not.toBeInTheDocument();
   });
 
   it("vindo do agendamento: chega preenchido, manda o token e apaga o cartão salvo", async () => {
@@ -194,6 +272,7 @@ describe("criar conta", () => {
     expect(screen.getByLabelText(/telefone/i)).toHaveValue("(11) 99999-8888");
     expect(screen.getByLabelText(/e-mail/i)).toHaveValue("lucas@exemplo.com");
 
+    await preencherSenhas();
     await userEvent.click(screen.getByRole("button", { name: "Mandar o código" }));
     await confirmarCodigo();
 
@@ -215,6 +294,7 @@ describe("criar conta", () => {
     const telefone = screen.getByLabelText(/telefone/i);
     await userEvent.clear(telefone);
     await userEvent.type(telefone, "11977776666");
+    await preencherSenhas();
 
     await userEvent.click(screen.getByRole("button", { name: "Mandar o código" }));
     await confirmarCodigo();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { ErroDaApi } from "@barchop/api-client";
 import type { SessaoCliente } from "@barchop/types";
 import { useApi } from "../api/ProvedorDaApi";
@@ -24,16 +24,20 @@ import { formatarDataComSemana } from "../formato/datas";
 import { IconeSeta } from "../painel/icones";
 import { sessaoDoCliente } from "../sessao/armazenamento";
 import { linkDoWhatsApp } from "./AvisoDoPrazo";
+import proprios from "./CriarConta.module.css";
 import estilos from "./Entrar.module.css";
 
 // Criar conta (06/11), separado de "recuperar senha": antes os dois eram
 // a mesma tela, escondida atrás do "Receber um código no e-mail", e
 // ninguém achava onde criar a conta.
 //
-// Etapas: os dados (nome, telefone, e-mail) → o código que chegou no
-// e-mail e a senha → pronta (a conta, com os horários que a API juntou)
+// Etapas: os dados (nome, telefone, e-mail, senha e a confirmação dela)
+// → o código que chegou no e-mail → pronta (a conta, com os horários que a API juntou)
 // ou histórico (o telefone tem cadastro que a API não junta sozinha:
 // quem junta é a barbearia).
+//
+// Duas colunas no desktop (11/12): título e etapas à esquerda, o
+// formulário à direita, os campos um embaixo do outro.
 //
 // Vindo do "Criar conta" da tela de sucesso, o formulário chega
 // preenchido com o que a pessoa digitou ao agendar, e o token daquele
@@ -46,6 +50,7 @@ interface Pedido {
   nome: string;
   telefone: string;
   email: string;
+  senha: string;
 }
 
 export function CriarConta({
@@ -68,12 +73,14 @@ export function CriarConta({
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [codigo, setCodigo] = useState("");
   const [senha, setSenha] = useState("");
+  const [confirmacao, setConfirmacao] = useState("");
 
   const [erroNome, setErroNome] = useState<string | undefined>();
   const [erroTelefone, setErroTelefone] = useState<string | undefined>();
   const [erroEmail, setErroEmail] = useState<string | undefined>();
   const [erroCodigo, setErroCodigo] = useState<string | undefined>();
   const [erroSenha, setErroSenha] = useState<string | undefined>();
+  const [erroConfirmacao, setErroConfirmacao] = useState<string | undefined>();
   const [aviso, setAviso] = useState<string | undefined>();
   const [enviando, setEnviando] = useState(false);
 
@@ -84,6 +91,7 @@ export function CriarConta({
     setErroEmail(undefined);
     setErroCodigo(undefined);
     setErroSenha(undefined);
+    setErroConfirmacao(undefined);
   }
 
   async function mandarCodigo() {
@@ -91,15 +99,30 @@ export function CriarConta({
     const nomeAparado = nome.trim();
     const numero = conferirTelefone(telefone);
     const endereco = conferirEmail(email);
+    const senhaCurta = senha.length < SENHA_MIN;
+    const confirmacaoErrada = confirmacao !== senha;
     if (nomeAparado.length < 2) setErroNome("Informe seu nome");
     if (numero.erro) setErroTelefone(numero.erro);
     if (endereco.erro) setErroEmail(endereco.erro);
-    if (nomeAparado.length < 2 || !numero.valor || !endereco.valor) return;
+    if (senhaCurta) setErroSenha(`A senha deve ter pelo menos ${SENHA_MIN} caracteres`);
+    // A confirmação só é acusada com a senha certa: com a senha curta, o
+    // erro dela já diz o que fazer, e "não conferem" seria ruído.
+    if (!confirmacao) setErroConfirmacao("Repita a senha");
+    else if (!senhaCurta && confirmacaoErrada) setErroConfirmacao("As senhas não conferem");
+    if (
+      nomeAparado.length < 2 ||
+      !numero.valor ||
+      !endereco.valor ||
+      senhaCurta ||
+      confirmacaoErrada
+    ) {
+      return;
+    }
 
     setEnviando(true);
     try {
       await api.publico.pedirCodigoDoCliente(slug, { email: endereco.valor });
-      setPedido({ nome: nomeAparado, telefone: numero.valor, email: endereco.valor });
+      setPedido({ nome: nomeAparado, telefone: numero.valor, email: endereco.valor, senha });
       setCodigo("");
       setEtapa("codigo");
     } catch (causa) {
@@ -132,16 +155,10 @@ export function CriarConta({
     if (!pedido) return;
     limparErros();
     const codigoLimpo = codigo.replace(/\D/g, "");
-    let invalido = false;
     if (codigoLimpo.length !== 6) {
       setErroCodigo("O código tem 6 dígitos");
-      invalido = true;
+      return;
     }
-    if (senha.length < SENHA_MIN) {
-      setErroSenha(`A senha deve ter pelo menos ${SENHA_MIN} caracteres`);
-      invalido = true;
-    }
-    if (invalido) return;
 
     setEnviando(true);
     let sessao: SessaoCliente | undefined;
@@ -151,7 +168,7 @@ export function CriarConta({
         telefone: pedido.telefone,
         nome: pedido.nome,
         codigo: codigoLimpo,
-        senha,
+        senha: pedido.senha,
         // Só se o telefone ainda é o do agendamento: com outro número, o
         // token não prova nada, e a API o ignoraria de qualquer jeito.
         ...(doAgendamento?.tokenDaConta && mesmoTelefone(doAgendamento.telefone, pedido.telefone)
@@ -199,28 +216,30 @@ export function CriarConta({
 
   if (etapa === "codigo" && pedido) {
     return (
-      <main className={estilos.pagina}>
-        <button
-          type="button"
-          className={estilos.voltar}
-          onClick={() => {
-            limparErros();
-            setEtapa("dados");
-          }}
-        >
-          <IconeSeta width="16" height="16" className={estilos.setaDeVolta} />
-          Corrigir os dados
-        </button>
-
-        <div className={estilos.cabecalho}>
-          <h1>Confirme seu e-mail</h1>
-          <p className={estilos.apoio}>
+      <Moldura
+        passo={1}
+        voltar={
+          <button
+            type="button"
+            className={estilos.voltar}
+            onClick={() => {
+              limparErros();
+              setEtapa("dados");
+            }}
+          >
+            <IconeSeta width="16" height="16" className={estilos.setaDeVolta} />
+            Corrigir os dados
+          </button>
+        }
+        titulo="Confirme seu e-mail"
+        apoio={
+          <>
             Enviamos um código pra <b>{pedido.email}</b>. Ele vale 10 minutos.
-          </p>
-        </div>
-
+          </>
+        }
+      >
         <form
-          className={estilos.formulario}
+          className={proprios.formulario}
           noValidate
           onSubmit={(evento) => {
             evento.preventDefault();
@@ -241,19 +260,6 @@ export function CriarConta({
             }}
             erro={erroCodigo}
           />
-          <Campo
-            rotulo="Crie uma senha"
-            type="password"
-            autoComplete="new-password"
-            maxLength={SENHA_MAX}
-            apoio={`Pelo menos ${SENHA_MIN} caracteres.`}
-            valor={senha}
-            onChange={(proximo) => {
-              setSenha(proximo);
-              setErroSenha(undefined);
-            }}
-            erro={erroSenha}
-          />
 
           {aviso ? <Aviso>{aviso}</Aviso> : null}
 
@@ -268,24 +274,22 @@ export function CriarConta({
             Mandar outro código
           </button>
         </div>
-      </main>
+      </Moldura>
     );
   }
 
   return (
-    <main className={estilos.pagina}>
-      <button type="button" className={estilos.voltar} onClick={aoEntrar}>
-        <IconeSeta width="16" height="16" className={estilos.setaDeVolta} />
-        Já tenho conta
-      </button>
-
-      <div className={estilos.cabecalho}>
-        <h1>Criar conta</h1>
-        <p className={estilos.apoio}>
-          Com a conta você vê, remarca e cancela seus horários sem precisar guardar link.
-        </p>
-      </div>
-
+    <Moldura
+      passo={0}
+      voltar={
+        <button type="button" className={estilos.voltar} onClick={aoEntrar}>
+          <IconeSeta width="16" height="16" className={estilos.setaDeVolta} />
+          Já tenho conta
+        </button>
+      }
+      titulo="Criar conta"
+      apoio="Com a conta você vê, remarca e cancela seus horários sem precisar guardar link."
+    >
       {doAgendamento ? (
         <Aviso tom="sucesso">
           Trouxemos o que você digitou no agendamento. O horário de{" "}
@@ -295,7 +299,7 @@ export function CriarConta({
       ) : null}
 
       <form
-        className={estilos.formulario}
+        className={proprios.formulario}
         noValidate
         onSubmit={(evento) => {
           evento.preventDefault();
@@ -342,6 +346,33 @@ export function CriarConta({
           }}
           erro={erroEmail}
         />
+        {/* `new-password` nos dois: o gerenciador de senhas sugere uma e
+            preenche a confirmação junto. */}
+        <Campo
+          rotulo="Senha"
+          type="password"
+          autoComplete="new-password"
+          maxLength={SENHA_MAX}
+          apoio={`Pelo menos ${SENHA_MIN} caracteres.`}
+          valor={senha}
+          onChange={(proximo) => {
+            setSenha(proximo);
+            setErroSenha(undefined);
+          }}
+          erro={erroSenha}
+        />
+        <Campo
+          rotulo="Confirmar senha"
+          type="password"
+          autoComplete="new-password"
+          maxLength={SENHA_MAX}
+          valor={confirmacao}
+          onChange={(proximo) => {
+            setConfirmacao(proximo);
+            setErroConfirmacao(undefined);
+          }}
+          erro={erroConfirmacao}
+        />
 
         {aviso ? <Aviso>{aviso}</Aviso> : null}
 
@@ -349,6 +380,56 @@ export function CriarConta({
           Mandar o código
         </Botao>
       </form>
+    </Moldura>
+  );
+}
+
+// Curtas de propósito: no celular as três cabem numa linha só.
+const ETAPAS = ["Seus dados", "Código", "Pronto"] as const;
+
+// A moldura das telas do Criar conta: no desktop, título, apoio e etapas
+// à esquerda, e o resto (formulário, horários, ações) à direita. No
+// celular, uma coluna na mesma ordem. Sem `passo`, as etapas somem: é o
+// desvio do telefone com histórico, fora do caminho de três passos.
+function Moldura({
+  passo,
+  voltar,
+  marca,
+  titulo,
+  apoio,
+  children,
+}: {
+  passo?: number;
+  voltar?: ReactNode;
+  marca?: ReactNode;
+  titulo: string;
+  apoio: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <main className={`${estilos.pagina} ${proprios.duasColunas}`}>
+      <div className={proprios.lado}>
+        {voltar}
+        {marca}
+        <div className={estilos.cabecalho}>
+          <h1>{titulo}</h1>
+          <p className={estilos.apoio}>{apoio}</p>
+        </div>
+        {passo === undefined ? null : (
+          <ol className={proprios.etapas} aria-label="Etapas">
+            {ETAPAS.map((nomeDaEtapa, indice) => (
+              <li
+                key={nomeDaEtapa}
+                aria-current={indice === passo ? "step" : undefined}
+                className={indice < passo ? proprios.feita : undefined}
+              >
+                {nomeDaEtapa}
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+      <div className={proprios.principal}>{children}</div>
     </main>
   );
 }
@@ -371,21 +452,22 @@ function ContaPronta({ destino }: { destino: string }) {
     .sort((a, b) => `${a.data} ${a.horaInicio}`.localeCompare(`${b.data} ${b.horaInicio}`));
 
   return (
-    <main className={estilos.pagina}>
-      <div className={estilos.pronta}>
-        <MarcaDeConfirmado />
-        <div className={estilos.cabecalho}>
-          <h1>Conta criada</h1>
-          <p className={estilos.apoio}>
-            {marcados.length > 0
-              ? "Os horários que você marcou com este telefone já estão nela."
-              : "Sua conta está pronta."}
-          </p>
-        </div>
-      </div>
-
+    <Moldura
+      passo={2}
+      marca={
+        <span className={proprios.marca}>
+          <MarcaDeConfirmado />
+        </span>
+      }
+      titulo="Conta criada"
+      apoio={
+        marcados.length > 0
+          ? "Os horários que você marcou com este telefone já estão nela."
+          : "Sua conta está pronta."
+      }
+    >
       {marcados.length > 0 ? (
-        <ul className={estilos.horarios}>
+        <ul className={estilos.horarios} aria-label="Horários na conta">
           {marcados.map((agendamento) => (
             <li key={agendamento.id}>
               <span className={estilos.quando}>
@@ -401,7 +483,7 @@ function ContaPronta({ destino }: { destino: string }) {
       ) : null}
 
       <BotaoLink href={destino}>Ver meus horários</BotaoLink>
-    </main>
+    </Moldura>
   );
 }
 
@@ -428,15 +510,15 @@ function TelefoneComHistorico({
     `no meu cadastro, do telefone ${pedido.telefone}?`;
 
   return (
-    <main className={estilos.pagina}>
-      <div className={estilos.cabecalho}>
-        <h1>Esse telefone já tem histórico aqui</h1>
-        <p className={estilos.apoio}>
-          {nomeDaBarbearia} já atende o <b className={estilos.semQuebra}>{pedido.telefone}</b>. Pra proteger esse histórico, quem
-          junta ele à sua conta é a barbearia.
-        </p>
-      </div>
-
+    <Moldura
+      titulo="Esse telefone já tem histórico aqui"
+      apoio={
+        <>
+          {nomeDaBarbearia} já atende o <b className={estilos.semQuebra}>{pedido.telefone}</b>. Pra
+          proteger esse histórico, quem junta ele à sua conta é a barbearia.
+        </>
+      }
+    >
       <ol className={estilos.passos}>
         <li>
           <span>
@@ -468,6 +550,6 @@ function TelefoneComHistorico({
       </div>
 
       <p className={estilos.semConta}>Seus horários continuam marcados. Pra agendar não precisa de conta.</p>
-    </main>
+    </Moldura>
   );
 }

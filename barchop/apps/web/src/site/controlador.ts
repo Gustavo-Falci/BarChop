@@ -1,9 +1,9 @@
 // Quem vende o BarChop e responde por ele nos documentos legais (onda
-// 1s-b; Onda 2, PR 6). É pessoa física — a conta da Stripe é de CPF
+// 1s-b; Onda 2, PR 6; o foro na versão final, 12/2026). É pessoa física — a conta da Stripe é de CPF
 // (ADR-0010) —, e a lei do comércio eletrônico (Decreto 7.962/2013) pede
 // nome e CPF de quem vende. Os valores entram no build pelas
 // NEXT_PUBLIC_VENDEDOR_* (infra/.env, web.Dockerfile): o repositório é
-// público e não guarda o CPF. Sem elas (desenvolvimento), as páginas
+// público e não guarda o CPF nem a cidade. Sem elas (desenvolvimento), as páginas
 // dizem "a preencher". Lidas a cada chamada, e não na carga do módulo,
 // pros testes poderem trocar.
 
@@ -13,6 +13,8 @@ export interface Vendedor {
   cpf: string | null;
   // O contato de quem vende, que também recebe os pedidos da LGPD.
   email: string | null;
+  // A comarca eleita nos termos, como "Cidade/UF".
+  foro: string | null;
 }
 
 export function vendedor(): Vendedor {
@@ -21,6 +23,7 @@ export function vendedor(): Vendedor {
     nome: process.env.NEXT_PUBLIC_VENDEDOR_NOME || null,
     cpf: cpf ? formatarCpf(cpf) : null,
     email: process.env.NEXT_PUBLIC_VENDEDOR_EMAIL || null,
+    foro: process.env.NEXT_PUBLIC_VENDEDOR_FORO || null,
   };
 }
 
@@ -33,10 +36,10 @@ export function formatarCpf(cpf: string): string {
 }
 
 // A data em que a versão atual dos textos passou a valer. Muda junto com
-// qualquer mudança nos termos ou na privacidade (a última: a InfinitePay
-// nos planos que a barbearia vende, em 31/10, no mesmo dia da Stripe), e
-// a novidade do painel avisa.
-export const VIGENCIA = "31 de outubro de 2026";
+// qualquer mudança nos termos ou na privacidade (a última: a versão
+// final, sem o aviso de revisão, com bases legais, dados fora do Brasil,
+// cookies, prazos e foro), e a novidade do painel avisa.
+export const VIGENCIA = "12 de dezembro de 2026";
 
 export function ouAPreencher(valor: string | null): string {
   return valor ?? "a preencher";

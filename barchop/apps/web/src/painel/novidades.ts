@@ -10,6 +10,12 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    data: "2026-12-12",
+    titulo: "Termos e privacidade na versão final",
+    texto:
+      "Os termos de uso e a política de privacidade saíram da revisão e valem desde 12 de dezembro. A política agora diz a base legal de cada uso dos dados, o que fica fora do Brasil (os e-mails e o cartão da assinatura), o único cookie (o da sessão), por quanto tempo guardamos cada coisa e como pedir seus dados. Os termos ganharam os limites da responsabilidade, o foro e como é o encerramento da conta.",
+  },
+  {
     data: "2026-10-31",
     titulo: "Planos pela InfinitePay",
     texto:

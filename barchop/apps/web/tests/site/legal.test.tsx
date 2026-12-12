@@ -5,15 +5,17 @@ import { RodapeDoSite } from "../../src/site/RodapeDoSite";
 import { Termos } from "../../src/site/Termos";
 
 // Termos de uso e política de privacidade (onda 1s-b; cobrança na
-// Onda 2, PR 6). Rascunho base, marcado pra revisão jurídica. Quem vende
-// é pessoa física: nome, CPF e e-mail vêm de NEXT_PUBLIC_VENDEDOR_* no
-// build — o repositório é público e não guarda o CPF. Sem as variáveis,
+// Onda 2, PR 6). Versão final desde 12/2026: sem o aviso de revisão
+// jurídica (o dono assume o texto). Quem vende é pessoa física: nome,
+// CPF, e-mail e a comarca do foro vêm de NEXT_PUBLIC_VENDEDOR_* no build
+// — o repositório é público e não guarda esses dados. Sem as variáveis,
 // "a preencher". Os dados abaixo são inventados.
 
 const VENDEDOR = {
   NEXT_PUBLIC_VENDEDOR_NOME: "Fulana de Tal",
   NEXT_PUBLIC_VENDEDOR_CPF: "12345678909",
   NEXT_PUBLIC_VENDEDOR_EMAIL: "contato@exemplo.com",
+  NEXT_PUBLIC_VENDEDOR_FORO: "Cidade Inventada/MG",
 };
 
 function comVendedor(valores: Record<string, string> = VENDEDOR) {
@@ -21,7 +23,12 @@ function comVendedor(valores: Record<string, string> = VENDEDOR) {
 }
 
 function semVendedor() {
-  comVendedor({ NEXT_PUBLIC_VENDEDOR_NOME: "", NEXT_PUBLIC_VENDEDOR_CPF: "", NEXT_PUBLIC_VENDEDOR_EMAIL: "" });
+  comVendedor({
+    NEXT_PUBLIC_VENDEDOR_NOME: "",
+    NEXT_PUBLIC_VENDEDOR_CPF: "",
+    NEXT_PUBLIC_VENDEDOR_EMAIL: "",
+    NEXT_PUBLIC_VENDEDOR_FORO: "",
+  });
 }
 
 afterEach(() => {
@@ -33,10 +40,10 @@ function titulos() {
 }
 
 describe("termos de uso", () => {
-  it("tem o título, o aviso de texto em revisão e a data de vigência", () => {
+  it("tem o título e a data de vigência, sem o aviso de texto em revisão", () => {
     render(<Termos />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Termos de uso");
-    expect(screen.getByText(/texto em revisão/i)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/em revisão|revisão jurídica|versão final/i);
     expect(screen.getByText(/vigente desde/i)).toBeInTheDocument();
   });
 
@@ -161,13 +168,47 @@ describe("termos de uso", () => {
     expect(planos).toHaveTextContent(/estorno.*no app da InfinitePay/i);
     expect(planos).toHaveTextContent(/os links das próximas mensalidades param/i);
   });
+
+  // Versão final: o que o comando de encerramento faz de verdade. Ele
+  // recusa enquanto houver cobrança viva, então as assinaturas são
+  // canceladas antes; não há exportação dos dados da barbearia.
+  it("encerrar: cancelamos as cobranças antes de apagar, e o apagado some dos backups quando vencem", () => {
+    render(<Termos />);
+    const encerramento = screen.getByRole("region", { name: "Encerramento" });
+    expect(encerramento).toHaveTextContent(/antes de apagar, as cobranças/i);
+    expect(encerramento).toHaveTextContent(/não tem volta/i);
+    expect(encerramento).not.toHaveTextContent(/podemos exportar/i);
+  });
+
+  it("limita a responsabilidade sem tirar direito do consumidor", () => {
+    render(<Termos />);
+    const limite = screen.getByRole("region", { name: "Limites da responsabilidade" });
+    expect(limite).toHaveTextContent(/lucros cessantes/i);
+    expect(limite).toHaveTextContent(/doze meses/i);
+    expect(limite).toHaveTextContent(/Código de Defesa do Consumidor/);
+  });
+
+  it("lei brasileira e o foro da comarca de quem vende, ressalvado o do consumidor", () => {
+    comVendedor();
+    render(<Termos />);
+    const foro = screen.getByRole("region", { name: "Lei aplicável e foro" });
+    expect(foro).toHaveTextContent(/leis do Brasil/i);
+    expect(foro).toHaveTextContent("comarca de Cidade Inventada/MG");
+    expect(foro).toHaveTextContent(/domicílio do consumidor/i);
+  });
+
+  it("sem a variável do build, a comarca fica a preencher", () => {
+    semVendedor();
+    render(<Termos />);
+    expect(screen.getByRole("region", { name: "Lei aplicável e foro" })).toHaveTextContent(/a preencher/i);
+  });
 });
 
 describe("política de privacidade", () => {
-  it("tem o título, o aviso e a data de vigência", () => {
+  it("tem o título e a data de vigência, sem o aviso de texto em revisão", () => {
     render(<Privacidade />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Política de privacidade");
-    expect(screen.getByText(/texto em revisão/i)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/em revisão|revisão jurídica|versão final/i);
     expect(screen.getByText(/vigente desde/i)).toBeInTheDocument();
   });
 
@@ -244,6 +285,73 @@ describe("política de privacidade", () => {
       "mailto:contato@exemplo.com"
     );
     expect(contato).toHaveTextContent(/encarregado/i);
+  });
+
+  // Versão final (12/2026): o que faltava pra LGPD e o que o produto
+  // passou a fazer depois de 31/10.
+  it("dá a base legal de cada uso (LGPD, art. 7)", () => {
+    render(<Privacidade />);
+    const bases = screen.getByRole("region", { name: "Com que base legal" });
+    expect(bases).toHaveTextContent(/execução do contrato/i);
+    expect(bases).toHaveTextContent(/obrigação legal/i);
+    expect(bases).toHaveTextContent(/legítimo interesse/i);
+    expect(bases).toHaveTextContent(/art\. 7/);
+  });
+
+  it("guarda os dados no Brasil e diz quem trata fora (transferência internacional)", () => {
+    render(<Privacidade />);
+    const fora = screen.getByRole("region", { name: "Dados fora do Brasil" });
+    expect(fora).toHaveTextContent(/São Paulo/);
+    expect(fora).toHaveTextContent(/Estados Unidos/);
+    expect(fora).toHaveTextContent(/Resend/);
+    expect(fora).toHaveTextContent(/Stripe/);
+    expect(fora).toHaveTextContent(/Cloudflare/);
+    expect(fora).toHaveTextContent(/conta da Stripe de quem vende/i);
+    expect(fora).toHaveTextContent(/art\. 33/);
+  });
+
+  it("cookies: só os de sessão, sem rastreador; a contagem de visitas não identifica ninguém", () => {
+    render(<Privacidade />);
+    const cookies = screen.getByRole("region", { name: "Cookies e o que fica no seu navegador" });
+    expect(cookies).toHaveTextContent(/só cookies de sessão/i);
+    expect(cookies).toHaveTextContent(/sem rastreador/i);
+    expect(cookies).toHaveTextContent(/contagem de visitas/i);
+    expect(cookies).toHaveTextContent(/não identifica/i);
+  });
+
+  it("diz quanto tempo fica cada coisa: trilha de auditoria, cópias de segurança, códigos", () => {
+    render(<Privacidade />);
+    const prazo = screen.getByRole("region", { name: /por quanto tempo/i });
+    expect(prazo).toHaveTextContent(/trilha de auditoria/i);
+    expect(prazo).toHaveTextContent(/2 anos/);
+    expect(prazo).toHaveTextContent(/cópias de segurança/i);
+    expect(prazo).toHaveTextContent(/30 dias/);
+  });
+
+  it("os novos dados: conta do cliente, Pix do BarChop sem nome de quem paga, CPF cifrado, fotos sem metadados", () => {
+    render(<Privacidade />);
+    const dados = screen.getByRole("region", { name: /que dados coletamos/i });
+    expect(dados).toHaveTextContent(/senha.*só como hash/i);
+    expect(dados).toHaveTextContent(/Pix/);
+    expect(dados).toHaveTextContent(/não guardamos o comprovante/i);
+    expect(dados).toHaveTextContent(/CPF fica cifrado/i);
+    expect(dados).toHaveTextContent(/sem os dados escondidos no arquivo/i);
+  });
+
+  it("como pedir: por e-mail, com a identidade conferida; apagar o cliente esvazia o cadastro; ANPD", () => {
+    render(<Privacidade />);
+    const direitos = screen.getByRole("region", { name: /seus direitos/i });
+    expect(direitos).toHaveTextContent(/conferimos a identidade/i);
+    expect(direitos).toHaveTextContent(/15 dias/);
+    expect(direitos).toHaveTextContent(/esvaziado/i);
+    expect(direitos).toHaveTextContent(/ANPD/);
+  });
+
+  it("segurança e incidentes", () => {
+    render(<Privacidade />);
+    const seguranca = screen.getByRole("region", { name: "Como protegemos" });
+    expect(seguranca).toHaveTextContent(/HTTPS/);
+    expect(seguranca).toHaveTextContent(/incidente/i);
   });
 
   it("sem as variáveis do build, o contato fica a preencher", () => {

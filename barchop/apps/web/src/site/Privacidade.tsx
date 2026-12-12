@@ -5,16 +5,24 @@ const SUMARIO: ItemDoSumario[] = [
   { id: "papeis", titulo: "Quem decide sobre cada dado" },
   { id: "dados-coletados", titulo: "Que dados coletamos" },
   { id: "para-que", titulo: "Para que usamos" },
+  { id: "bases-legais", titulo: "Com que base legal" },
   { id: "quem-ajuda", titulo: "Quem nos ajuda a operar" },
+  { id: "fora-do-brasil", titulo: "Dados fora do Brasil" },
+  { id: "cookies", titulo: "Cookies e o que fica no seu navegador" },
   { id: "por-quanto-tempo", titulo: "Por quanto tempo guardamos" },
+  { id: "seguranca", titulo: "Como protegemos" },
   { id: "seus-direitos", titulo: "Seus direitos" },
   { id: "contato", titulo: "Contato" },
 ];
 
-// Política de privacidade do BarChop (onda 1s-b), pela LGPD. Rascunho
-// base pra revisão jurídica. O BarChop tem dois papéis: controlador dos
-// dados da conta (dono e equipe) e operador dos dados dos clientes
-// finais, que são da barbearia.
+// Política de privacidade do BarChop (onda 1s-b), pela LGPD. Versão
+// final em 12/2026, assumida pelo dono sem revisão de advogado. O BarChop
+// tem dois papéis: controlador dos dados da conta (dono e equipe) e
+// operador dos dados dos clientes finais, que são da barbearia. Cada
+// prazo e cada promessa daqui tem par no código: faxina diária (códigos,
+// contadores), RETENCAO_DA_AUDITORIA_MS (2 anos), backups (14 dias na
+// VM, 30 no bucket), comando `titular` (exportar, apagar = esvaziar,
+// encerrar). A Cloudflare fica em "DNS only": não vê o tráfego.
 export function Privacidade() {
   const { nome, cpf, email } = vendedor();
   return (
@@ -36,13 +44,18 @@ export function Privacidade() {
           <li>Da conta: nome, e-mail, telefone, senha (guardada só como hash) e o papel na equipe.</li>
           <li>
             Da barbearia: nome, endereço, contatos, horários, serviços, preços, fotos e as configurações
-            do painel.
+            do painel. As fotos são guardadas sem os dados escondidos no arquivo, como o local e o aparelho em que
+            foram tiradas.
           </li>
-          <li>Dos clientes da barbearia: nome, telefone, e-mail (quando informado) e os agendamentos.</li>
+          <li>
+            Dos clientes da barbearia: nome, telefone, e-mail (quando informado) e os agendamentos, com os serviços e
+            as observações. De quem cria uma conta na página da barbearia, também a senha, guardada só como hash.
+          </li>
           <li>
             Dos clientes que assinam um plano da barbearia: as assinaturas, as mensalidades recebidas e os usos de cada
             ciclo. De quem assina um plano online, também o CPF, quando quem vende recebe pelo Asaas, que o exige para
-            cobrar; ele fica no cadastro do cliente naquela barbearia. A Stripe e a InfinitePay não pedem o CPF.
+            cobrar; ele fica no cadastro do cliente naquela barbearia, e o CPF fica cifrado no banco. A Stripe e a
+            InfinitePay não pedem o CPF.
           </li>
           <li>
             De quem vende planos online: a chave de API do Asaas, a chave restrita da Stripe ou a chave da
@@ -51,16 +64,25 @@ export function Privacidade() {
           </li>
           <li>
             Da assinatura do BarChop: o plano, a situação da cobrança e as faturas. Os dados do cartão ficam com a Stripe: o
-            BarChop não vê nem guarda os dados do cartão.
+            BarChop não vê nem guarda os dados do cartão. Do Pix pago ao BarChop: o valor, o período, o identificador
+            do QR e a conferência do suporte; não guardamos o comprovante, nem o nome ou o banco de quem pagou.
           </li>
-          <li>Técnicos: endereço IP e registros de acesso, para segurança e para evitar abuso.</li>
+          <li>
+            Técnicos: endereço IP e registros de acesso, para segurança e para evitar abuso. As tentativas de entrar
+            são contadas por conta, num resumo que não guarda o e-mail nem o telefone. O que o suporte faz e os
+            pedidos feitos pela LGPD ficam numa trilha de auditoria, com data e IP.
+          </li>
         </ul>
       </SecaoLegal>
 
       <SecaoLegal id="para-que" titulo="Para que usamos">
         <ul>
           <li>Fazer o agendamento funcionar: mostrar horários livres, marcar, remarcar e cancelar.</li>
-          <li>Enviar o código de verificação e o lembrete do horário por e-mail.</li>
+          <li>
+            Enviar e-mails do serviço: o código de verificação, o lembrete e as mudanças do horário, o convite para a
+            equipe, o aviso de que os dados de acesso mudaram, o aviso de agenda cheia para a barbearia e os avisos
+            da assinatura.
+          </li>
           <li>Cobrar a assinatura dos planos pagos e avisar o dono sobre ela.</li>
           <li>
             Fazer os planos que a barbearia vende funcionarem: criar e cancelar a cobrança na conta de quem vende,
@@ -68,19 +90,42 @@ export function Privacidade() {
             mensalidade da InfinitePay e contar os usos no caixa.
           </li>
           <li>Proteger as contas e o sistema contra acesso indevido e uso abusivo.</li>
+          <li>Contar as visitas da página inicial do site, só o total de cada dia.</li>
           <li>Cumprir obrigações legais.</li>
         </ul>
         <p>Não vendemos dados e não usamos os dados dos clientes da barbearia para publicidade.</p>
       </SecaoLegal>
 
+      <SecaoLegal id="bases-legais" titulo="Com que base legal">
+        <p>Cada uso tem uma das bases do art. 7 da LGPD:</p>
+        <ul>
+          <li>
+            Execução do contrato (art. 7, V): a conta, o painel, o agendamento, a cobrança da assinatura e os e-mails
+            do serviço.
+          </li>
+          <li>Cumprimento de obrigação legal (art. 7, II): os registros de cobrança e o que a lei manda guardar.</li>
+          <li>
+            Exercício regular de direitos (art. 7, VI): guardar o necessário para nos defender num processo.
+          </li>
+          <li>
+            Legítimo interesse (art. 7, IX): a segurança, o limite de tentativas, a trilha de auditoria e a contagem
+            de visitas, sempre com o mínimo de dados.
+          </li>
+        </ul>
+        <p>
+          Nos dados dos clientes da barbearia, quem escolhe a base é a barbearia, que é a controladora — em geral,
+          atender o agendamento ou o plano que o cliente pediu.
+        </p>
+      </SecaoLegal>
+
       <SecaoLegal id="quem-ajuda" titulo="Quem nos ajuda a operar">
         <ul>
           <li>
-            Resend: envio dos e-mails (código de verificação, lembrete e o link de cada mensalidade dos planos pela
-            InfinitePay).
+            Resend: envio dos e-mails (código de verificação, lembretes, avisos e o link de cada mensalidade dos planos
+            pela InfinitePay).
           </li>
           <li>Stripe: cobrança da assinatura do BarChop e os dados do cartão de quem assina um plano pago do BarChop.</li>
-          <li>Oracle Cloud: hospedagem do sistema e do banco de dados.</li>
+          <li>Oracle Cloud: hospedagem do sistema, do banco de dados, das fotos e das cópias de segurança.</li>
           <li>Cloudflare: endereço (DNS) do site.</li>
         </ul>
         <p>Eles tratam os dados só para prestar esse serviço ao BarChop.</p>
@@ -93,20 +138,90 @@ export function Privacidade() {
         </p>
       </SecaoLegal>
 
-      <SecaoLegal id="por-quanto-tempo" titulo="Por quanto tempo guardamos">
+      <SecaoLegal id="fora-do-brasil" titulo="Dados fora do Brasil">
         <p>
-          Enquanto a conta da barbearia existir. Depois do encerramento, os dados são apagados em até 90
-          dias, salvo o que a lei obrigar a guardar por mais tempo. Os códigos de verificação valem
-          poucos minutos e não são guardados depois de usados. A chave do Asaas, da Stripe ou da InfinitePay é
-          apagada quando quem vende desconecta a conta.
+          O sistema, o banco de dados, as fotos e as cópias de segurança ficam no Brasil, na Oracle Cloud em São
+          Paulo. Dois fornecedores são empresas dos Estados Unidos e podem tratar dados lá: a Resend, que entrega os
+          e-mails (o endereço e o texto da mensagem), e a Stripe, que cobra a assinatura do BarChop (o nome, o
+          e-mail e o cartão de quem assina). Quando quem vende um plano recebe pela Stripe, o nome, o e-mail e o
+          celular do cliente vão para a conta da Stripe de quem vende. Essas transferências são necessárias para
+          cumprir o contrato (art. 33, IX, da LGPD) e seguem as garantias de proteção de dados que essas empresas
+          oferecem. A Cloudflare só responde pelo endereço do
+          site e não recebe o que você digita.
+        </p>
+      </SecaoLegal>
+
+      <SecaoLegal id="cookies" titulo="Cookies e o que fica no seu navegador">
+        <p>
+          O BarChop usa só cookies de sessão: um que mantém você conectado ao painel e um para cada barbearia em
+          que você entrou na sua conta de cliente. Nenhum script da página consegue lê-los; duram até 7 dias e são
+          apagados quando você sai. Sem rastreador de propaganda, sem pixel de rede social e sem ferramenta de
+          análise de terceiros.
+        </p>
+        <p>
+          No próprio navegador ficam preferências e rascunhos que não saem do seu aparelho: o tema claro ou escuro,
+          a vista da agenda, as novidades já vistas, uma marca de que há sessão e, durante o agendamento, o nome e o
+          telefone digitados, apagados quando o horário é marcado.
+        </p>
+        <p>
+          A contagem de visitas da página inicial soma um ao total do dia, uma vez por visita, e não identifica
+          quem visitou.
+        </p>
+      </SecaoLegal>
+
+      <SecaoLegal id="por-quanto-tempo" titulo="Por quanto tempo guardamos">
+        <ul>
+          <li>
+            A conta, a barbearia e os dados dos clientes: enquanto a conta da barbearia existir. No encerramento,
+            apagamos a barbearia e tudo o que é dela.
+          </li>
+          <li>
+            As cópias de segurança: são diárias, e cada uma é apagada em até 30 dias — com ela some o que já
+            tinha sido apagado do sistema.
+          </li>
+          <li>
+            A trilha de auditoria: 2 anos, mesmo depois do encerramento. Ela não guarda senha, código nem dado de
+            cliente da barbearia.
+          </li>
+          <li>
+            Os códigos de verificação valem poucos minutos e são apagados depois de usados ou vencidos. O resumo das
+            tentativas de entrar é apagado quando a janela de contagem acaba.
+          </li>
+          <li>A chave do Asaas, da Stripe ou da InfinitePay é apagada quando quem vende desconecta a conta.</li>
+          <li>O que a lei obrigar a guardar, como os registros de cobrança, fica pelo prazo da lei.</li>
+        </ul>
+      </SecaoLegal>
+
+      <SecaoLegal id="seguranca" titulo="Como protegemos">
+        <p>
+          Todo o tráfego passa por HTTPS. Senhas ficam só como hash; o CPF e as chaves de pagamento, cifrados. As
+          tentativas de entrar e de pedir código têm limite, e cada ação do
+          suporte fica registrada na trilha de auditoria.
+        </p>
+        <p>
+          Nenhum sistema é infalível. Se houver um incidente de segurança que possa trazer risco ou dano relevante,
+          avisamos as pessoas afetadas e a ANPD, como manda a LGPD (art. 48).
         </p>
       </SecaoLegal>
 
       <SecaoLegal id="seus-direitos" titulo="Seus direitos">
         <p>
-          Pela LGPD, você pode pedir para confirmar se tratamos seus dados, acessá-los, corrigi-los,
-          apagá-los, levá-los para outro serviço e saber com quem os compartilhamos. Se você é cliente
-          de uma barbearia, o pedido pode ir direto à barbearia — ou a nós, que encaminhamos.
+          Pela LGPD (art. 18), você pode pedir para confirmar se tratamos seus dados, acessá-los, corrigi-los,
+          anonimizá-los ou apagá-los, levá-los para outro serviço e saber com quem os compartilhamos. Se você é
+          cliente de uma barbearia, o pedido pode ir direto à barbearia — ou a nós, que encaminhamos.
+        </p>
+        <p>
+          Para pedir, escreva para o e-mail de contato. Antes de entregar ou apagar qualquer dado, conferimos a
+          identidade de quem pede, e respondemos em até 15 dias.
+        </p>
+        <p>
+          Apagar o cadastro de um cliente da barbearia: o cadastro é esvaziado — saem o nome, o telefone, o e-mail,
+          o CPF, a senha e as observações —, mas os horários e as mensalidades continuam na agenda e no caixa da
+          barbearia, sem ligação com a pessoa. Uma assinatura online ativa precisa ser cancelada antes.
+        </p>
+        <p>
+          Se achar que não atendemos bem o seu pedido, você pode reclamar à Autoridade Nacional de Proteção de
+          Dados (ANPD).
         </p>
       </SecaoLegal>
 

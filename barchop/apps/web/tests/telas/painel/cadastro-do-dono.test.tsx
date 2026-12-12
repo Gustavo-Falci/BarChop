@@ -26,7 +26,15 @@ async function preencher({
   nome = "Zé",
   email = "ze@barbearia.com",
   senha = "segredo123",
-}: { barbearia?: string; link?: string; nome?: string; email?: string; senha?: string } = {}) {
+  confirmacao = senha,
+}: {
+  barbearia?: string;
+  link?: string;
+  nome?: string;
+  email?: string;
+  senha?: string;
+  confirmacao?: string;
+} = {}) {
   await userEvent.type(screen.getByLabelText(/nome da barbearia/i), barbearia);
   if (link !== undefined) {
     const campo = screen.getByLabelText(/endereço do link/i);
@@ -36,6 +44,7 @@ async function preencher({
   await userEvent.type(screen.getByLabelText(/seu nome/i), nome);
   if (email) await userEvent.type(screen.getByLabelText(/e-mail/i), email);
   if (senha) await userEvent.type(screen.getByLabelText(/^senha/i), senha);
+  if (confirmacao) await userEvent.type(screen.getByLabelText(/^confirmar senha/i), confirmacao);
 }
 
 describe("aceite dos termos (onda 1s-b)", () => {
@@ -301,6 +310,64 @@ describe("cadastro do dono", () => {
     await continuar();
     expect(await screen.findByText(/pelo menos 8 caracteres/i)).toBeInTheDocument();
     expect(chamou).toBe(false);
+  });
+
+  // 12/12: o cadastro do dono ganha Confirmar senha, como o do cliente
+  // (#464) — mesmas mensagens, mesma regra: com a senha curta, só o erro
+  // dela.
+  it("Confirmar senha vem logo abaixo de Senha, também com new-password", () => {
+    montar();
+    const senha = screen.getByLabelText(/^senha/i);
+    const confirmacao = screen.getByLabelText(/^confirmar senha/i);
+    expect(confirmacao).toHaveAttribute("type", "password");
+    expect(confirmacao).toHaveAttribute("autocomplete", "new-password");
+    expect(senha.compareDocumentPosition(confirmacao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("senhas diferentes acusam a confirmação, sem pedir o código", async () => {
+    const falso = criarApiClientFalso();
+    let chamou = false;
+    falso.barbeiro.pedirCodigoDeCadastro = async () => {
+      chamou = true;
+    };
+    montar(falso);
+
+    await preencher({ confirmacao: "segredo124" });
+    await continuar();
+
+    expect(await screen.findByText("As senhas não conferem")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^confirmar senha/i)).toHaveAttribute("aria-invalid", "true");
+    expect(chamou).toBe(false);
+
+    await userEvent.type(screen.getByLabelText(/^confirmar senha/i), "{backspace}3");
+    expect(screen.queryByText("As senhas não conferem")).not.toBeInTheDocument();
+    await continuar();
+    expect(chamou).toBe(true);
+  });
+
+  it("confirmação em branco pede pra repetir a senha", async () => {
+    const falso = criarApiClientFalso();
+    let chamou = false;
+    falso.barbeiro.pedirCodigoDeCadastro = async () => {
+      chamou = true;
+    };
+    montar(falso);
+
+    await preencher({ confirmacao: "" });
+    await continuar();
+
+    expect(await screen.findByText("Repita a senha")).toBeInTheDocument();
+    expect(chamou).toBe(false);
+  });
+
+  it("com a senha curta, só o erro da senha", async () => {
+    montar();
+
+    await preencher({ senha: "curta", confirmacao: "outra" });
+    await continuar();
+
+    expect(await screen.findByText(/pelo menos 8 caracteres/i)).toBeInTheDocument();
+    expect(screen.queryByText("As senhas não conferem")).not.toBeInTheDocument();
   });
 
   it("traduz tentativas_excedidas no cadastro na mensagem da API", async () => {

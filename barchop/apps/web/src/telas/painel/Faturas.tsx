@@ -64,23 +64,26 @@ const ATE_NO_ESSENCIAL = `Até ${limiteDeProfissionais("essencial")} profissiona
 const DESCRICOES: Record<PlanoPago, { curta: string; longa: string }> = {
   essencial: {
     curta: ATE_NO_ESSENCIAL,
-    longa: "Agenda, link de agendamento e painel inteiros para a barbearia pequena.",
+    longa: "Agenda, link de agendamento, painel e caixa para a barbearia pequena.",
   },
   completo: {
     curta: "Equipe sem limite",
-    longa: "Tudo do Essencial, para qualquer tamanho de equipe, e os recursos do Completo quando chegarem.",
+    longa: "Tudo do Essencial, para qualquer tamanho de equipe, com planos de assinatura para os seus clientes.",
   },
 };
 
 // O que cada plano promete. "Em breve" no que o BarChop ainda não tem: a
-// tela não vende o que não existe (decisão 8 do plano da cobrança).
+// tela não vende o que não existe (decisão 8 do plano da cobrança). O 1º
+// item do Completo sai no "Só no Completo" (slice(1)): o resto da lista é
+// só o que o Essencial não tem.
 const VEM_NO_PLANO: Record<PlanoPago, string[]> = {
-  essencial: ["Agenda, link de agendamento e painel", ATE_NO_ESSENCIAL, "Caixa e relatórios (em breve)"],
+  essencial: ["Agenda, link de agendamento e painel", ATE_NO_ESSENCIAL, "Caixa", "Relatórios (em breve)"],
   completo: [
-    "Agenda, link de agendamento e painel",
+    "Tudo do Essencial",
     "Profissionais sem limite",
-    "Caixa e relatórios completos (em breve)",
-    "WhatsApp e planos para os seus clientes (em breve)",
+    "Planos de assinatura para os seus clientes",
+    "Relatórios completos (em breve)",
+    "WhatsApp (em breve)",
   ],
 };
 
@@ -88,10 +91,10 @@ const VEM_NO_PLANO: Record<PlanoPago, string[]> = {
 // planos.ts; o resto descreve o que `recursos` de cada plano libera.
 const LINHAS_DO_COMPARATIVO: { recurso: string; valores: [string, string, string] }[] = [
   { recurso: "Agenda, link e painel", valores: ["✓", "✓", "✓"] },
-  { recurso: "Caixa (em breve)", valores: ["—", "✓", "✓"] },
+  { recurso: "Caixa", valores: ["—", "✓", "✓"] },
   { recurso: "Relatórios (em breve)", valores: ["—", "Básicos", "Completos"] },
   { recurso: "WhatsApp (em breve)", valores: ["—", "—", "✓"] },
-  { recurso: "Planos para os seus clientes (em breve)", valores: ["—", "—", "✓"] },
+  { recurso: "Planos de assinatura para os seus clientes", valores: ["—", "—", "✓"] },
 ];
 
 const GARANTIAS = [

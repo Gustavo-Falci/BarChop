@@ -56,10 +56,18 @@ describe("tabela de preços do site", () => {
     expect(plano("Grátis")).toHaveTextContent("1 profissional");
   });
 
-  it("o que ainda não existe aparece como em breve", () => {
+  // 12/12: o Caixa e os planos de assinatura já existem; só os
+  // relatórios e o WhatsApp seguem em breve.
+  it("o que ainda não existe aparece como em breve; Caixa e planos dos clientes, não", () => {
     render(<TabelaDePrecos />);
-    expect(plano("Completo")).toHaveTextContent(/WhatsApp[^.]*\(em breve\)/);
-    expect(plano("Essencial")).toHaveTextContent(/Caixa[^.]*\(em breve\)/);
+    const essencial = within(plano("Essencial")).getAllByRole("listitem").map((li) => li.textContent);
+    expect(essencial).toContain("Caixa");
+    expect(essencial).toContain("Relatórios (em breve)");
+    const completo = within(plano("Completo")).getAllByRole("listitem").map((li) => li.textContent);
+    expect(completo).toContain("Planos de assinatura para os seus clientes");
+    expect(completo).toContain("Relatórios completos (em breve)");
+    expect(completo).toContain("WhatsApp (em breve)");
+    expect([...essencial, ...completo].filter((item) => /caixa|planos de assinatura/i.test(item ?? "") && /em breve/.test(item ?? ""))).toEqual([]);
   });
 
   it("todo plano leva ao cadastro, que começa com o teste de 14 dias", () => {

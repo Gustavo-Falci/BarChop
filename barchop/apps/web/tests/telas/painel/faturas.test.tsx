@@ -255,6 +255,22 @@ describe("Faturas sem plano pago: etapa Plano", () => {
     expect(texto(porMes)).toContain("R$ 54,90");
   });
 
+  // 12/12: o Caixa e os planos de assinatura já existem; só os
+  // relatórios e o WhatsApp seguem em breve.
+  it("Caixa e planos dos clientes sem em breve; relatórios e WhatsApp, em breve", async () => {
+    montar(resumo());
+
+    const tabela = await screen.findByRole("table", { name: "Comparar planos" });
+    expect(within(tabela).getByRole("row", { name: /^Caixa/ })).not.toHaveTextContent(/em breve/);
+    expect(within(tabela).getByRole("row", { name: /^Planos de assinatura para os seus clientes/ })).not.toHaveTextContent(
+      /em breve/
+    );
+    expect(within(tabela).getByRole("row", { name: /^Relatórios/ })).toHaveTextContent(/em breve/);
+    expect(within(tabela).getByRole("row", { name: /^WhatsApp/ })).toHaveTextContent(/em breve/);
+    expect(document.body.textContent).not.toMatch(/Caixa[^.]*\(em breve\)|planos para os seus clientes \(em breve\)/i);
+    expect(document.body.textContent).not.toMatch(/quando chegarem/);
+  });
+
   it("promete a troca de plano, que o Portal da Stripe faz", async () => {
     montar(resumo());
 

@@ -8,7 +8,7 @@ export interface ItemDoSumario {
 }
 
 // A moldura dos textos longos do site (termos, privacidade): título,
-// aviso de rascunho, data de vigência e as seções com h2 — o leitor de
+// data de vigência e as seções com h2 — o leitor de
 // tela navega por elas. No desktop, o sumário fixo à esquerda e o texto
 // à direita (as telas usam a largura — pedido do dono); o texto mantém
 // a coluna de leitura.
@@ -25,9 +25,6 @@ export function DocumentoLegal({
     <main className={estilos.documento}>
       <div className={estilos.cabeca}>
         <h1 className={estilos.titulo}>{titulo}</h1>
-        <p className={estilos.aviso}>
-          Texto em revisão jurídica. Pode mudar antes da versão final; quando mudar, avisamos no painel.
-        </p>
         <p className={estilos.vigencia}>Vigente desde {VIGENCIA}.</p>
       </div>
       <nav aria-label="Nesta página" className={estilos.sumario}>

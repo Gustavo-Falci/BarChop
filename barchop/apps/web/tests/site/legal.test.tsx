@@ -306,24 +306,25 @@ describe("política de privacidade", () => {
     expect(fora).toHaveTextContent(/Resend/);
     expect(fora).toHaveTextContent(/Stripe/);
     expect(fora).toHaveTextContent(/Cloudflare/);
+    expect(fora).toHaveTextContent(/conta da Stripe de quem vende/i);
     expect(fora).toHaveTextContent(/art\. 33/);
   });
 
-  it("cookies: só o de sessão, sem rastreador; a contagem de visitas não identifica ninguém", () => {
+  it("cookies: só os de sessão, sem rastreador; a contagem de visitas não identifica ninguém", () => {
     render(<Privacidade />);
     const cookies = screen.getByRole("region", { name: "Cookies e o que fica no seu navegador" });
-    expect(cookies).toHaveTextContent(/cookie de sessão/i);
+    expect(cookies).toHaveTextContent(/só cookies de sessão/i);
     expect(cookies).toHaveTextContent(/sem rastreador/i);
     expect(cookies).toHaveTextContent(/contagem de visitas/i);
     expect(cookies).toHaveTextContent(/não identifica/i);
   });
 
-  it("diz quanto tempo fica cada coisa: trilha de auditoria, backups, códigos", () => {
+  it("diz quanto tempo fica cada coisa: trilha de auditoria, cópias de segurança, códigos", () => {
     render(<Privacidade />);
     const prazo = screen.getByRole("region", { name: /por quanto tempo/i });
     expect(prazo).toHaveTextContent(/trilha de auditoria/i);
     expect(prazo).toHaveTextContent(/2 anos/);
-    expect(prazo).toHaveTextContent(/backups/i);
+    expect(prazo).toHaveTextContent(/cópias de segurança/i);
     expect(prazo).toHaveTextContent(/30 dias/);
   });
 

@@ -9,19 +9,24 @@ const SUMARIO: ItemDoSumario[] = [
   { id: "planos-da-barbearia", titulo: "Planos que a barbearia vende" },
   { id: "sua-conta", titulo: "Sua conta e a da sua equipe" },
   { id: "dados-dos-clientes", titulo: "Os dados dos seus clientes" },
+  { id: "o-que-e-de-quem", titulo: "O que é de quem" },
   { id: "uso-correto", titulo: "Uso correto" },
   { id: "disponibilidade", titulo: "Disponibilidade" },
+  { id: "limites", titulo: "Limites da responsabilidade" },
   { id: "encerramento", titulo: "Encerramento" },
   { id: "mudancas", titulo: "Mudanças nestes termos" },
+  { id: "foro", titulo: "Lei aplicável e foro" },
 ];
 
 // Termos de uso do BarChop (onda 1s-b; cobrança na Onda 2, PR 6; os
-// planos que a barbearia vende no marco 3, PR 12).
-// Rascunho base pra revisão jurídica; só fala do que o produto já faz.
-// As regras da cobrança são as que a Stripe e a API aplicam; os preços
-// ficam em /precos, lidos de planos.ts, e não são escritos aqui.
+// planos que a barbearia vende no marco 3, PR 12). Versão final em
+// 12/2026, assumida pelo dono sem revisão de advogado: só fala do que o
+// produto faz (o encerramento é o do comando `titular`, que recusa
+// enquanto houver cobrança viva). As regras da cobrança são as que a
+// Stripe e a API aplicam; os preços ficam em /precos, lidos de
+// planos.ts, e não são escritos aqui.
 export function Termos() {
-  const { nome, cpf, email } = vendedor();
+  const { nome, cpf, email, foro } = vendedor();
   return (
     <DocumentoLegal titulo="Termos de uso" sumario={SUMARIO}>
       <SecaoLegal id="quem-somos" titulo="Quem somos">
@@ -29,6 +34,10 @@ export function Termos() {
           O BarChop é um sistema de agendamento online para barbearias, oferecido por {ouAPreencher(nome)}, pessoa
           física, CPF {ouAPreencher(cpf)}. Contato: {email ? <a href={`mailto:${email}`}>{email}</a> : ouAPreencher(email)}
           . Ao criar uma barbearia ou usar o painel, você concorda com estes termos.
+        </p>
+        <p>
+          Quem agenda ou assina um plano na página de uma barbearia é cliente dela: o que vale para essa pessoa
+          está na <a href="/privacidade">política de privacidade</a> e no que ela combina com a barbearia.
         </p>
       </SecaoLegal>
 
@@ -143,6 +152,10 @@ export function Termos() {
         <ul>
           <li>Quem cria a barbearia é o dono da conta e responde pelo uso que a equipe faz dela.</li>
           <li>Os dados informados no cadastro precisam ser verdadeiros, e o e-mail precisa ser seu.</li>
+          <li>
+            A equipe entra por convite do dono, cada pessoa com o próprio e-mail e a própria senha, e vê só o que o
+            papel dela permite.
+          </li>
           <li>A senha é pessoal. Se desconfiar que alguém a conhece, troque pelo painel.</li>
           <li>O endereço da página (o link da barbearia) é único e só muda com um pedido ao suporte.</li>
           <li>Só o dono vê e mexe na assinatura e nas faturas.</li>
@@ -162,11 +175,21 @@ export function Termos() {
         </p>
       </SecaoLegal>
 
+      <SecaoLegal id="o-que-e-de-quem" titulo="O que é de quem">
+        <p>
+          O BarChop — o sistema, a marca e o visual — é de quem o oferece; usar o serviço não transfere nada disso.
+          O que a barbearia publica (nome, logo, fotos, textos, serviços e preços) continua dela, e ela nos autoriza
+          a guardar e mostrar esse conteúdo na página e no painel enquanto a conta existir. Quem publica responde
+          por ter o direito de usar o que publica.
+        </p>
+      </SecaoLegal>
+
       <SecaoLegal id="uso-correto" titulo="Uso correto">
         <p>
           Não é permitido usar o BarChop para enviar mensagens em massa, publicar conteúdo ilegal na
           página da barbearia, tentar acessar a conta de outra barbearia ou atrapalhar o funcionamento
-          do sistema. Nesses casos a conta pode ser suspensa.
+          do sistema. Nesses casos a conta pode ser suspensa, com aviso por e-mail ao dono, salvo quando a
+          urgência não permitir esperar.
         </p>
       </SecaoLegal>
 
@@ -178,19 +201,48 @@ export function Termos() {
         </p>
       </SecaoLegal>
 
+      <SecaoLegal id="limites" titulo="Limites da responsabilidade">
+        <p>
+          O BarChop é uma ferramenta: a agenda, o atendimento e o que a barbearia combina com os clientes são da
+          barbearia. Não respondemos por lucros cessantes, clientes perdidos, nem por falhas de serviços de
+          terceiros que não controlamos (os de pagamento, de e-mail, de internet e de telefonia). Quando houver
+          responsabilidade nossa, ela fica limitada ao que a barbearia pagou ao BarChop nos doze meses anteriores
+          ao fato.
+        </p>
+        <p>
+          Nada nestes termos tira direito que o Código de Defesa do Consumidor garante a quem é consumidor: o que
+          ele não permite limitar não fica limitado.
+        </p>
+      </SecaoLegal>
+
       <SecaoLegal id="encerramento" titulo="Encerramento">
         <p>
-          Você pode encerrar a conta da barbearia quando quiser, pedindo ao suporte. Encerrar a conta
-          cancela a assinatura. Antes de apagar, podemos exportar os seus dados. Depois do
-          encerramento, os dados são apagados no prazo da política de privacidade, salvo o que a lei
-          obrigar a guardar.
+          O dono pode encerrar a conta da barbearia quando quiser, pedindo pelo e-mail de contato. Antes de
+          apagar, as cobranças vivas precisam acabar: nós cancelamos a assinatura do BarChop, e quem vende cancela,
+          no painel, as assinaturas online dos planos — enquanto houver alguma, não apagamos, para ninguém seguir
+          sendo cobrado. Depois, apagamos a barbearia e tudo o que é dela — agenda, clientes, planos e fotos.
+          Isso não tem volta.
+        </p>
+        <p>
+          O que foi apagado ainda fica nas cópias de segurança até elas vencerem, em até 30 dias. Fica só o que a
+          lei obrigar a guardar e a trilha de auditoria descrita na política de privacidade.
         </p>
       </SecaoLegal>
 
       <SecaoLegal id="mudancas" titulo="Mudanças nestes termos">
         <p>
           Quando estes termos mudarem, a data de vigência no topo muda junto e avisamos no painel. Usar
-          o BarChop depois do aviso é concordar com a versão nova.
+          o BarChop depois do aviso é concordar com a versão nova. Quem não concordar pode cancelar a
+          qualquer momento, sem multa.
+        </p>
+      </SecaoLegal>
+
+      <SecaoLegal id="foro" titulo="Lei aplicável e foro">
+        <p>
+          Estes termos seguem as leis do Brasil. Antes de qualquer coisa, escreva para o e-mail de contato: quase
+          tudo se resolve por ali. Fica eleito o foro da comarca de {ouAPreencher(foro)}, ressalvado ao consumidor
+          o direito de propor a ação no foro do domicílio do consumidor (art. 101, I, do Código de Defesa do
+          Consumidor).
         </p>
       </SecaoLegal>
     </DocumentoLegal>

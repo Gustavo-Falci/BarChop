@@ -62,9 +62,11 @@ export function CadastroDoDono() {
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
+  const [confirmacao, setConfirmacao] = useState("");
   const [erroSlug, setErroSlug] = useState<string | undefined>();
   const [erroEmail, setErroEmail] = useState<string | undefined>();
   const [erroSenha, setErroSenha] = useState<string | undefined>();
+  const [erroConfirmacao, setErroConfirmacao] = useState<string | undefined>();
   const [aviso, setAviso] = useState<string | undefined>();
   const [enviando, setEnviando] = useState(false);
   // O e-mail é provado ANTES de a barbearia existir (decisão do dono,
@@ -93,6 +95,7 @@ export function CadastroDoDono() {
     setErroSlug(undefined);
     setErroEmail(undefined);
     setErroSenha(undefined);
+    setErroConfirmacao(undefined);
     setErroCodigo(undefined);
     setReenviado(false);
   }
@@ -134,6 +137,17 @@ export function CadastroDoDono() {
     }
     if (senha.length < SENHA_MIN) {
       setErroSenha("A senha deve ter pelo menos 8 caracteres");
+      return;
+    }
+    // Como no cadastro do cliente (CriarConta): a confirmação só é
+    // acusada com a senha certa — com a senha curta, o erro dela já diz
+    // o que fazer.
+    if (!confirmacao) {
+      setErroConfirmacao("Repita a senha");
+      return;
+    }
+    if (confirmacao !== senha) {
+      setErroConfirmacao("As senhas não conferem");
       return;
     }
 
@@ -335,7 +349,8 @@ export function CadastroDoDono() {
                   onChange={setNome}
                 />
                 {/* "username" e "new-password": o par que faz o gerenciador de
-                    senhas oferecer uma senha forte e salvar a conta nova. */}
+                    senhas oferecer uma senha forte e salvar a conta nova.
+                    `new-password` também na confirmação: ele preenche junto. */}
                 <Campo
                   rotulo="E-mail"
                   type="email"
@@ -363,6 +378,19 @@ export function CadastroDoDono() {
                     setErroSenha(undefined);
                   }}
                   erro={erroSenha}
+                />
+                <Campo
+                  rotulo="Confirmar senha"
+                  type="password"
+                  name="confirmar-senha"
+                  autoComplete="new-password"
+                  maxLength={SENHA_MAX}
+                  valor={confirmacao}
+                  onChange={(proximo) => {
+                    setConfirmacao(proximo);
+                    setErroConfirmacao(undefined);
+                  }}
+                  erro={erroConfirmacao}
                 />
 
                 {aviso ? <Aviso>{aviso}</Aviso> : null}

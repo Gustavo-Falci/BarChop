@@ -67,7 +67,7 @@ describe("tabela de preços do site", () => {
     expect(completo).toContain("Planos de assinatura para os seus clientes");
     expect(completo).toContain("Relatórios completos (em breve)");
     expect(completo).toContain("WhatsApp (em breve)");
-    expect(document.body.textContent).not.toMatch(/Caixa[^.]*\(em breve\)|planos para os seus clientes \(em breve\)/i);
+    expect([...essencial, ...completo].filter((item) => /caixa|planos de assinatura/i.test(item ?? "") && /em breve/.test(item ?? ""))).toEqual([]);
   });
 
   it("todo plano leva ao cadastro, que começa com o teste de 14 dias", () => {

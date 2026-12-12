@@ -267,8 +267,18 @@ describe("Faturas sem plano pago: etapa Plano", () => {
     );
     expect(within(tabela).getByRole("row", { name: /^Relatórios/ })).toHaveTextContent(/em breve/);
     expect(within(tabela).getByRole("row", { name: /^WhatsApp/ })).toHaveTextContent(/em breve/);
-    expect(document.body.textContent).not.toMatch(/Caixa[^.]*\(em breve\)|planos para os seus clientes \(em breve\)/i);
+    const itens = screen.getAllByRole("listitem").map((li) => li.textContent ?? "");
+    expect(itens.filter((item) => /caixa|planos de assinatura/i.test(item) && /em breve/.test(item))).toEqual([]);
     expect(document.body.textContent).not.toMatch(/quando chegarem/);
+    // O "Só no Completo" diz só o que o Essencial não tem.
+    const soNoCompleto = screen.getByRole("heading", { name: "Só no Completo" }).nextElementSibling as HTMLElement;
+    const exclusivos = within(soNoCompleto).getAllByRole("listitem").map((li) => li.textContent);
+    expect(exclusivos).toEqual([
+      "Profissionais sem limite",
+      "Planos de assinatura para os seus clientes",
+      "Relatórios completos (em breve)",
+      "WhatsApp (em breve)",
+    ]);
   });
 
   it("promete a troca de plano, que o Portal da Stripe faz", async () => {

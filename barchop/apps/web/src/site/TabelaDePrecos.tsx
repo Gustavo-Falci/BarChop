@@ -24,12 +24,17 @@ const DESTAQUES: Record<IdDoPlano, { apoio: string; itens: string[]; convite: st
   },
   essencial: {
     apoio: "Para a barbearia pequena.",
-    itens: ["Tudo do Grátis", "Caixa e relatórios (em breve)"],
+    itens: ["Tudo do Grátis", "Caixa", "Relatórios (em breve)"],
     convite: "Testar 14 dias grátis",
   },
   completo: {
     apoio: "Para qualquer tamanho de equipe.",
-    itens: ["Tudo do Essencial", "Relatórios completos (em breve)", "WhatsApp e planos para os seus clientes (em breve)"],
+    itens: [
+      "Tudo do Essencial",
+      "Planos de assinatura para os seus clientes",
+      "Relatórios completos (em breve)",
+      "WhatsApp (em breve)",
+    ],
     convite: "Testar 14 dias grátis",
   },
 };

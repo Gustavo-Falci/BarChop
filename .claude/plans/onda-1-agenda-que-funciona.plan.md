@@ -4,10 +4,40 @@
 **Selected Milestone**: 1 — Onda 1 — Agenda que funciona (MVP + piloto)
 **Complexity**: Large
 
-## RETOMAR AQUI (2026-12-10 — Dependabot zerado, CI verde, log do caddy sem token) — vale mais que as seções abaixo
+## RETOMAR AQUI (2026-12-12 — termos e privacidade na versão final, confirmar senha no cadastro, preços em dia) — vale mais que as seções abaixo
 
 **Estado:**
-- **`main` = merge deste PR de docs** (antes `87e5c9a`, #460). **Produção = `87e5c9a`**: API, web e migrar pelo dono em 10/12 (sem migração), e o caddy recriado depois. Conferido por curl e no log. Nada pede deploy.
+- **`main` = merge deste PR de docs** (antes `292d57c`, #467). **Produção = `292d57c`**: o dono fez o deploy do web depois de cada um dos três PRs do dia (sem migração, API sem mudança). Conferido por curl. Nada pede deploy.
+- **Nenhum PR aberto.** Branches: `main`, `origin/expo-58` (mergeado), `origin/midia-instagram` (NÃO mergeado, não tocar) e 15 `origin/dependabot/*` de PRs já mergeados ou fechados (apagar só com autorização).
+
+**Feito em 12/12:**
+- **#465, Termos de uso e Política de privacidade na versão final**, vigentes desde 12/12/2026:
+  - Sem revisão de advogado: o dono assume o texto. Saiu o aviso "Texto em revisão jurídica".
+  - Termos: o que é de quem, limites da responsabilidade (teto de 12 meses, ressalva do CDC), encerramento (cobranças vivas acabam antes de apagar), lei aplicável e foro.
+  - Privacidade: bases legais (art. 7), dados fora do Brasil (Resend e Stripe nos EUA, art. 33, IX; Cloudflare só DNS), cookies (só de sessão, até 7 dias, sem rastreador), prazos (auditoria 2 anos, cópias de segurança até 30 dias), segurança (incidente avisado aos afetados e à ANPD, art. 48), direitos (resposta em 15 dias, reclamação à ANPD).
+  - O foro vem de `NEXT_PUBLIC_VENDEDOR_FORO` (build arg obrigatório no compose, como os outros `NEXT_PUBLIC_VENDEDOR_*`). O valor fica só no `infra/.env` da VM, nunca no repositório público.
+  - Novidade no painel com a data de vigência.
+- **#466, Confirmar senha** abaixo de Senha no cadastro do dono (`/painel/cadastro`). "Repita a senha" quando vazio, "As senhas não conferem" quando diferente; senha curta mostra só o erro da senha. Só na tela: a API não muda.
+- **#467, preços:** Caixa (Essencial e Completo) e planos de assinatura para os clientes (Completo) saíram do "em breve", no site (`TabelaDePrecos`) e na tela Faturas. Só Relatórios e WhatsApp continuam "em breve". A lista "Só no Completo" das Faturas mostrava o Caixa, que o Essencial também tem; agora mostra só o que é exclusivo.
+
+**Lições:**
+- **Variável obrigatória nova no compose trava todo `docker compose` na VM**, até o deploy só da API, enquanto não estiver no `infra/.env`. Acrescentar a linha **antes** do `git pull`.
+- **Texto legal promete o que o código faz.** Se mudar no código algum prazo (resposta em 15 dias, auditoria 2 anos, cópias até 30 dias) ou a Cloudflare deixar de ser só DNS, mudar o texto e a `VIGENCIA` (`apps/web/src/site/controlador.ts`) junto.
+- **Teste por regex no `textContent` de uma lista concatena os itens** e passa por acidente. Conferir item por item (`getAllByRole("listitem")`).
+
+**Ao retomar:**
+1. Conferir logado a tela Faturas e as mensagens do Confirmar senha em produção (o curl só viu as páginas públicas).
+2. Continuam valendo os itens de 28/11 e 27/11 (abaixo):
+   - `trocar-senha-suporte` (opcional);
+   - questões abertas da agenda cheia;
+   - ícone da aba, só se alguém reclamar;
+   - cópia do backup fora da VM (PC de casa);
+   - limpeza do volume do Postgres 18 (já passou de 03/12).
+
+## RETOMAR AQUI (2026-12-10 — Dependabot zerado, CI verde, log do caddy sem token) — histórico
+
+**Estado:**
+- **`main` = merge do PR de docs #461** (antes `87e5c9a`, #460). **Produção = `87e5c9a`**: API, web e migrar pelo dono em 10/12 (sem migração), e o caddy recriado depois. Conferido por curl e no log. Nada pede deploy.
 - **Nenhum PR aberto.** Branches: `main`, `origin/expo-58` (mergeado) e `origin/midia-instagram` (NÃO mergeado, não tocar).
 
 **Feito em 10/12:**

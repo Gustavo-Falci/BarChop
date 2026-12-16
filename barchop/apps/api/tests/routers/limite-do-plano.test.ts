@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { prisma } from "@barchop/database";
 import { buildApp } from "../../src/app";
 import type { App } from "../../src/tipos";
-import { prepararAgenda, type Agenda } from "../helpers/agenda";
+import { ligarProximosHorarios, prepararAgenda, type Agenda } from "../helpers/agenda";
 import { auth, criarBarbeariaComToken, criarMembroComToken } from "../helpers/barbearia";
 import { QUINTA } from "../helpers/datas";
 
@@ -324,6 +324,7 @@ describe("no link público, no Grátis acima do limite", () => {
     const { agenda } = await gratisComExcedente(app);
     // Só o profissional faz o Corte: sem ele, o serviço fica sem horário.
     await prisma.profissionalServico.deleteMany({ where: { barbeiroId: agenda.barbeiroId } });
+    await ligarProximosHorarios(app, agenda);
 
     const resposta = await app.inject({ method: "GET", url: `/barbearias/${agenda.slug}/proximos-horarios` });
     const corte = resposta.json().servicos.find((s: { servicoId: string }) => s.servicoId === agenda.servico.id);

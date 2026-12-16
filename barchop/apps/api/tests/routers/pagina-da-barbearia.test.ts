@@ -5,7 +5,7 @@ import { buildApp } from "../../src/app";
 import { agoraNaBarbearia } from "../../src/lib/horas";
 import type { App } from "../../src/tipos";
 import { auth } from "../helpers/barbearia";
-import { prepararAgenda, type Agenda } from "../helpers/agenda";
+import { ligarProximosHorarios, prepararAgenda, type Agenda } from "../helpers/agenda";
 
 // A página pública rica (Onda 1, bloco E1): contatos, comodidades,
 // formas de pagamento, serviços por categoria e os próximos horários
@@ -235,9 +235,34 @@ describe("GET /barbearias/:slug/proximos-horarios", () => {
     }[];
   }
 
-  it("os 3 próximos horários livres de cada serviço, no futuro e em ordem", async () => {
+  // Os cards só mostram os próximos horários com a opção ligada (16/12).
+  async function prepararComProximos(app: App) {
+    const agenda = await prepararAgenda(app);
+    await ligarProximosHorarios(app, agenda);
+    return agenda;
+  }
+
+  it("desligado (o padrão): nenhum serviço; ligar e desligar de novo vale na hora", async () => {
     const app = buildApp();
     const agenda = await prepararAgenda(app);
+
+    expect(await proximos(app, agenda.slug)).toEqual([]);
+
+    // Ligar e desligar de novo: some outra vez.
+    await ligarProximosHorarios(app, agenda);
+    expect(await proximos(app, agenda.slug)).toHaveLength(1);
+    await app.inject({
+      method: "PUT",
+      url: "/barbearias/me/aparencia/proximos-horarios",
+      headers: auth(agenda.token),
+      payload: { mostrarProximosHorarios: false },
+    });
+    expect(await proximos(app, agenda.slug)).toEqual([]);
+  });
+
+  it("os 3 próximos horários livres de cada serviço, no futuro e em ordem", async () => {
+    const app = buildApp();
+    const agenda = await prepararComProximos(app);
 
     const [corte] = await proximos(app, agenda.slug);
 
@@ -254,7 +279,7 @@ describe("GET /barbearias/:slug/proximos-horarios", () => {
   it("são os mesmos que a escolha de horário oferece pra aquele dia", async () => {
     // Todo horário mostrado tem que ser marcável: a mesma regra do "qualquer um".
     const app = buildApp();
-    const agenda = await prepararAgenda(app);
+    const agenda = await prepararComProximos(app);
 
     const [corte] = await proximos(app, agenda.slug);
     const primeiro = corte!.horarios[0]!;
@@ -270,7 +295,7 @@ describe("GET /barbearias/:slug/proximos-horarios", () => {
 
   it("o primeiro horário mostrado é marcável, e depois some da lista", async () => {
     const app = buildApp();
-    const agenda = await prepararAgenda(app);
+    const agenda = await prepararComProximos(app);
     const [antes] = await proximos(app, agenda.slug);
     const primeiro = antes!.horarios[0]!;
 
@@ -292,7 +317,7 @@ describe("GET /barbearias/:slug/proximos-horarios", () => {
 
   it("serviço que ninguém da equipe faz não tem horário", async () => {
     const app = buildApp();
-    const agenda = await prepararAgenda(app);
+    const agenda = await prepararComProximos(app);
     await prisma.profissionalServico.deleteMany({ where: { servicoId: agenda.servico.id } });
 
     const [corte] = await proximos(app, agenda.slug);
@@ -302,7 +327,7 @@ describe("GET /barbearias/:slug/proximos-horarios", () => {
 
   it("serviço desativado não aparece", async () => {
     const app = buildApp();
-    const agenda = await prepararAgenda(app);
+    const agenda = await prepararComProximos(app);
     await prisma.servico.update({ where: { id: agenda.servico.id }, data: { ativo: false } });
 
     expect(await proximos(app, agenda.slug)).toEqual([]);
@@ -310,7 +335,7 @@ describe("GET /barbearias/:slug/proximos-horarios", () => {
 
   it("barbearia sem horário de funcionamento não tem horário nenhum", async () => {
     const app = buildApp();
-    const agenda = await prepararAgenda(app);
+    const agenda = await prepararComProximos(app);
     await prisma.horarioFuncionamento.deleteMany({ where: { barbeariaId: agenda.barbeariaId } });
 
     const [corte] = await proximos(app, agenda.slug);

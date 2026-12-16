@@ -53,6 +53,7 @@ describe("o padrão é o BarChop de hoje", () => {
       cards: "elevado",
       cores: { claro: {}, escuro: {} },
       layoutDosServicos: "agrupada",
+      mostrarProximosHorarios: false,
     });
   });
 });
@@ -71,6 +72,14 @@ describe("normalizarAparencia", () => {
     expect(lida.cantos).toBe("arredondados");
     expect(lida.fonte).toBe("inter");
     expect(lida.layoutDosServicos).toBe("agrupada");
+  });
+
+  // Os próximos horários nos cards dos serviços (16/12): desligados por
+  // padrão, inclusive pra quem já tinha aparência gravada sem o campo.
+  it("os próximos horários: sem o campo, desligados; só um booleano liga", () => {
+    expect(normalizarAparencia({ tema: "oceano" }).mostrarProximosHorarios).toBe(false);
+    expect(normalizarAparencia({ mostrarProximosHorarios: "sim" }).mostrarProximosHorarios).toBe(false);
+    expect(normalizarAparencia({ mostrarProximosHorarios: true }).mostrarProximosHorarios).toBe(true);
   });
 
   it("devolve sempre um objeto novo (o padrão não se mexe)", () => {

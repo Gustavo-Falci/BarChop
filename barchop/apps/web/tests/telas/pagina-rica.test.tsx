@@ -160,19 +160,30 @@ describe("página da barbearia rica", () => {
     expect(screen.queryAllByRole("heading", { level: 3 })).toEqual([]);
   });
 
-  it("os próximos horários de cada serviço levam direto à confirmação", async () => {
-    const falso = criarApiClientFalso({
-      proximosHorarios: [
-        {
-          servicoId: "s1",
-          horarios: [
-            { data: "2026-09-29", horaInicio: "11:00" },
-            { data: "2026-09-30", horaInicio: "09:00" },
-            { data: "2026-10-02", horaInicio: "14:30" },
-          ],
-        },
+  const HORARIOS_DO_CORTE = [
+    {
+      servicoId: "s1",
+      horarios: [
+        { data: "2026-09-29", horaInicio: "11:00" },
+        { data: "2026-09-30", horaInicio: "09:00" },
+        { data: "2026-10-02", horaInicio: "14:30" },
       ],
-    });
+    },
+  ];
+
+  // Os próximos horários nos cards (16/12): só com a opção da Aparência
+  // ligada. Desligada (o padrão), os cards vêm sem eles.
+  it("com a opção desligada (o padrão), os cards vêm sem os próximos horários", async () => {
+    montarPagina(criarApiClientFalso({ proximosHorarios: HORARIOS_DO_CORTE }));
+
+    await screen.findByText("Corte");
+    expect(screen.queryByRole("list", { name: /próximos horários/i })).toBeNull();
+    expect(screen.queryByText("Próximos:")).toBeNull();
+  });
+
+  it("os próximos horários de cada serviço levam direto à confirmação", async () => {
+    const falso = criarApiClientFalso({ proximosHorarios: HORARIOS_DO_CORTE });
+    await falso.barbeiro.salvarProximosHorarios(true);
     montarPagina(falso);
 
     const proximos = await screen.findByRole("list", { name: /próximos horários de corte/i });

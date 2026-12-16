@@ -169,22 +169,34 @@ describe("escolha dos serviços — o cartão e a página", () => {
     expect(cartao.querySelector("img")?.getAttribute("src")).toBe("https://imagens.falsas/corte.png");
   });
 
-  it("os próximos horários vêm por dia, e cada um leva direto à confirmação só daquele serviço", async () => {
+  it("com a opção desligada (o padrão), os cards vêm sem os próximos horários", async () => {
     montar(
       criarApiClientFalso({
-        proximosHorarios: [
-          {
-            servicoId: "s1",
-            horarios: [
-              { data: HOJE, horaInicio: "19:40" },
-              { data: AMANHA, horaInicio: "09:00" },
-              { data: AMANHA, horaInicio: "09:30" },
-            ],
-          },
-          { servicoId: "s2", horarios: [] },
-        ],
+        proximosHorarios: [{ servicoId: "s1", horarios: [{ data: AMANHA, horaInicio: "09:00" }] }],
       })
     );
+
+    await screen.findByRole("checkbox", { name: /Corte/ });
+    expect(screen.queryByRole("list", { name: "Próximos horários de Corte" })).toBeNull();
+  });
+
+  it("os próximos horários vêm por dia, e cada um leva direto à confirmação só daquele serviço", async () => {
+    const falso = criarApiClientFalso({
+      proximosHorarios: [
+        {
+          servicoId: "s1",
+          horarios: [
+            { data: HOJE, horaInicio: "19:40" },
+            { data: AMANHA, horaInicio: "09:00" },
+            { data: AMANHA, horaInicio: "09:30" },
+          ],
+        },
+        { servicoId: "s2", horarios: [] },
+      ],
+    });
+    // Só com a opção da Aparência ligada (16/12).
+    await falso.barbeiro.salvarProximosHorarios(true);
+    montar(falso);
 
     const lista = await screen.findByRole("list", { name: "Próximos horários de Corte" });
     expect(within(lista).getByText("hoje")).toBeInTheDocument();
@@ -202,11 +214,12 @@ describe("escolha dos serviços — o cartão e a página", () => {
 
   it("remarcando, não mostra os atalhos de horário: eles criariam outro agendamento", async () => {
     navegacaoFalsa.redefinir({ query: { servicos: "s1", remarcar: "a1", profissional: "bb1" } });
-    montar(
-      criarApiClientFalso({
-        proximosHorarios: [{ servicoId: "s1", horarios: [{ data: AMANHA, horaInicio: "09:00" }] }],
-      })
-    );
+    const falso = criarApiClientFalso({
+      proximosHorarios: [{ servicoId: "s1", horarios: [{ data: AMANHA, horaInicio: "09:00" }] }],
+    });
+    // Ligada: o que esconde aqui é a remarcação, não a opção.
+    await falso.barbeiro.salvarProximosHorarios(true);
+    montar(falso);
 
     await screen.findByRole("checkbox", { name: /Corte/ });
     expect(screen.queryByRole("link", { name: /Agendar só/ })).toBeNull();

@@ -120,13 +120,12 @@ describe("fachada da página da barbearia", () => {
   });
 
   it("os próximos horários vêm rotulados", async () => {
-    montar(
-      criarApiClientFalso({
-        proximosHorarios: [
-          { servicoId: "s1", horarios: [{ data: "2026-09-29", horaInicio: "11:00" }] },
-        ],
-      })
-    );
+    const falso = criarApiClientFalso({
+      proximosHorarios: [{ servicoId: "s1", horarios: [{ data: "2026-09-29", horaInicio: "11:00" }] }],
+    });
+    // Só com a opção da Aparência ligada (16/12).
+    await falso.barbeiro.salvarProximosHorarios(true);
+    montar(falso);
 
     const lista = await screen.findByRole("list", { name: "Próximos horários de Corte" });
     expect(lista.previousElementSibling).toHaveTextContent("Próximos:");

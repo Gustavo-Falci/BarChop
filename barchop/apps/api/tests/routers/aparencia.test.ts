@@ -302,6 +302,97 @@ describe("PUT /barbearias/me/aparencia/layout-dos-servicos", () => {
   });
 });
 
+// Os próximos horários nos cards dos serviços (16/12): desligados por
+// padrão, ligam e desligam na hora, como o layout.
+describe("PUT /barbearias/me/aparencia/proximos-horarios", () => {
+  async function salvarProximos(app: App, token: string, mostrarProximosHorarios: unknown) {
+    return app.inject({
+      method: "PUT",
+      url: "/barbearias/me/aparencia/proximos-horarios",
+      headers: auth(token),
+      payload: { mostrarProximosHorarios },
+    });
+  }
+
+  it("barbearia que já existia, com aparência gravada sem o campo: desligado", async () => {
+    const app = buildApp();
+    const um = await criarBarbeariaComToken(app, "um");
+    await prisma.barbearia.update({ where: { id: um.barbeariaId }, data: { aparencia: { tema: "oceano" } } });
+
+    expect((await publica(app, um.slug)).aparencia.mostrarProximosHorarios).toBe(false);
+
+    await app.close();
+  });
+
+  it("liga na hora, direto no ar, e decide a área; desliga do mesmo jeito", async () => {
+    const app = buildApp();
+    const um = await criarBarbeariaComToken(app, "um");
+
+    const ligado = await salvarProximos(app, um.token, true);
+
+    expect(ligado.statusCode).toBe(200);
+    expect(ligado.json().aparencia.mostrarProximosHorarios).toBe(true);
+    expect(ligado.json().aparenciaRascunho).toBeNull();
+    expect(ligado.json().areasDecididas).toContain("aparencia");
+    expect((await publica(app, um.slug)).aparencia.mostrarProximosHorarios).toBe(true);
+
+    const desligado = await salvarProximos(app, um.token, false);
+    expect(desligado.json().aparencia.mostrarProximosHorarios).toBe(false);
+
+    await app.close();
+  });
+
+  it("com rascunho pendente, o rascunho leva a escolha — publicar não desfaz", async () => {
+    const app = buildApp();
+    const um = await criarBarbeariaComToken(app, "um");
+    await salvarRascunho(app, um.token, OCEANO);
+
+    const resposta = await salvarProximos(app, um.token, true);
+
+    expect(resposta.json().aparenciaRascunho).toEqual({ ...OCEANO, mostrarProximosHorarios: true });
+    const publicado = await app.inject({
+      method: "POST",
+      url: "/barbearias/me/aparencia/publicar",
+      headers: auth(um.token),
+    });
+    expect(publicado.json().aparencia).toEqual({ ...OCEANO, mostrarProximosHorarios: true });
+
+    await app.close();
+  });
+
+  it("o rascunho de um painel antigo, sem o campo, ainda é aceito", async () => {
+    const app = buildApp();
+    const um = await criarBarbeariaComToken(app, "um");
+    const { mostrarProximosHorarios: _fora, ...semOCampo } = OCEANO;
+
+    const resposta = await salvarRascunho(app, um.token, semOCampo);
+
+    expect(resposta.statusCode).toBe(200);
+    expect(resposta.json().aparenciaRascunho).toEqual({ ...OCEANO, mostrarProximosHorarios: false });
+
+    await app.close();
+  });
+
+  it.each([["sim"], [null], [1]])("recusa %s com 400", async (valor) => {
+    const app = buildApp();
+    const um = await criarBarbeariaComToken(app, "um");
+
+    expect((await salvarProximos(app, um.token, valor)).statusCode).toBe(400);
+
+    await app.close();
+  });
+
+  it.each(["profissional", "recepcao"] as const)("%s recebe 403", async (papel) => {
+    const app = buildApp();
+    const um = await criarBarbeariaComToken(app, "um");
+    const membro = await criarMembroComToken(app, um.barbeariaId, papel, "m");
+
+    expect((await salvarProximos(app, membro.token, true)).statusCode).toBe(403);
+
+    await app.close();
+  });
+});
+
 describe("só o dono", () => {
   it.each(["profissional", "recepcao"] as const)("%s recebe 403 nas três escritas", async (papel) => {
     const app = buildApp();

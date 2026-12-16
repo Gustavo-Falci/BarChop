@@ -291,6 +291,38 @@ describe("Faturas: o plano pago por Pix (Pix-Aguardando, confirmado)", () => {
     expect(screen.queryByRole("region", { name: "Assinatura" })).toBeNull();
   });
 
+  // Pagou o Pix ainda no teste: o período começa no fim do teste e o
+  // teste segue correndo. A tela mostra o plano pago, nunca a escolha.
+  it("pago no teste e aguardando conferência: o plano, sem a escolha dos planos", async () => {
+    const noTeste = {
+      testeTerminaEm: FIM_DO_TESTE,
+      periodoTerminaEm: "2026-12-15T14:43:00.000Z",
+    };
+    const doTeste = pagamento({
+      periodoComecaEm: FIM_DO_TESTE,
+      periodoTerminaEm: noTeste.periodoTerminaEm,
+      criadoEm: "2026-11-10T14:00:00.000Z",
+    });
+
+    const aguardando = { ...doTeste, situacao: "aguardando" as const, decididoEm: null };
+    montar(noPix(noTeste.periodoTerminaEm, { ...noTeste, pix: { aguardando, ultimaRecusa: null } }));
+    expect(await screen.findByText("Aguardando conferência")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Continuar com o/ })).toBeNull();
+    expect(screen.queryByText(/Escolha o plano/)).toBeNull();
+  });
+
+  it("pago no teste e confirmado pelo suporte: Pago, sem a escolha dos planos", async () => {
+    const fim = "2026-12-15T14:43:00.000Z";
+    montar(noPix(fim, { testeTerminaEm: FIM_DO_TESTE }), {
+      pagamentosPix: [pagamento({ periodoComecaEm: FIM_DO_TESTE, periodoTerminaEm: fim })],
+    });
+
+    const plano = await screen.findByRole("region", { name: "Essencial mensal" });
+    expect(within(plano).getByText("Pago")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Continuar com o/ })).toBeNull();
+    expect(screen.queryByText(/Escolha o plano/)).toBeNull();
+  });
+
   it("Mudar plano ou profissionais: escolhe de novo e paga só por Pix, pro período seguinte", async () => {
     const usuario = userEvent.setup();
     montar(noPix("2026-12-01T03:00:00.000Z"), { pagamentosPix: [pagamento()] });

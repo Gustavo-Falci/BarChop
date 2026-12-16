@@ -4,7 +4,41 @@
 **Selected Milestone**: 1 — Onda 1 — Agenda que funciona (MVP + piloto)
 **Complexity**: Large
 
-## RETOMAR AQUI (2026-12-12 — termos e privacidade na versão final, confirmar senha no cadastro, preços em dia) — vale mais que as seções abaixo
+## RETOMAR AQUI (2026-12-16 — próximos horários nos cards viram opção, desligada por padrão) — vale mais que as seções abaixo
+
+**Estado:**
+- **`main` = merge deste PR de docs** (antes `aa9aec6`, #474). **Produção = `aa9aec6`**: o dono fez o deploy da API e do web em 16/12 (sem migração). Conferido por curl. Nada pede deploy.
+- **PRs abertos: só os do Dependabot** #469 (caddy), #470 (grupo produção), #471 (grupo desenvolvimento), #472 (motion 15) e #473 (expo 59). Nenhum foi olhado ainda.
+- Branches: `main`, `origin/docs-retomar-12-12` (mergeada no #468, apagar só com autorização), `origin/expo-58` (mergeado), `origin/midia-instagram` (NÃO mergeado, não tocar) e as `origin/dependabot/*` (as dos PRs acima e outras de PRs já mergeados ou fechados).
+
+**Feito em 16/12:**
+- **Faturas com o Pix pago ainda no teste** (`7a00f9d`, direto na `main` com autorização do dono, só teste). A dúvida: depois de pagar o Pix no teste grátis, a tela seguia oferecendo os planos, mesmo durante a conferência? Não segue:
+  - o "Já paguei" grava a assinatura `ativa` com `forma = pix` e o período começando no fim do teste;
+  - a confirmação do Suporte não mexe nela;
+  - a tela cai no `PlanoNoPix`, com "Aguardando conferência" e depois "Pago".
+  - Faltava teste de tela pros dois estados com o teste ainda correndo; agora tem (`faturas-pix.test.tsx`).
+  - Se aparecer em produção, o provável é o dono ter pago no banco sem tocar "Já paguei". Conferir a `pagamento_pix` da barbearia.
+- **#474, próximos horários nos cards dos serviços: opção da Aparência, desligada por padrão**, inclusive nas barbearias que já existiam:
+  - Campo `mostrarProximosHorarios` no JSON `aparencia`. O `normalizarAparencia` desliga quando falta: sem migração.
+  - O dono liga em Configurações › Aparência › aba Serviços ("Mostrar os próximos horários"). Salva na hora, como o layout dos serviços (`PUT /barbearias/me/aparencia/proximos-horarios`, `salvarNaHora` compartilhado), e leva junto o rascunho pendente.
+  - Desligado, `GET /barbearias/:slug/proximos-horarios` responde `{ servicos: [] }` sem calcular a agenda. Some na página da barbearia e na escolha de serviços do agendamento.
+  - O schema do rascunho aceita o campo sem exigir: o painel aberto antes do deploy seguiu salvando.
+  - Testes da API que leem os próximos horários ligam antes, pelo `ligarProximosHorarios` (`apps/api/tests/helpers/agenda.ts`); no web, `falso.barbeiro.salvarProximosHorarios(true)`.
+
+**Lições:**
+- **O ajv do Fastify converte tipos no corpo:** `null` e `0` viram `false`, `1` vira `true`. Teste de 400 em campo booleano usa o que não converte (`"sim"`, objeto, campo ausente).
+- **`gh pr create --body "..."` no PowerShell quebra** com aspas no texto. Usar `--body-file`.
+
+**Ao retomar:**
+1. Olhar os PRs do Dependabot, um por vez (#469 a #473). O expo 59 é major: separado, e depois `expo install --check`.
+2. Conferir logado em produção: a tela Faturas, as mensagens do Confirmar senha (pendentes de 12/12) e o interruptor dos próximos horários.
+3. Continuam valendo:
+   - questões abertas da agenda cheia, e o marco 3 conferido em produção;
+   - ícone da aba, só se alguém reclamar;
+   - limpeza do volume do Postgres 18 (já passou de 03/12);
+   - ideia, sem pedido do dono: deixar o "Já paguei" do Pix mais à vista, ou avisar quem sai com o QR aberto sem tocar nele.
+
+## RETOMAR AQUI (2026-12-12 — termos e privacidade na versão final, confirmar senha no cadastro, preços em dia) — histórico
 
 **Estado:**
 - **`main` = merge deste PR de docs** (antes `292d57c`, #467). **Produção = `292d57c`**: o dono fez o deploy do web depois de cada um dos três PRs do dia (sem migração, API sem mudança). Conferido por curl. Nada pede deploy.

@@ -373,7 +373,9 @@ describe("PUT /barbearias/me/aparencia/proximos-horarios", () => {
     await app.close();
   });
 
-  it.each([["sim"], [null], [1]])("recusa %s com 400", async (valor) => {
+  // O ajv do Fastify converte "true", 1 e null em booleano, como nas
+  // outras chaves; o que não vira booleano é 400.
+  it.each([["sim"], [{ ligado: true }], [undefined]])("recusa %s com 400", async (valor) => {
     const app = buildApp();
     const um = await criarBarbeariaComToken(app, "um");
 

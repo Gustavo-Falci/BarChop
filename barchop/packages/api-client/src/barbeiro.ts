@@ -663,6 +663,16 @@ export function criarApiBarbeiro(requisicao: Requisicao) {
       });
     },
 
+    // Os próximos horários nos cards dos serviços: salva na hora, como o
+    // layout. Desligados por padrão.
+    salvarProximosHorarios(mostrarProximosHorarios: boolean): Promise<BarbeariaDoPainel> {
+      return requisicao("/barbearias/me/aparencia/proximos-horarios", {
+        metodo: "PUT",
+        corpo: { mostrarProximosHorarios },
+        comToken: true,
+      });
+    },
+
     // A ordem das seções de serviço na página. As que não vierem a API
     // completa no fim, na ordem padrão.
     salvarOrdemDasCategorias(categorias: CategoriaDeServico[]): Promise<BarbeariaDoPainel> {

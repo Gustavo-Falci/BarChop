@@ -22,6 +22,7 @@ import {
   areasTocadas,
   juntarAreas,
   normalizarAparencia,
+  type Aparencia,
 } from "@barchop/formato";
 import { pedirConferenciaDaAgenda } from "../lib/agenda-cheia-avisos";
 import { conflito } from "../lib/erro-http";
@@ -153,6 +154,9 @@ const corpoAparencia = {
       properties: { claro: coresDoModo, escuro: coresDoModo },
     },
     layoutDosServicos: { type: "string", enum: [...LAYOUTS_DOS_SERVICOS] },
+    // Fora do `required`: o painel aberto antes do deploy manda o
+    // rascunho sem ele, e o normalizarAparencia desliga.
+    mostrarProximosHorarios: { type: "boolean" },
   },
 } as const;
 
@@ -298,10 +302,32 @@ export function registrarRotasBarbeariasProtegidas(app: App): void {
     }
   );
 
-  // O layout dos serviços salva na hora (como logo e capa), sem passar
-  // pelo Publicar. Com um rascunho pendente, ele também leva o layout
-  // novo: o rascunho é a aparência inteira, e publicar depois traria o
-  // layout antigo de volta.
+  // O que salva na hora (como logo e capa), sem passar pelo Publicar: o
+  // layout dos serviços e os próximos horários nos cards. Com um
+  // rascunho pendente, ele também leva a mudança: o rascunho é a
+  // aparência inteira, e publicar depois traria o valor antigo de volta.
+  async function salvarNaHora(barbeariaId: string, mudanca: Partial<Aparencia>) {
+    const antes = await prisma.barbearia.findUniqueOrThrow({
+      where: { id: barbeariaId },
+      select: { aparencia: true, aparenciaRascunho: true, areasDecididas: true },
+    });
+    const noAr = { ...normalizarAparencia(antes.aparencia), ...mudanca };
+    const rascunho =
+      antes.aparenciaRascunho === null ? null : { ...normalizarAparencia(antes.aparenciaRascunho), ...mudanca };
+    const barbearia = await prisma.barbearia.update({
+      where: { id: barbeariaId },
+      data: {
+        aparencia: noAr as unknown as Prisma.InputJsonObject,
+        aparenciaRascunho:
+          rascunho === null || mesmaAparencia(rascunho, noAr)
+            ? Prisma.DbNull
+            : (rascunho as unknown as Prisma.InputJsonObject),
+        areasDecididas: juntarAreas(antes.areasDecididas, ["aparencia"]),
+      },
+    });
+    return serializarBarbeariaDoPainel(barbearia, app.armazenamento.urlPublica);
+  }
+
   app.put(
     "/barbearias/me/aparencia/layout-dos-servicos",
     {
@@ -316,29 +342,29 @@ export function registrarRotasBarbeariasProtegidas(app: App): void {
       onRequest: exigirPapel("dono"),
     },
     async (request) => {
-      const id = request.user.barbeariaId;
       const { layoutDosServicos } = request.body as { layoutDosServicos: (typeof LAYOUTS_DOS_SERVICOS)[number] };
-      const antes = await prisma.barbearia.findUniqueOrThrow({
-        where: { id },
-        select: { aparencia: true, aparenciaRascunho: true, areasDecididas: true },
-      });
-      const noAr = { ...normalizarAparencia(antes.aparencia), layoutDosServicos };
-      const rascunho =
-        antes.aparenciaRascunho === null
-          ? null
-          : { ...normalizarAparencia(antes.aparenciaRascunho), layoutDosServicos };
-      const barbearia = await prisma.barbearia.update({
-        where: { id },
-        data: {
-          aparencia: noAr as unknown as Prisma.InputJsonObject,
-          aparenciaRascunho:
-            rascunho === null || mesmaAparencia(rascunho, noAr)
-              ? Prisma.DbNull
-              : (rascunho as unknown as Prisma.InputJsonObject),
-          areasDecididas: juntarAreas(antes.areasDecididas, ["aparencia"]),
+      return salvarNaHora(request.user.barbeariaId, { layoutDosServicos });
+    }
+  );
+
+  // Os próximos horários nos cards dos serviços (16/12): desligados por
+  // padrão; o dono liga e desliga em Aparência › Serviços.
+  app.put(
+    "/barbearias/me/aparencia/proximos-horarios",
+    {
+      schema: {
+        body: {
+          type: "object",
+          additionalProperties: false,
+          required: ["mostrarProximosHorarios"],
+          properties: { mostrarProximosHorarios: { type: "boolean" } },
         },
-      });
-      return serializarBarbeariaDoPainel(barbearia, app.armazenamento.urlPublica);
+      },
+      onRequest: exigirPapel("dono"),
+    },
+    async (request) => {
+      const { mostrarProximosHorarios } = request.body as { mostrarProximosHorarios: boolean };
+      return salvarNaHora(request.user.barbeariaId, { mostrarProximosHorarios });
     }
   );
 

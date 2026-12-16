@@ -1027,6 +1027,19 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
     estado.areasDecididas = juntarAreas(estado.areasDecididas ?? [], novas);
   }
 
+  // O que a Aparência salva na hora (layout e próximos horários): no ar
+  // e no rascunho pendente, como a API (salvarNaHora em barbearias.ts).
+  function salvarAparenciaNaHora(mudanca: Partial<AparenciaDaPagina>): BarbeariaDoPainel {
+    const noAr = { ...normalizarAparencia(estado.perfil.aparencia), ...mudanca };
+    estado.perfil = { ...estado.perfil, aparencia: noAr };
+    if (estado.aparenciaRascunho) {
+      const rascunho = { ...normalizarAparencia(estado.aparenciaRascunho), ...mudanca };
+      estado.aparenciaRascunho = JSON.stringify(rascunho) === JSON.stringify(noAr) ? null : rascunho;
+    }
+    decidir(["aparencia"]);
+    return barbeariaDoPainel();
+  }
+
   // As recusas do schema da API pra página rica: 400, como lá.
   function exigirPaginaValida(edicao: EdicaoDaBarbearia): void {
     const invalida = (mensagem: string) => new ErroDaApi(400, "requisicao_invalida", mensagem);
@@ -1661,6 +1674,8 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
       },
       async proximosHorarios(slug: string) {
         exigirSlug(slug);
+        // Desligado (o padrão), nenhum serviço, como a API.
+        if (!normalizarAparencia(estado.perfil.aparencia).mostrarProximosHorarios) return [];
         return (
           estado.proximosHorarios ??
           estado.servicos.filter((s) => s.ativo).map((s) => ({ servicoId: s.id, horarios: [] }))
@@ -2470,14 +2485,14 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
         if (layoutDosServicos !== "agrupada" && layoutDosServicos !== "abas") {
           throw new ErroDaApi(400, "requisicao_invalida", "layout dos serviços fora da lista");
         }
-        const noAr = { ...normalizarAparencia(estado.perfil.aparencia), layoutDosServicos };
-        estado.perfil = { ...estado.perfil, aparencia: noAr };
-        if (estado.aparenciaRascunho) {
-          const rascunho = { ...normalizarAparencia(estado.aparenciaRascunho), layoutDosServicos };
-          estado.aparenciaRascunho = JSON.stringify(rascunho) === JSON.stringify(noAr) ? null : rascunho;
+        return salvarAparenciaNaHora({ layoutDosServicos });
+      },
+      async salvarProximosHorarios(mostrarProximosHorarios: boolean) {
+        exigirDono();
+        if (typeof mostrarProximosHorarios !== "boolean") {
+          throw new ErroDaApi(400, "requisicao_invalida", "mostrarProximosHorarios precisa ser sim ou não");
         }
-        decidir(["aparencia"]);
-        return barbeariaDoPainel();
+        return salvarAparenciaNaHora({ mostrarProximosHorarios });
       },
       async descartarRascunhoDaAparencia() {
         exigirDono();

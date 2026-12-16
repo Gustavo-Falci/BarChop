@@ -71,7 +71,7 @@ tema do aparelho e a Aparência publicada pelo dono.
 
 | Rota | O que faz | Muda em |
 |---|---|---|
-| `/` | Capa, logo, aberto agora, serviços por categoria (lista ou abas) com os próximos horários, os planos de assinatura em resumo, equipe, horário, comodidades, pagamento, contatos e mapa | — |
+| `/` | Capa, logo, aberto agora, serviços por categoria (lista ou abas), com os próximos horários só se o dono ligar em Aparência › Serviços (desligados por padrão), os planos de assinatura em resumo, equipe, horário, comodidades, pagamento, contatos e mapa | — |
 | `/agendar` | Passo 1: serviços | — |
 | `/agendar/profissional` | Passo 2: profissional ou "qualquer um" | — |
 | `/agendar/data` | Passo 3: dia e horário numa tela | — |

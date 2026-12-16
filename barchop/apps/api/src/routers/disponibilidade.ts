@@ -1,5 +1,5 @@
 import { prisma } from "@barchop/database";
-import { prazoDoClientePassou } from "@barchop/formato";
+import { normalizarAparencia, prazoDoClientePassou } from "@barchop/formato";
 import type { RegrasDeAgendamento } from "@barchop/types";
 import type { FastifyRequest } from "fastify";
 import {
@@ -188,8 +188,11 @@ export function registrarRotasDisponibilidade(app: App, limites: LimitesPublicos
       // findUniqueOrThrow: slug inexistente vira P2025 → 404.
       const barbearia = await prisma.barbearia.findUniqueOrThrow({
         where: { slug: request.params.slug },
-        select: { id: true },
+        select: { id: true, aparencia: true },
       });
+      // Desligado (o padrão, 16/12): os cards vêm sem os horários, e a
+      // conta mais pesada da página nem roda.
+      if (!normalizarAparencia(barbearia.aparencia).mostrarProximosHorarios) return { servicos: [] };
       return {
         servicos: await proximosHorarios(prisma, {
           barbeariaId: barbearia.id,

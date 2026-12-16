@@ -302,9 +302,9 @@ function Quadro({
           <p className={estilos.endereco}>{enderecoVisivel}</p>
           <div style={{ width: tamanho.largura * escala, height: tamanho.altura * escala, overflow: "hidden" }}>
             <iframe
-              // O layout dos serviços é dado da página, não CSS: salvo no
-              // ar, a prévia recarrega pra mostrar.
-              key={`${versao}-${aparencia.layoutDosServicos}`}
+              // O layout dos serviços e os próximos horários são dado da
+              // página, não CSS: salvos no ar, a prévia recarrega pra mostrar.
+              key={`${versao}-${aparencia.layoutDosServicos}-${aparencia.mostrarProximosHorarios}`}
               ref={iframe}
               title={titulo}
               src={endereco}

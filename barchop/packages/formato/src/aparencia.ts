@@ -60,6 +60,10 @@ export interface Aparencia {
   // O que o dono trocou à mão, por modo. Vazio = as cores do tema.
   cores: { claro: CoresPersonalizadas; escuro: CoresPersonalizadas };
   layoutDosServicos: LayoutDosServicos;
+  // Ligado, cada card de serviço mostra os próximos horários livres.
+  // Desligado por padrão (16/12, pedido do dono), também pra quem já
+  // tinha aparência gravada sem o campo.
+  mostrarProximosHorarios: boolean;
 }
 
 // As cores que a página usa: as mesmas chaves dos tokens.
@@ -337,6 +341,7 @@ export const APARENCIA_PADRAO: Readonly<Aparencia> = {
   cards: "elevado",
   cores: { claro: {}, escuro: {} },
   layoutDosServicos: "agrupada",
+  mostrarProximosHorarios: false,
 };
 
 function daLista<T extends string>(lista: readonly T[], valor: unknown, padrao: T): T {
@@ -378,6 +383,8 @@ export function normalizarAparencia(valor: unknown): Aparencia {
     cards: daLista(CARDS, valor.cards, p.cards),
     cores: { claro: lerCores(cores.claro), escuro: lerCores(cores.escuro) },
     layoutDosServicos: daLista(LAYOUTS_DOS_SERVICOS, valor.layoutDosServicos, p.layoutDosServicos),
+    mostrarProximosHorarios:
+      typeof valor.mostrarProximosHorarios === "boolean" ? valor.mostrarProximosHorarios : p.mostrarProximosHorarios,
   };
 }
 

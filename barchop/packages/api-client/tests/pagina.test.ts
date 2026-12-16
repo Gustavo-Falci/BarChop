@@ -111,15 +111,23 @@ describe("dublê — página rica", () => {
     });
   });
 
-  it("próximos horários: os semeados, ou lista vazia por serviço ativo", async () => {
+  it("próximos horários: ligados, os semeados, ou lista vazia por serviço ativo", async () => {
     const semeados = [{ servicoId: "s1", horarios: [{ data: "2026-10-10", horaInicio: "09:00" }] }];
+    const comSemente = criarApiClientFalso({ proximosHorarios: semeados });
+    await comSemente.barbeiro.salvarProximosHorarios(true);
+    const semSemente = criarApiClientFalso();
+    await semSemente.barbeiro.salvarProximosHorarios(true);
 
-    expect(
-      await criarApiClientFalso({ proximosHorarios: semeados }).publico.proximosHorarios("gr-barber")
-    ).toEqual(semeados);
-    expect(await criarApiClientFalso().publico.proximosHorarios("gr-barber")).toEqual([
+    expect(await comSemente.publico.proximosHorarios("gr-barber")).toEqual(semeados);
+    expect(await semSemente.publico.proximosHorarios("gr-barber")).toEqual([
       { servicoId: "s1", horarios: [] },
       { servicoId: "s2", horarios: [] },
     ]);
+  });
+
+  it("próximos horários desligados (o padrão): nenhum serviço, como na API", async () => {
+    const semeados = [{ servicoId: "s1", horarios: [{ data: "2026-10-10", horaInicio: "09:00" }] }];
+
+    expect(await criarApiClientFalso({ proximosHorarios: semeados }).publico.proximosHorarios("gr-barber")).toEqual([]);
   });
 });

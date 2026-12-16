@@ -210,6 +210,8 @@ export interface AparenciaDaPagina {
   // "#RRGGBB", por modo; só o que o dono trocou à mão.
   cores: { claro: Partial<Record<NomeDaCor, string>>; escuro: Partial<Record<NomeDaCor, string>> };
   layoutDosServicos: "agrupada" | "abas";
+  // Os próximos horários nos cards dos serviços. Desligado por padrão.
+  mostrarProximosHorarios: boolean;
 }
 
 // A moldura da logo. Mesmos valores de FORMATOS_DA_LOGO em

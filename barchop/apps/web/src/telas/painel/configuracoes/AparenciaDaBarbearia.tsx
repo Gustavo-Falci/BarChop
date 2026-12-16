@@ -199,6 +199,7 @@ function TelaDaAparencia() {
   // recolhe num botão (redesenho, PR 6).
   const previaRecolhida = useMidia("(max-width: 1199px)");
   const idDoEfeitoDaTroca = useId();
+  const idDoEfeitoDosProximos = useId();
 
   // Sincronizado na renderização, como nas outras áreas (ver
   // DadosDoNegocio). O rascunho guardado, se houver, é o que a tela abre.
@@ -278,6 +279,25 @@ function TelaDaAparencia() {
       setAviso((causa as ErroDaApi).mensagem || "Não foi possível salvar o layout agora.");
     } finally {
       setSalvandoLayout(false);
+    }
+  }
+
+  // Os próximos horários nos cards (16/12): salvam na hora, como o
+  // layout, e pelo mesmo motivo esperam o rascunho em curso.
+  const [salvandoProximos, setSalvandoProximos] = useState(false);
+  async function trocarProximos(mostrarProximosHorarios: boolean) {
+    setAviso(undefined);
+    setSalvandoProximos(true);
+    try {
+      await terminarDeGravar();
+      await api.barbeiro.salvarProximosHorarios(mostrarProximosHorarios);
+      setNoAr({ ...noAr, mostrarProximosHorarios });
+      setRascunho({ ...rascunho, mostrarProximosHorarios });
+      marcar("aparencia");
+    } catch (causa) {
+      setAviso((causa as ErroDaApi).mensagem || "Não foi possível salvar os próximos horários agora.");
+    } finally {
+      setSalvandoProximos(false);
     }
   }
 
@@ -534,6 +554,27 @@ function TelaDaAparencia() {
                       <span className={estilos.efeito}>{layout.efeito}</span>
                     </button>
                   ))}
+                </div>
+                {/* Sim ou não: o interruptor, como o "trocar entre claro e escuro". */}
+                <div className={estilos.linhaDaChave}>
+                  <span className={estilos.textoDaChave}>
+                    <span className={estilos.nomeDaChave} aria-hidden="true">
+                      Mostrar os próximos horários
+                    </span>
+                    <span id={idDoEfeitoDosProximos} className={estilos.efeito} aria-live="polite">
+                      {noAr.mostrarProximosHorarios
+                        ? "Cada serviço mostra os 3 próximos horários livres; um toque leva direto à confirmação."
+                        : "Os cards dos serviços aparecem sem os próximos horários: o cliente escolhe o horário depois."}
+                    </span>
+                  </span>
+                  <Interruptor
+                    rotulo="Mostrar os próximos horários"
+                    rotuloOculto
+                    ligado={noAr.mostrarProximosHorarios}
+                    desligado={salvandoProximos}
+                    aoTrocar={trocarProximos}
+                    descritoPor={idDoEfeitoDosProximos}
+                  />
                 </div>
               </SecaoNumerada>
               ),

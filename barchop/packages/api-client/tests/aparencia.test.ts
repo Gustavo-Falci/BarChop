@@ -36,14 +36,17 @@ describe("api do barbeiro — aparência", () => {
     await barbeiro.publicarAparencia();
     await barbeiro.descartarRascunhoDaAparencia();
     await barbeiro.salvarLayoutDosServicos("abas");
+    await barbeiro.salvarProximosHorarios(true);
 
     expect(fetchFalso.mock.calls.map(([url, init]) => [url, init!.method])).toEqual([
       ["https://api.exemplo.br/barbearias/me/aparencia/rascunho", "PUT"],
       ["https://api.exemplo.br/barbearias/me/aparencia/publicar", "POST"],
       ["https://api.exemplo.br/barbearias/me/aparencia/rascunho", "DELETE"],
       ["https://api.exemplo.br/barbearias/me/aparencia/layout-dos-servicos", "PUT"],
+      ["https://api.exemplo.br/barbearias/me/aparencia/proximos-horarios", "PUT"],
     ]);
     expect(JSON.parse(fetchFalso.mock.calls[3]![1]!.body as string)).toEqual({ layoutDosServicos: "abas" });
+    expect(JSON.parse(fetchFalso.mock.calls[4]![1]!.body as string)).toEqual({ mostrarProximosHorarios: true });
     expect(JSON.parse(fetchFalso.mock.calls[0]![1]!.body as string)).toEqual(OCEANO);
     expect((fetchFalso.mock.calls[0]![1]!.headers as Record<string, string>).Authorization).toBe("Bearer tok");
   });
@@ -106,6 +109,19 @@ describe("dublê — aparência", () => {
     expect(depois.aparenciaRascunho).toEqual({ ...OCEANO, layoutDosServicos: "abas" });
     expect(depois.areasDecididas).toContain("aparencia");
     expect((await falso.publico.perfilDaBarbearia("gr-barber")).aparencia.layoutDosServicos).toBe("abas");
+  });
+
+  it("os próximos horários: desligados; ligar salva no ar e no rascunho pendente, como na API", async () => {
+    const falso = criarApiClientFalso();
+    expect((await falso.barbeiro.minhaBarbearia()).aparencia.mostrarProximosHorarios).toBe(false);
+    await falso.barbeiro.salvarRascunhoDaAparencia(OCEANO);
+
+    const depois = await falso.barbeiro.salvarProximosHorarios(true);
+
+    expect(depois.aparencia.mostrarProximosHorarios).toBe(true);
+    expect(depois.aparenciaRascunho).toEqual({ ...OCEANO, mostrarProximosHorarios: true });
+    expect(depois.areasDecididas).toContain("aparencia");
+    expect((await falso.publico.perfilDaBarbearia("gr-barber")).aparencia.mostrarProximosHorarios).toBe(true);
   });
 
   it("publicar sem rascunho é 409, como na API", async () => {

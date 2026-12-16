@@ -56,6 +56,20 @@ export async function prepararAgenda(
 
 export type Agenda = Awaited<ReturnType<typeof prepararAgenda>>;
 
+// Os próximos horários nos cards nascem desligados (16/12): quem testa a
+// conta deles liga antes, pela rota do dono.
+export async function ligarProximosHorarios(app: App, agenda: { token: string }): Promise<void> {
+  const resposta = await app.inject({
+    method: "PUT",
+    url: "/barbearias/me/aparencia/proximos-horarios",
+    headers: auth(agenda.token),
+    payload: { mostrarProximosHorarios: true },
+  });
+  if (resposta.statusCode !== 200) {
+    throw new Error(`ligar os próximos horários falhou no helper: ${resposta.statusCode} ${resposta.body}`);
+  }
+}
+
 // Marca pelo painel e devolve o agendamento criado.
 export async function marcarPeloPainel(
   app: App,

@@ -9,7 +9,7 @@ import {
 import { buildApp } from "../../src/app";
 import { assinarTokenDoLembrete, instanteNaBarbearia } from "../../src/lib/lembrete";
 import type { App } from "../../src/tipos";
-import { marcarPeloPainel, prepararAgenda, type Agenda } from "../helpers/agenda";
+import { ligarProximosHorarios, marcarPeloPainel, prepararAgenda, type Agenda } from "../helpers/agenda";
 import { auth, criarBarbeariaComToken } from "../helpers/barbearia";
 import { criarClienteComToken } from "../helpers/cliente";
 import { QUINTA } from "../helpers/datas";
@@ -90,7 +90,9 @@ async function diasDoMes(app: App, agenda: Agenda, mes: string): Promise<Record<
   return resposta.json().dias;
 }
 
+// Os próximos horários só saem com a opção ligada (16/12).
 async function proximos(app: App, agenda: Agenda) {
+  await ligarProximosHorarios(app, agenda);
   const resposta = await app.inject({
     method: "GET",
     url: `/barbearias/${agenda.slug}/proximos-horarios`,

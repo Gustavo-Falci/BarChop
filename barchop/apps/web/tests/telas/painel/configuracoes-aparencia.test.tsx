@@ -391,6 +391,49 @@ describe("aparência", () => {
     expect(screen.getByRole("button", { name: "Publicar" })).toBeInTheDocument();
   });
 
+  // Os próximos horários nos cards (16/12): desligados por padrão; o
+  // interruptor da aba Serviços liga e desliga na hora, como o layout.
+  it("próximos horários: desligados por padrão, o interruptor liga e desliga na hora", async () => {
+    const falso = await abrir();
+    await aba("Serviços");
+    const chave = screen.getByRole("switch", { name: /mostrar os próximos horários/i });
+    expect(chave).not.toBeChecked();
+    expect(screen.getByText(/os cards dos serviços aparecem sem os próximos horários/i)).toBeInTheDocument();
+
+    await userEvent.click(chave);
+
+    await waitFor(async () =>
+      expect((await falso.publico.perfilDaBarbearia("gr-barber")).aparencia.mostrarProximosHorarios).toBe(true)
+    );
+    expect(chave).toBeChecked();
+    expect(screen.getByText(/cada serviço mostra os 3 próximos horários livres/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Publicar" })).not.toBeInTheDocument();
+
+    await userEvent.click(chave);
+
+    await waitFor(async () =>
+      expect((await falso.publico.perfilDaBarbearia("gr-barber")).aparencia.mostrarProximosHorarios).toBe(false)
+    );
+    expect(chave).not.toBeChecked();
+  });
+
+  it("próximos horários com rascunho pendente: o rascunho segue pendente, já com a escolha", async () => {
+    const falso = await abrir();
+    await userEvent.click(screen.getByRole("button", { name: "Oceano" }));
+
+    await aba("Serviços");
+    await userEvent.click(screen.getByRole("switch", { name: /mostrar os próximos horários/i }));
+
+    await waitFor(async () =>
+      expect(await rascunho(falso)).toMatchObject({ tema: "oceano", mostrarProximosHorarios: true })
+    );
+    expect((await falso.publico.perfilDaBarbearia("gr-barber")).aparencia).toMatchObject({
+      tema: "barchop",
+      mostrarProximosHorarios: true,
+    });
+    expect(screen.getByRole("button", { name: "Publicar" })).toBeInTheDocument();
+  });
+
   it("abre na aba Tema; cada aba mostra a sua parte, e a publicação fica fora das abas", async () => {
     await abrir();
 

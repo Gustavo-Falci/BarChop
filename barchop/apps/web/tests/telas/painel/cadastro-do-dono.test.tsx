@@ -6,6 +6,11 @@ import { ProvedorDoPainel } from "../../../src/painel/ProvedorDoPainel";
 import { sessaoDaBarbearia, sessaoDoBarbeiro } from "../../../src/sessao/armazenamento";
 import { CadastroDoDono } from "../../../src/telas/painel/CadastroDoDono";
 import { navegacaoFalsa } from "../../ajudantes/navegacao";
+import { registrarCadastroNoGoogleAds } from "../../../src/site/googleAds";
+
+// A conversão do Google Ads (12/2026) é vista aqui só como chamada: o
+// que ela manda e quando a tag existe é de tests/site/google-ads.test.ts.
+vi.mock("../../../src/site/googleAds", () => ({ registrarCadastroNoGoogleAds: vi.fn() }));
 
 // Onda 1, F1: o cadastro do dono sai do modo "criar" do /painel/entrar
 // e vira tela própria, /painel/cadastro — promessa à esquerda,
@@ -100,6 +105,33 @@ describe("cadastro do dono", () => {
     await waitFor(() => expect(sessaoDoBarbeiro.ler()).toBe("cookie"));
     expect(sessaoDaBarbearia.ler()).toBe("barbearia-do-ze");
     expect(navegacaoFalsa.push).toHaveBeenCalledWith("/painel");
+  });
+
+  it("a barbearia criada conta como conversão do Google Ads, uma vez", async () => {
+    vi.mocked(registrarCadastroNoGoogleAds).mockClear();
+    montar();
+
+    await preencher();
+    await continuar();
+    // Pedir o código é um envio do formulário, mas não é cadastro.
+    await screen.findByRole("status");
+    expect(registrarCadastroNoGoogleAds).not.toHaveBeenCalled();
+    await digitarCodigo();
+
+    await waitFor(() => expect(navegacaoFalsa.push).toHaveBeenCalledWith("/painel"));
+    expect(registrarCadastroNoGoogleAds).toHaveBeenCalledTimes(1);
+  });
+
+  it("código errado não conta conversão", async () => {
+    vi.mocked(registrarCadastroNoGoogleAds).mockClear();
+    montar();
+
+    await preencher();
+    await continuar();
+    await digitarCodigo("000000");
+
+    expect(await screen.findByText(/código inválido ou vencido/i)).toBeInTheDocument();
+    expect(registrarCadastroNoGoogleAds).not.toHaveBeenCalled();
   });
 
   // Home nova, marco 1: quem veio do "Criar barbearia" da home chega com

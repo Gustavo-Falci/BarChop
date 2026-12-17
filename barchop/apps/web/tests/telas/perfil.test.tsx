@@ -432,6 +432,20 @@ describe("perfil da barbearia", () => {
       expect(screen.queryByText("Todos os horários estão reservados.")).not.toBeInTheDocument();
     });
 
+    it("a lista de horário diz que o dia é por ordem de chegada", async () => {
+      const falso = criarApiClientFalso();
+      falso.estado.perfil = {
+        ...falso.estado.perfil,
+        horarios: falso.estado.perfil.horarios.map((dia) =>
+          dia.diaSemana === 6 && !dia.fechado ? { ...dia, porChegada: true } : dia
+        ),
+      };
+      montar(falso);
+
+      const sabado = (await screen.findByText("Sábado")).closest("li") as HTMLElement;
+      expect(sabado).toHaveTextContent("ordem de chegada");
+    });
+
     it("janela mista (por chegada e lotada): vale o texto de ordem de chegada", async () => {
       montar(criarApiClientFalso({ agendaCheia: true, agendaPorChegada: true }));
 

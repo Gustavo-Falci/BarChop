@@ -99,7 +99,15 @@ describe("semana com dia por ordem de chegada", () => {
   it("o dia por chegada diz isso e fica numa linha própria", () => {
     expect(agruparSemana(comSabadoPorChegada(), TERCA_10H)).toEqual([
       { dias: "Segunda a sexta", horario: "09:00 às 18:00", hoje: true },
-      { dias: "Sábado", horario: "09:00 às 18:00 · ordem de chegada", hoje: false },
+      { dias: "Sábado", horario: "09:00 às 18:00", hoje: false, porChegada: true },
+      { dias: "Domingo", horario: "Fechado", hoje: false },
+    ]);
+  });
+
+  it("dias por chegada seguidos de mesmo horário se juntam entre si", () => {
+    const semanaToda = semana().map((dia) => ({ ...dia, porChegada: !dia.fechado }));
+    expect(agruparSemana(semanaToda, TERCA_10H)).toEqual([
+      { dias: "Segunda a sábado", horario: "09:00 às 18:00", hoje: true, porChegada: true },
       { dias: "Domingo", horario: "Fechado", hoje: false },
     ]);
   });

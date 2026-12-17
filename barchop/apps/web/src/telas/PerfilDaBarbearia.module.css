@@ -663,6 +663,20 @@
   white-space: nowrap;
 }
 
+/* O horário do dia por ordem de chegada, com o recado embaixo (PRD
+   ordem-de-chegada). */
+.valorPorChegada {
+  display: grid;
+  justify-items: end;
+  text-align: end;
+}
+
+.ordemDeChegada {
+  font-size: var(--texto-sm);
+  font-weight: 400;
+  color: var(--cor-ink-soft);
+}
+
 .etiquetas {
   display: flex;
   flex-wrap: wrap;

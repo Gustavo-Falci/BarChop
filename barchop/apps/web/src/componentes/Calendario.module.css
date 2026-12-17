@@ -104,8 +104,9 @@
 /* Dia por ordem de chegada (PRD ordem-de-chegada): a barbearia abre,
    mas o link não agenda. Outra cor e borda tracejada — o tracejado
    segue distinguível em escala de cinza; o nome e a legenda dizem o
-   que é. */
-.dia[data-chegada]:enabled {
+   que é. O escolhido e o hover ficam com a marca amarela de sempre —
+   sem o `:not`, este seletor ganharia deles e o número sumia no escuro. */
+.dia[data-chegada]:enabled:not([aria-current="date"]):not(:hover) {
   border-style: dashed;
   background: var(--cor-pale-blue);
 }

@@ -517,7 +517,17 @@ export function PerfilDaBarbearia({ agora = new Date() }: { agora?: Date }) {
                     aria-current={linha.hoje ? "date" : undefined}
                   >
                     <span>{linha.dias}</span>
-                    <span className={estilos.valor}>{linha.horario}</span>
+                    {linha.porChegada ? (
+                      // Embaixo do horário, e não na mesma linha: o
+                      // horário não quebra, e "· ordem de chegada" ao
+                      // lado alargava a coluna no celular.
+                      <span className={estilos.valorPorChegada}>
+                        <span className={estilos.valor}>{linha.horario}</span>
+                        <span className={estilos.ordemDeChegada}>ordem de chegada</span>
+                      </span>
+                    ) : (
+                      <span className={estilos.valor}>{linha.horario}</span>
+                    )}
                   </li>
                 ))}
               </ul>

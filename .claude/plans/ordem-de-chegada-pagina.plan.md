@@ -93,3 +93,27 @@ pnpm exec eslint <arquivos tocados>
 - [ ] Validation passes
 - [ ] Patterns mirrored, not reinvented
 - [ ] Nenhum agendamento novo possível pelo link em dia por chegada (marco 1 intacto)
+
+## Evidência (TDD + conferência, 17/12/2026)
+Branch `ordem-de-chegada-pagina`. Checkpoints: `14d3a455` (RED), `4000f587` (GREEN), `4170433c` (formatação), e o commit da correção da conferência visual.
+
+| Task | Teste | RED | GREEN |
+|---|---|---|---|
+| 1 Agenda cheia | `tests/lib/agenda-cheia.test.ts` (+4 `linkPorChegada`), `tests/routers/agenda-cheia.test.ts` (+2 `{ cheia, porChegada }`) | campo ausente (`undefined`) | só chegada → `porChegada`; mista → `porChegada`; chegada + dia livre → não; lotada sem chegada → não. `agenda-cheia-avisos` verde sem mudança |
+| 2 Mês e próximos | `tests/routers/dia-por-chegada.test.ts` (+7) | `porChegada`/`diaPorChegada` ausentes | sábado da semana com horário; data com o horário da data; data comum tira o sábado; painel `[]`; próximos citam antes do último, não citam depois, citam o primeiro sem horário |
+| 3 Cliente | `api-client` `publico.test.ts` (+3), `pagina.test.ts` (2 mudados) | `diasDoMes` inexistente; `agendaCheia` booleano | `{ cheia, porChegada }` e `{ dias, porChegada }`, com padrão pra API antiga; dublê com sementes |
+| 4 Página | `perfil.test.tsx` (+3), `pagina-rica.test.tsx` (+2), `escolha-de-servicos.test.tsx` (+1), `funcionamento.test.ts` (+3) | sem aviso / sem item / texto da semana | aviso "Atendimento por ordem de chegada." (também mista), item sem link na ordem das datas, linha da semana com `porChegada`, status segue "Aberto" |
+| 5 Escolha da data | `escolha-da-data.test.tsx` (+4), `calendario.test.tsx` (+3) | dia desativado, sem recado/legenda | dia tocável com o nome dizendo isso, recado com horário, legenda, passado desativado, abre no 1º dia com vaga |
+| 6 Conferência | navegador (chrome-devtools), API `scripts/conferencia-visual.ts` + web local | — | ver abaixo |
+
+**Ajustes de teste no GREEN**: espiões do mês passaram de `disponibilidadeDoMes` pra `diasDoMes` (`escolha-da-data`, `escolha-do-profissional`); o teste do recado usa a data na URL, porque o roteador do teste não navega; tirada a asserção "nem pergunta os horários" — com a data na URL a pergunta sai junto com a do mês (sem cascata) e a resposta é ignorada.
+
+**Conferência visual** (desktop 1280/1440 e celular 375, tema escuro e claro):
+- Perfil: "Sábado · 09:00 às 18:00" com "ordem de chegada" embaixo; próximos "sáb 19/12 · ordem de chegada" tracejado antes dos horários de segunda; status "Fechado agora · abre sábado às 09:00".
+- Aviso (todos os dias por chegada, janela 14): "Atendimento por ordem de chegada." + contato; "Agendar agora" vira "Chamar no WhatsApp".
+- Escolha da data: dias por chegada tracejados e azuis (19, 23 pela data especial, 26), passados desativados, legenda; tocado → recado "das 09:00 às 18:00"; abre no 1º dia com vaga (seg 21); sem rolagem lateral a 375.
+- **Achados e corrigidos**: (1) o dia escolhido por chegada perdia o amarelo e o número sumia no escuro — o seletor do dia por chegada ganhava do `aria-current`; agora exclui o escolhido e o hover. (2) No celular, "· ordem de chegada" na mesma linha do horário (com `nowrap`) alargava a coluna do perfil pra 401 px — a linha da semana agora leva `porChegada` à parte e a página escreve "ordem de chegada" embaixo do horário.
+
+**Regressão**: API 314 (19 arquivos), api-client 292, web 50 arquivos afetados verdes; `pnpm turbo run type-check` 7/7; eslint limpo nos tocados.
+
+**Gaps conhecidos**: sem limite de dias (`janelaDias` nulo) não há aviso, igual à agenda cheia; na faixa do celular a legenda só aparece com o calendário aberto ("Outra data") — o nome do dia e o recado dizem "ordem de chegada".

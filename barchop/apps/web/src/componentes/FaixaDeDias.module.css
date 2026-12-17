@@ -46,7 +46,7 @@
 }
 
 /* Dia por ordem de chegada: a mesma marca do Calendario. */
-.dia[data-chegada]:enabled {
+.dia[data-chegada]:enabled:not([aria-current="date"]):not(:hover) {
   border-style: dashed;
   background: var(--cor-pale-blue);
 }

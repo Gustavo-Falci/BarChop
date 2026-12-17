@@ -416,6 +416,30 @@ describe("perfil da barbearia", () => {
     });
   });
 
+  // Dia por ordem de chegada (PRD ordem-de-chegada, marco 3): o link
+  // sem horário por causa desses dias diz isso, e não "reservados"
+  // (decisão do dono, 17/12) — também na janela mista.
+  describe("agenda por ordem de chegada", () => {
+    const TITULO = "Atendimento por ordem de chegada.";
+
+    it("mostra o aviso de ordem de chegada com o contato e troca o Agendar pelo contato", async () => {
+      montar(criarApiClientFalso({ agendaPorChegada: true }));
+
+      const aviso = await screen.findByRole("region", { name: TITULO });
+      expect(aviso).toHaveTextContent("Para mais informações, mande mensagem para a barbearia no número (11) 3333-4444.");
+      expect(screen.getByRole("link", { name: "Ligar para a barbearia" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Agendar agora" })).not.toBeInTheDocument();
+      expect(screen.queryByText("Todos os horários estão reservados.")).not.toBeInTheDocument();
+    });
+
+    it("janela mista (por chegada e lotada): vale o texto de ordem de chegada", async () => {
+      montar(criarApiClientFalso({ agendaCheia: true, agendaPorChegada: true }));
+
+      expect(await screen.findByRole("region", { name: TITULO })).toBeInTheDocument();
+      expect(screen.queryByText("Todos os horários estão reservados.")).not.toBeInTheDocument();
+    });
+  });
+
   it("com sessão, a página da barbearia leva aos agendamentos", async () => {
     localStorage.clear();
     sessaoDoCliente("gr-barber").gravar("token");

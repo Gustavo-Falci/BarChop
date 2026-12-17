@@ -212,6 +212,21 @@ describe("escolha dos serviços — o cartão e a página", () => {
     expect(screen.queryByRole("list", { name: "Próximos horários de Barba" })).toBeNull();
   });
 
+  it("os próximos horários citam o dia por ordem de chegada, sem link", async () => {
+    const falso = criarApiClientFalso({
+      proximosHorarios: [
+        { servicoId: "s1", horarios: [{ data: HOJE, horaInicio: "19:40" }], diaPorChegada: AMANHA },
+      ],
+    });
+    await falso.barbeiro.salvarProximosHorarios(true);
+    montar(falso);
+
+    const lista = await screen.findByRole("list", { name: "Próximos horários de Corte" });
+    const itens = within(lista).getAllByRole("listitem");
+    expect(itens.map((item) => item.textContent)).toEqual(["hoje19:40", "amanhã · ordem de chegada"]);
+    expect(within(itens[1]!).queryByRole("link")).toBeNull();
+  });
+
   it("remarcando, não mostra os atalhos de horário: eles criariam outro agendamento", async () => {
     navegacaoFalsa.redefinir({ query: { servicos: "s1", remarcar: "a1", profissional: "bb1" } });
     const falso = criarApiClientFalso({

@@ -159,4 +159,46 @@ describe("lotacaoDoLink com dia por ordem de chegada", () => {
 
     expect(barbearia).toBe(ULTIMO);
   });
+
+  // Marco 3: o link sem horário por causa dos dias por chegada. A
+  // página troca o "Todos os horários estão reservados" pelo texto de
+  // ordem de chegada — inclusive na janela mista (decisão do dono, 17/12).
+  it("todos os dias por ordem de chegada: o link fica sem horário por chegada", async () => {
+    const { app, agenda } = await doisNoLink();
+    await porChegada(app, agenda.token, [0, 1, 2, 3, 4, 5, 6]);
+
+    const { linkPorChegada } = await lotacao(agenda.barbeariaId);
+
+    expect(linkPorChegada).toBe(true);
+  });
+
+  it("janela mista (chegada + o resto lotado): também por chegada", async () => {
+    const { app, agenda, rafaId } = await doisNoLink();
+    await encher(agenda);
+    await encher(agenda, { barbeiroId: rafaId });
+    await porChegada(app, agenda.token, [diasDaJanela()[1]!.getUTCDay()]);
+
+    const { linkPorChegada } = await lotacao(agenda.barbeariaId);
+
+    expect(linkPorChegada).toBe(true);
+  });
+
+  it("dia por chegada com outro dia livre: o link ainda oferece, não é por chegada", async () => {
+    const { app, agenda } = await doisNoLink();
+    await porChegada(app, agenda.token, [diasDaJanela()[1]!.getUTCDay()]);
+
+    const { linkPorChegada } = await lotacao(agenda.barbeariaId);
+
+    expect(linkPorChegada).toBe(false);
+  });
+
+  it("sem dia por chegada na janela, lotada: não é por chegada", async () => {
+    const { agenda, rafaId } = await doisNoLink();
+    await encher(agenda);
+    await encher(agenda, { barbeiroId: rafaId });
+
+    const { linkPorChegada } = await lotacao(agenda.barbeariaId);
+
+    expect(linkPorChegada).toBe(false);
+  });
 });

@@ -339,3 +339,131 @@ describe("banco", () => {
     await app.close();
   });
 });
+
+// Marco 3 (página pública): o cliente vê o dia por ordem de chegada. O
+// mês diz quais dias são e o horário de cada um (pro recado do
+// calendário); os próximos horários citam o primeiro que cai no meio.
+async function mesDoLink(app: App, agenda: Agenda, data: string, token?: string) {
+  const params = new URLSearchParams({ barbeiroId: agenda.dono.barbeiroId, mes: data.slice(0, 7) });
+  params.append("servicoIds", agenda.corte.id);
+  const resposta = await app.inject({
+    method: "GET",
+    url: `/barbearias/${agenda.dono.slug}/disponibilidade/mes?${params}`,
+    ...(token ? { headers: auth(token) } : {}),
+  });
+  expect(resposta.statusCode).toBe(200);
+  return resposta.json() as {
+    dias: Record<string, boolean>;
+    porChegada: { data: string; horaAbertura: string; horaFechamento: string }[];
+  };
+}
+
+function diaAntes(data: string): string {
+  const dia = new Date(`${data}T12:00:00Z`);
+  dia.setUTCDate(dia.getUTCDate() - 1);
+  return dia.toISOString().slice(0, 10);
+}
+
+describe("a página mostra o dia por ordem de chegada", () => {
+  it("o mês lista o sábado da semana com o horário dele", async () => {
+    const app = buildApp();
+    const agenda = await prepararAgenda(app);
+    await putSemana(app, agenda.dono.token, [6]);
+
+    const { porChegada } = await mesDoLink(app, agenda, SABADO);
+
+    expect(porChegada).toContainEqual({ data: SABADO, horaAbertura: "09:00", horaFechamento: "18:00" });
+    expect(porChegada.every((dia) => new Date(`${dia.data}T12:00:00Z`).getUTCDay() === 6)).toBe(true);
+    await app.close();
+  });
+
+  it("o mês lista a data marcada com o horário da data", async () => {
+    const app = buildApp();
+    const agenda = await prepararAgenda(app);
+    await putExcecao(app, agenda.dono.token, TERCA, {
+      fechado: false,
+      horaAbertura: "10:00",
+      horaFechamento: "14:00",
+      porChegada: true,
+    });
+
+    const { porChegada } = await mesDoLink(app, agenda, TERCA);
+
+    expect(porChegada).toEqual([{ data: TERCA, horaAbertura: "10:00", horaFechamento: "14:00" }]);
+    await app.close();
+  });
+
+  it("a data comum tira o sábado da lista", async () => {
+    const app = buildApp();
+    const agenda = await prepararAgenda(app);
+    await putSemana(app, agenda.dono.token, [6]);
+    await putExcecao(app, agenda.dono.token, SABADO, {
+      fechado: false,
+      horaAbertura: "09:00",
+      horaFechamento: "12:00",
+    });
+
+    const { porChegada } = await mesDoLink(app, agenda, SABADO);
+
+    expect(porChegada.map((dia) => dia.data)).not.toContain(SABADO);
+    await app.close();
+  });
+
+  it("o painel recebe a lista vazia (lá o dia é comum)", async () => {
+    const app = buildApp();
+    const agenda = await prepararAgenda(app);
+    await putSemana(app, agenda.dono.token, [6]);
+
+    const { porChegada } = await mesDoLink(app, agenda, SABADO, agenda.dono.token);
+
+    expect(porChegada).toEqual([]);
+    await app.close();
+  });
+
+  it("os próximos horários citam o dia por chegada que cai antes do último horário", async () => {
+    const app = buildApp();
+    const agenda = await prepararAgenda(app);
+    await putSemana(app, agenda.dono.token, [6]);
+
+    // Sábado 8h: o sábado é por chegada, os horários vêm da segunda.
+    const [corte] = await proximosHorarios(prisma, {
+      barbeariaId: agenda.dono.barbeariaId,
+      agora: { data: SABADO, hora: "08:00" },
+    });
+
+    expect(corte!.horarios.length).toBe(3);
+    expect(corte!.diaPorChegada).toBe(SABADO);
+    await app.close();
+  });
+
+  it("os próximos horários não citam o dia por chegada depois do último horário", async () => {
+    const app = buildApp();
+    const agenda = await prepararAgenda(app);
+    await putSemana(app, agenda.dono.token, [6]);
+
+    // Sexta 8h: os 3 horários são da sexta, o sábado vem depois deles.
+    const [corte] = await proximosHorarios(prisma, {
+      barbeariaId: agenda.dono.barbeariaId,
+      agora: { data: diaAntes(SABADO), hora: "08:00" },
+    });
+
+    expect(corte!.horarios.every((horario) => horario.data === diaAntes(SABADO))).toBe(true);
+    expect(corte!.diaPorChegada).toBeNull();
+    await app.close();
+  });
+
+  it("sem horário nenhum, os próximos citam o primeiro dia por chegada", async () => {
+    const app = buildApp();
+    const agenda = await prepararAgenda(app);
+    await putSemana(app, agenda.dono.token, [1, 2, 3, 4, 5, 6]);
+
+    const [corte] = await proximosHorarios(prisma, {
+      barbeariaId: agenda.dono.barbeariaId,
+      agora: { data: diaAntes(SABADO), hora: "08:00" },
+    });
+
+    expect(corte!.horarios).toEqual([]);
+    expect(corte!.diaPorChegada).toBe(diaAntes(SABADO));
+    await app.close();
+  });
+});

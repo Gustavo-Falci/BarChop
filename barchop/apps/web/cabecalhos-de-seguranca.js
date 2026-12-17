@@ -56,7 +56,10 @@ function politicaEmRelatorio(urlDoSite, { urlDaApi, producao } = {}) {
   const site = new URL(urlDoSite);
   return [
     "default-src 'self'",
-    ["script-src 'self' 'unsafe-inline'", ...HOSTS_DO_GOOGLE_ADS].join(" "),
+    // 'wasm-unsafe-eval': o decodificador Meshopt da cadeira 3D da home
+    // (src/site/cena/cadeira.ts) compila WebAssembly. Libera só isso;
+    // eval de JavaScript segue bloqueado. Apareceu em 17/12/2026.
+    ["script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'", ...HOSTS_DO_GOOGLE_ADS].join(" "),
     "style-src 'self' 'unsafe-inline'",
     // As imagens vêm do bucket, de outro host. `https:` inteiro por
     // enquanto: fechar no host do bucket pede uma variável nova no build.

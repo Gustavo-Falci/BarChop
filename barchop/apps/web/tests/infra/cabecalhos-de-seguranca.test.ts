@@ -102,8 +102,15 @@ describe("política de conteúdo em modo relatório", () => {
     expect(politica).toContain("default-src 'self'");
     // 'unsafe-inline' fica: os scripts de tema do layout são em linha, e
     // tirar isso pede nonce (página dinâmica) — decisão à parte.
-    expect(diretiva(politica, "script-src")).toEqual(["'self'", "'unsafe-inline'", ...DO_GOOGLE_ADS]);
-    expect(politica).not.toContain("unsafe-eval");
+    // 'wasm-unsafe-eval' só deixa compilar WebAssembly (o decodificador
+    // da cadeira 3D da home); eval de JavaScript segue fora.
+    expect(diretiva(politica, "script-src")).toEqual([
+      "'self'",
+      "'unsafe-inline'",
+      "'wasm-unsafe-eval'",
+      ...DO_GOOGLE_ADS,
+    ]);
+    expect(diretiva(politica, "script-src")).not.toContain("'unsafe-eval'");
   });
 
   it("a página só fala com a própria origem, com a API e com o Google Ads", () => {

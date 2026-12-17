@@ -1,5 +1,5 @@
 import type { ProximosHorariosDoServico } from "@barchop/types";
-import { agendaDoPeriodo, descartarPassados, PODE_ATENDER, type ClientePrisma } from "./disponibilidade";
+import { agendaDoPeriodo, descartarPassados, diasPorChegada, PODE_ATENDER, type ClientePrisma } from "./disponibilidade";
 import { foraDoLink } from "./assinatura";
 import { dataParaDate, dateParaData } from "./horas";
 import { carregarRegras, gradeDe } from "./regras";
@@ -63,14 +63,25 @@ export async function proximosHorarios(
 
   const primeiroDia = dataParaDate(agora.data);
   const ultimoDia = new Date(primeiroDia.getTime() + (dias - 1) * UM_DIA);
-  const horariosDoDia = await agendaDoPeriodo(db, {
-    barbeariaId,
-    barbeiroIds: doLink.map((membro) => membro.id),
-    primeiroDia,
-    ultimoDia,
-    grade: gradeDe(regras, true),
-    paraCliente: true,
-  });
+  const [horariosDoDia, porChegada] = await Promise.all([
+    agendaDoPeriodo(db, {
+      barbeariaId,
+      barbeiroIds: doLink.map((membro) => membro.id),
+      primeiroDia,
+      ultimoDia,
+      grade: gradeDe(regras, true),
+      paraCliente: true,
+    }),
+    diasPorChegada(db, { barbeariaId, primeiroDia, ultimoDia }),
+  ]);
+  // Os dias por ordem de chegada do período, em ordem (marco 3 do PRD
+  // ordem-de-chegada): a lista de cada serviço cita o primeiro que cai
+  // no meio dos horários dela.
+  const chegadas: string[] = [];
+  for (let i = 0; i < dias; i++) {
+    const data = new Date(primeiroDia.getTime() + i * UM_DIA);
+    if (porChegada(data)) chegadas.push(dateParaData(data));
+  }
 
   return servicos.map((servico) => {
     const candidatos = candidatosDe(servico.id);
@@ -87,6 +98,10 @@ export async function proximosHorarios(
         if (horarios.length === quantos) break;
       }
     }
-    return { servicoId: servico.id, horarios };
+    // Antes do último horário listado; com a lista incompleta, o
+    // período inteiro ainda é "próximo".
+    const ultimo = horarios.length === quantos ? horarios[horarios.length - 1]!.data : null;
+    const diaPorChegada = chegadas.find((data) => ultimo === null || data <= ultimo) ?? null;
+    return { servicoId: servico.id, horarios, diaPorChegada };
   });
 }

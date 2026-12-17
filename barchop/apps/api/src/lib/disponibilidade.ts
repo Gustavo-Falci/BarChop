@@ -400,21 +400,37 @@ export async function agendaDoPeriodo(
 // Quais dias do período são por ordem de chegada (PRD ordem-de-chegada),
 // com a regra do `agendaDoPeriodo`: a exceção da data vence a semana.
 // Duas consultas; a resposta é uma função, como a do `agendaDoPeriodo`.
+// Com o horário do dia (marco 3): o recado do calendário diz quando a
+// barbearia abre. O CHECK do banco garante as horas de todo dia marcado.
+export async function horariosPorChegada(
+  db: ClientePrisma,
+  params: { barbeariaId: string; primeiroDia: Date; ultimoDia: Date }
+): Promise<(data: Date) => { horaAbertura: string; horaFechamento: string } | null> {
+  const { barbeariaId, primeiroDia, ultimoDia } = params;
+  const linha = { porChegada: true, horaAbertura: true, horaFechamento: true } as const;
+  const [semana, excecoes] = await Promise.all([
+    db.horarioFuncionamento.findMany({ where: { barbeariaId }, select: { diaSemana: true, ...linha } }),
+    db.excecaoHorario.findMany({
+      where: { barbeariaId, data: { gte: primeiroDia, lte: ultimoDia } },
+      select: { data: true, ...linha },
+    }),
+  ]);
+  type Linha = { porChegada: boolean; horaAbertura: Date | null; horaFechamento: Date | null };
+  const doDia = (dia: Linha | undefined) =>
+    dia?.porChegada && dia.horaAbertura && dia.horaFechamento
+      ? { horaAbertura: dateParaHora(dia.horaAbertura), horaFechamento: dateParaHora(dia.horaFechamento) }
+      : null;
+  const porDiaDaSemana = new Map(semana.map((dia) => [dia.diaSemana, dia]));
+  const porData = new Map(excecoes.map((excecao) => [excecao.data.getTime(), excecao]));
+  return (data) => doDia(porData.get(data.getTime()) ?? porDiaDaSemana.get(data.getUTCDay()));
+}
+
 export async function diasPorChegada(
   db: ClientePrisma,
   params: { barbeariaId: string; primeiroDia: Date; ultimoDia: Date }
 ): Promise<(data: Date) => boolean> {
-  const { barbeariaId, primeiroDia, ultimoDia } = params;
-  const [semana, excecoes] = await Promise.all([
-    db.horarioFuncionamento.findMany({ where: { barbeariaId }, select: { diaSemana: true, porChegada: true } }),
-    db.excecaoHorario.findMany({
-      where: { barbeariaId, data: { gte: primeiroDia, lte: ultimoDia } },
-      select: { data: true, porChegada: true },
-    }),
-  ]);
-  const porDiaDaSemana = new Map(semana.map((linha) => [linha.diaSemana, linha.porChegada]));
-  const porData = new Map(excecoes.map((excecao) => [excecao.data.getTime(), excecao.porChegada]));
-  return (data) => porData.get(data.getTime()) ?? porDiaDaSemana.get(data.getUTCDay()) ?? false;
+  const horario = await horariosPorChegada(db, params);
+  return (data) => horario(data) !== null;
 }
 
 // A chave da trava do "qualquer um": uma barbearia num dia. Exportada pra

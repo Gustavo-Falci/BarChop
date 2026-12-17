@@ -53,14 +53,15 @@ We'll know we're right when **nenhum agendamento pelo link cai num dia por ordem
 
 | # | Milestone | Outcome | Status | Plan |
 |---|---|---|---|---|
-| 1 | Regra no sistema | Um dia marcado como ordem de chegada (semana fixa ou data) deixa de oferecer horário no link e recusa reserva com motivo próprio; o painel segue encaixando; agenda cheia e lotação ignoram esse dia | in-progress | `.claude/plans/ordem-de-chegada-regra.plan.md` |
-| 2 | Configuração no painel | O dono marca e desmarca dias por ordem de chegada no horário de funcionamento e nas exceções, e vê quantos agendamentos já existem nesses dias | in-progress | `.claude/plans/ordem-de-chegada-painel.plan.md` |
-| 3 | Página pública | O cliente vê o dia como "Ordem de chegada" no calendário e na lista de horários, e o texto de ordem de chegada no lugar do aviso de agenda cheia quando for o caso | pending | — |
+| 1 | Regra no sistema | Um dia marcado como ordem de chegada (semana fixa ou data) deixa de oferecer horário no link e recusa reserva com motivo próprio; o painel segue encaixando; agenda cheia e lotação ignoram esse dia | complete | `.claude/plans/ordem-de-chegada-regra.plan.md` (PR #479, no ar 17/12) |
+| 2 | Configuração no painel | O dono marca e desmarca dias por ordem de chegada no horário de funcionamento e nas exceções, e vê quantos agendamentos já existem nesses dias | complete | `.claude/plans/ordem-de-chegada-painel.plan.md` (PR #480, no ar 17/12) |
+| 3 | Página pública | O cliente vê o dia como "Ordem de chegada" no calendário e na lista de horários, e o texto de ordem de chegada no lugar do aviso de agenda cheia quando for o caso | in-progress | `.claude/plans/ordem-de-chegada-pagina.plan.md` |
 
 ## Open Questions
-- [ ] Texto exato do aviso quando o link não oferece horário por causa de dias por ordem de chegada — sugestão: "Atendimento por ordem de chegada. Para mais informações, mande mensagem para a barbearia no número (XX) XXXXX-XXXX", com o mesmo botão de contato do aviso de agenda cheia. Confirmar com o dono no plano do marco 3.
-- [ ] Janela mista (alguns dias por ordem de chegada, os outros todos lotados): qual texto vale? Sugestão: o de ordem de chegada, porque o cliente ainda tem como ser atendido. Confirmar com o dono no plano do marco 3.
-- [ ] Os "Próximos horários" da home devem citar o próximo dia por ordem de chegada, ou só pular esse dia? TBD — decidir no plano do marco 3.
+- [x] Texto do aviso — decidido 17/12: "Atendimento por ordem de chegada." + "Para mais informações, mande mensagem para a barbearia no número (XX) XXXXX-XXXX."; o "Agendar agora" vira o contato, como na agenda cheia.
+- [x] Janela mista (dias por ordem de chegada + o resto lotado) — decidido 17/12: vale o texto de ordem de chegada.
+- [x] "Próximos horários" — decidido 17/12: citam o dia por ordem de chegada, como item não tocável na ordem das datas.
+- [x] Calendário (pergunta nova do plano) — decidido 17/12: o dia por ordem de chegada fica tocável, com outra cor, e tocado mostra o recado com o horário no lugar dos horários.
 
 ## Risks
 | Risk | Likelihood | Impact | Mitigation |

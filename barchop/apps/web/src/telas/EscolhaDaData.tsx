@@ -125,10 +125,13 @@ export function EscolhaDaData({ agora = new Date() }: { agora?: Date }) {
     if (!podeConsultar) return null;
     const porMes = await Promise.all(
       meses.map((mes) =>
-        api.publico.disponibilidadeDoMes(slug, { barbeiroId, mes, servicoIds, remarcar }, comLogin)
+        api.publico.diasDoMes(slug, { barbeiroId, mes, servicoIds, remarcar }, comLogin)
       )
     );
-    const dias: Record<string, boolean> = Object.assign({}, ...porMes);
+    const dias: Record<string, boolean> = Object.assign({}, ...porMes.map((doMes) => doMes.dias));
+    // Os dias por ordem de chegada (PRD ordem-de-chegada, marco 3), com
+    // o horário pro recado.
+    const porChegada = porMes.flatMap((doMes) => doMes.porChegada);
 
     // A rota do mês não sabe que horas são (de propósito — ver o
     // comentário dela), então "hoje" chega `true` mesmo depois do
@@ -146,10 +149,12 @@ export function EscolhaDaData({ agora = new Date() }: { agora?: Date }) {
         dias[hoje] = false;
       }
     }
-    return dias;
+    return { dias, porChegada };
   }, [slug, podeConsultar, barbeiroId, meses.join(","), servicoIds.join(","), hoje]);
 
-  const dias = agenda.dados ?? {};
+  const dias = agenda.dados?.dias ?? {};
+  const porChegada = agenda.dados?.porChegada ?? [];
+  const datasPorChegada = porChegada.map((dia) => dia.data);
 
   // Data passada na URL (aba antiga, link velho) é ignorada, não
   // recusada: a tela cai no primeiro dia com vaga como se não houvesse
@@ -158,9 +163,14 @@ export function EscolhaDaData({ agora = new Date() }: { agora?: Date }) {
   // Sem data escolhida, o primeiro dia com vaga já vem aberto: quem
   // quer "o quanto antes" vê os horários sem tocar em nada.
   const dataEfetiva = dataValida ?? faixa.find((dia) => dias[dia]);
+  // O dia escolhido é por ordem de chegada: no lugar dos horários, o
+  // recado. Depois do mês carregado, nem pergunta os horários (o link
+  // não tem); com a data na URL, a pergunta sai junto com a do mês, sem
+  // cascata, e a resposta é ignorada.
+  const chegadaDoDia = porChegada.find((dia) => dia.data === dataEfetiva);
 
   const horarios = useRequisicao(async () => {
-    if (!podeConsultar || !dataEfetiva) return null;
+    if (!podeConsultar || !dataEfetiva || chegadaDoDia) return null;
     const livres = await api.publico.disponibilidadeDoDia(slug, {
       barbeiroId,
       data: dataEfetiva,
@@ -175,7 +185,7 @@ export function EscolhaDaData({ agora = new Date() }: { agora?: Date }) {
       data: dataEfetiva,
       livres: livres.filter((hora) => !horaJaPassou(dataEfetiva, hora, agora)),
     };
-  }, [slug, podeConsultar, barbeiroId, dataEfetiva, servicoIds.join(",")]);
+  }, [slug, podeConsultar, barbeiroId, dataEfetiva, servicoIds.join(","), Boolean(chegadaDoDia)]);
 
   if (!pronto) return null;
 
@@ -250,6 +260,7 @@ export function EscolhaDaData({ agora = new Date() }: { agora?: Date }) {
           <FaixaDeDias
             dias={faixa}
             disponiveis={dias}
+            porChegada={datasPorChegada}
             selecionada={dataEfetiva}
             aoEscolher={escolherDia}
           />
@@ -265,6 +276,7 @@ export function EscolhaDaData({ agora = new Date() }: { agora?: Date }) {
             mes={mes}
             dias={dias}
             agora={agora}
+            porChegada={datasPorChegada}
             selecionada={dataEfetiva}
             aoTrocarMes={setMes}
             aoEscolher={(dia) => {
@@ -307,7 +319,11 @@ export function EscolhaDaData({ agora = new Date() }: { agora?: Date }) {
                 Resumo, e o resumo agora é o do pedido, lá em cima. */}
             <h2 className={estilos.diaEscolhido}>{formatarDataComSemana(dataEfetiva)}</h2>
 
-            {horarios.erro ? (
+            {chegadaDoDia ? (
+              <p className={estilos.porChegada}>
+                {`Nesse dia o atendimento é por ordem de chegada, das ${chegadaDoDia.horaAbertura} às ${chegadaDoDia.horaFechamento}. Não precisa agendar.`}
+              </p>
+            ) : horarios.erro ? (
               // Sem isto, um 500 na busca do dia deixava "Carregando
               // horários…" pra sempre: `listaDoDia` nunca sai de null.
               <>

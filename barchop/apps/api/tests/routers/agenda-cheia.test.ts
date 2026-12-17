@@ -89,6 +89,37 @@ describe("GET /barbearias/:slug/agenda-cheia", () => {
     expect(await agendaCheia(app, agenda.slug)).toBe(true);
   });
 
+  it("todos os dias por ordem de chegada: não está cheia, está por chegada", async () => {
+    const app = buildApp();
+    const agenda = await prepararJanelaCurta(app);
+    await app.inject({
+      method: "PUT",
+      url: "/barbearias/me/horarios",
+      headers: auth(agenda.token),
+      payload: {
+        horarios: [0, 1, 2, 3, 4, 5, 6].map((diaSemana) => ({
+          diaSemana,
+          horaAbertura: "09:00",
+          horaFechamento: "10:00",
+          porChegada: true,
+        })),
+      },
+    });
+
+    const resposta = await app.inject({ method: "GET", url: `/barbearias/${agenda.slug}/agenda-cheia` });
+
+    expect(resposta.json()).toEqual({ cheia: false, porChegada: true });
+  });
+
+  it("com horário livre, nem cheia nem por chegada", async () => {
+    const app = buildApp();
+    const agenda = await prepararJanelaCurta(app);
+
+    const resposta = await app.inject({ method: "GET", url: `/barbearias/${agenda.slug}/agenda-cheia` });
+
+    expect(resposta.json()).toEqual({ cheia: false, porChegada: false });
+  });
+
   it("slug inexistente é 404", async () => {
     const app = buildApp();
 

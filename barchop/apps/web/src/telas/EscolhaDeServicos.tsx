@@ -147,6 +147,11 @@ export function EscolhaDeServicos({ agora = new Date() }: { agora?: Date }) {
                   marcado={escolhidos.includes(servico.id)}
                   aoAlternar={alternar}
                   proximos={proximosDe(servico)}
+                  diaPorChegada={
+                    remarcar
+                      ? null
+                      : proximos.dados?.find((item) => item.servicoId === servico.id)?.diaPorChegada
+                  }
                   agora={agora}
                 />
               ))}

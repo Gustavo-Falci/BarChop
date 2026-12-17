@@ -135,7 +135,7 @@ describe("o dia e o horário com o profissional", () => {
   it("consulta a agenda de quem foi escolhido", async () => {
     navegacaoFalsa.redefinir({ query: { servicos: "s1", profissional: "bb2" } });
     const falso = falsoComEquipe();
-    const doMes = vi.spyOn(falso.publico, "disponibilidadeDoMes");
+    const doMes = vi.spyOn(falso.publico, "diasDoMes");
     montar(<EscolhaDaData agora={MANHA} />, falso);
 
     await waitFor(() => expect(doMes).toHaveBeenCalled());
@@ -145,7 +145,7 @@ describe("o dia e o horário com o profissional", () => {
   it("qualquer um consulta sem barbeiroId", async () => {
     navegacaoFalsa.redefinir({ query: { servicos: "s1" } });
     const falso = falsoComEquipe();
-    const doMes = vi.spyOn(falso.publico, "disponibilidadeDoMes");
+    const doMes = vi.spyOn(falso.publico, "diasDoMes");
     montar(<EscolhaDaData agora={MANHA} />, falso);
 
     await waitFor(() => expect(doMes).toHaveBeenCalled());

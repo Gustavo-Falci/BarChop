@@ -73,6 +73,17 @@
   font-size: var(--texto-lg);
 }
 
+/* O recado do dia por ordem de chegada (PRD ordem-de-chegada): a mesma
+   cor do dia no calendário liga um ao outro. */
+.porChegada {
+  margin: 0;
+  padding: var(--espaco-sm) var(--espaco-md);
+  border: var(--borda-padrao) dashed var(--cor-line-strong);
+  border-radius: var(--raio-sm);
+  background: var(--cor-pale-blue);
+  color: var(--cor-ink);
+}
+
 /* No celular os dois blocos não são caixa: os filhos seguem em fila no
    grid da página, como antes do desktop existir. */
 .escolhaDoDia,

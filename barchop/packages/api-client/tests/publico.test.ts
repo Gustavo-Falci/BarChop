@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { criarApiClient } from "../src/index";
+import { criarApiClient, criarApiClientFalso } from "../src/index";
 
 function respostaJson(corpo: unknown, status = 200): Response {
   return new Response(JSON.stringify(corpo), {
@@ -146,6 +146,41 @@ describe("api pública", () => {
       "https://api.exemplo.br/barbearias/gr-barber/disponibilidade/mes?barbeiroId=bb1&mes=2026-09&servicoIds=s1"
     );
     expect(dias["2026-09-11"]).toBe(false);
+  });
+
+  it("pede o mês com os dias por ordem de chegada (marco 3)", async () => {
+    const porChegada = [{ data: "2026-09-12", horaAbertura: "09:00", horaFechamento: "13:00" }];
+    const fetchFalso = vi.fn(async (_url: string, _init?: RequestInit) =>
+      respostaJson({ dias: { "2026-09-10": true }, porChegada })
+    );
+
+    const mes = await clientComFetch(fetchFalso).publico.diasDoMes(
+      "gr-barber",
+      { barbeiroId: "bb1", mes: "2026-09", servicoIds: ["s1"] }
+    );
+
+    expect(fetchFalso.mock.calls[0][0]).toBe(
+      "https://api.exemplo.br/barbearias/gr-barber/disponibilidade/mes?barbeiroId=bb1&mes=2026-09&servicoIds=s1"
+    );
+    expect(mes).toEqual({ dias: { "2026-09-10": true }, porChegada });
+  });
+
+  it("API antiga, sem porChegada no mês: lista vazia", async () => {
+    const fetchFalso = vi.fn(async (_url: string, _init?: RequestInit) => respostaJson({ dias: {} }));
+
+    const mes = await clientComFetch(fetchFalso).publico.diasDoMes("gr-barber", { mes: "2026-09", servicoIds: ["s1"] });
+
+    expect(mes.porChegada).toEqual([]);
+  });
+
+  it("dublê: o mês devolve os dias por chegada da semente", async () => {
+    const porChegada = [{ data: "2026-09-12", horaAbertura: "09:00", horaFechamento: "13:00" }];
+    const falso = criarApiClientFalso({ diasComVaga: { "2026-09-10": true }, diasPorChegada: porChegada });
+
+    expect(await falso.publico.diasDoMes("gr-barber", { mes: "2026-09", servicoIds: ["s1"] })).toEqual({
+      dias: { "2026-09-10": true },
+      porChegada,
+    });
   });
 
   it("agenda pelo link público mandando nome e telefone", async () => {

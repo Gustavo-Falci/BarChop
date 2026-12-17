@@ -88,3 +88,32 @@ describe("situação de agora", () => {
     expect(situacaoAgora(tudoFechado, TERCA_10H)).toBeNull();
   });
 });
+
+// Dia por ordem de chegada (PRD ordem-de-chegada, marco 3): a lista diz
+// isso e não junta o dia com os dias comuns de mesmo horário; o status
+// de agora segue "aberto" (a barbearia abre, só não agenda pelo link).
+describe("semana com dia por ordem de chegada", () => {
+  const comSabadoPorChegada = () =>
+    semana().map((dia) => (dia.diaSemana === 6 ? { ...dia, porChegada: true } : dia));
+
+  it("o dia por chegada diz isso e fica numa linha própria", () => {
+    expect(agruparSemana(comSabadoPorChegada(), TERCA_10H)).toEqual([
+      { dias: "Segunda a sexta", horario: "09:00 às 18:00", hoje: true },
+      { dias: "Sábado", horario: "09:00 às 18:00", hoje: false, porChegada: true },
+      { dias: "Domingo", horario: "Fechado", hoje: false },
+    ]);
+  });
+
+  it("dias por chegada seguidos de mesmo horário se juntam entre si", () => {
+    const semanaToda = semana().map((dia) => ({ ...dia, porChegada: !dia.fechado }));
+    expect(agruparSemana(semanaToda, TERCA_10H)).toEqual([
+      { dias: "Segunda a sábado", horario: "09:00 às 18:00", hoje: true, porChegada: true },
+      { dias: "Domingo", horario: "Fechado", hoje: false },
+    ]);
+  });
+
+  it("no dia por chegada, o status de agora segue aberto", () => {
+    const sabado10h = new Date("2026-10-03T10:00:00-03:00");
+    expect(situacaoAgora(comSabadoPorChegada(), sabado10h)).toBe("Aberto agora · fecha às 18:00");
+  });
+});

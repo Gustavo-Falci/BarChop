@@ -195,6 +195,36 @@ describe("página da barbearia rica", () => {
     );
   });
 
+  // Marco 3 do PRD ordem-de-chegada: o dia por chegada entra na lista na
+  // ordem das datas, sem link — ali não se agenda (decisão do dono, 17/12).
+  it("os próximos horários citam o dia por ordem de chegada, sem link, na ordem das datas", async () => {
+    const falso = criarApiClientFalso({
+      proximosHorarios: [{ ...HORARIOS_DO_CORTE[0]!, diaPorChegada: "2026-10-01" }],
+    });
+    await falso.barbeiro.salvarProximosHorarios(true);
+    montarPagina(falso);
+
+    const proximos = await screen.findByRole("list", { name: /próximos horários de corte/i });
+    expect(within(proximos).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "hoje 11:00",
+      "amanhã 09:00",
+      "qui 01/10 · ordem de chegada",
+      "sex 02/10 14:30",
+    ]);
+    expect(within(proximos).getAllByRole("link")).toHaveLength(3);
+  });
+
+  it("só o dia por chegada, sem horário: a lista cita o dia", async () => {
+    const falso = criarApiClientFalso({
+      proximosHorarios: [{ servicoId: "s1", horarios: [], diaPorChegada: "2026-10-03" }],
+    });
+    await falso.barbeiro.salvarProximosHorarios(true);
+    montarPagina(falso);
+
+    const proximos = await screen.findByRole("list", { name: /próximos horários de corte/i });
+    expect(proximos).toHaveTextContent("sáb 03/10 · ordem de chegada");
+  });
+
   it("serviço sem horário próximo não mostra a lista", async () => {
     montarPagina(criarApiClientFalso());
 

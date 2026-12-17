@@ -24,7 +24,19 @@ describe("api pública — página rica", () => {
     expect(proximos).toEqual(lista);
   });
 
-  it("pergunta se a agenda está cheia e devolve o booleano", async () => {
+  it("pergunta se a agenda está cheia e se é por ordem de chegada", async () => {
+    const fetchFalso = vi.fn(async (_url: string, _init?: RequestInit) =>
+      respostaJson({ cheia: false, porChegada: true })
+    );
+    const api = criarApiClient({
+      baseUrl: "https://api.exemplo.br",
+      fetch: fetchFalso as unknown as typeof globalThis.fetch,
+    });
+
+    expect(await api.publico.agendaCheia("gr-barber")).toEqual({ cheia: false, porChegada: true });
+  });
+
+  it("API antiga, sem porChegada: não é por chegada", async () => {
     const fetchFalso = vi.fn(async (_url: string, _init?: RequestInit) => respostaJson({ cheia: true }));
     const api = criarApiClient({
       baseUrl: "https://api.exemplo.br",
@@ -34,14 +46,21 @@ describe("api pública — página rica", () => {
     const cheia = await api.publico.agendaCheia("gr-barber");
 
     expect(fetchFalso.mock.calls[0]![0]).toBe("https://api.exemplo.br/barbearias/gr-barber/agenda-cheia");
-    expect(cheia).toBe(true);
+    expect(cheia).toEqual({ cheia: true, porChegada: false });
   });
 });
 
 describe("dublê — agenda cheia", () => {
   it("não está cheia sem semente; com a semente, está", async () => {
-    expect(await criarApiClientFalso().publico.agendaCheia("gr-barber")).toBe(false);
-    expect(await criarApiClientFalso({ agendaCheia: true }).publico.agendaCheia("gr-barber")).toBe(true);
+    expect(await criarApiClientFalso().publico.agendaCheia("gr-barber")).toEqual({ cheia: false, porChegada: false });
+    expect(await criarApiClientFalso({ agendaCheia: true }).publico.agendaCheia("gr-barber")).toEqual({
+      cheia: true,
+      porChegada: false,
+    });
+    expect(await criarApiClientFalso({ agendaPorChegada: true }).publico.agendaCheia("gr-barber")).toEqual({
+      cheia: false,
+      porChegada: true,
+    });
   });
 });
 

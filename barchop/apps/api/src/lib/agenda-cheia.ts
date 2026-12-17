@@ -1,3 +1,4 @@
+import type { SituacaoDaAgenda } from "@barchop/types";
 import { agendaDoPeriodo, descartarPassados, diasPorChegada, type ClientePrisma } from "./disponibilidade";
 import { dataParaDate, dateParaData } from "./horas";
 import { oQueOLinkOferece } from "./proximos-horarios";
@@ -19,8 +20,15 @@ type Agora = { data: string; hora: string };
 //   bloqueada, e "todos os horários estão reservados" seria mentira.
 //   Agendamento em dia por ordem de chegada não conta: esse dia não
 //   "lota" (PRD ordem-de-chegada, decisão do dono 17/12).
-export async function agendaCheia(db: ClientePrisma, params: { barbeariaId: string; agora: Agora }): Promise<boolean> {
-  return (await agendaCheiaAte(db, params)) !== null;
+//
+// Junto, se o link ficou sem horário por causa dos dias por ordem de
+// chegada (`porChegada`, marco 3 do PRD ordem-de-chegada).
+export async function agendaCheia(
+  db: ClientePrisma,
+  params: { barbeariaId: string; agora: Agora }
+): Promise<SituacaoDaAgenda> {
+  const lotacao = await lotacaoDoLink(db, params);
+  return { cheia: lotacao.barbearia !== null, porChegada: lotacao.linkPorChegada };
 }
 
 // A mesma conta, devolvendo o último dia cheio ("2026-12-04") pros
@@ -40,6 +48,12 @@ export interface LotacaoDoLink {
   // ele faz, e ele tem agendamento no período (as regras de cima, por
   // profissional).
   profissionais: Map<string, string | null>;
+  // O link não oferece horário e algum dia da janela é por ordem de
+  // chegada (PRD ordem-de-chegada, marco 3): a página diz "Atendimento
+  // por ordem de chegada" no lugar de "reservados" — também quando o
+  // resto lotou (decisão do dono, 17/12). Não mexe em `barbearia`: os
+  // avisos ao dono seguem a lotação.
+  linkPorChegada: boolean;
 }
 
 // A barbearia e cada profissional numa passada só, com as mesmas
@@ -55,6 +69,7 @@ export async function lotacaoDoLink(
   const ninguemCheio: LotacaoDoLink = {
     barbearia: null,
     profissionais: new Map(barbeiroIds.map((id) => [id, null])),
+    linkPorChegada: false,
   };
   if (regras.janelaDias === null) return ninguemCheio;
 
@@ -119,5 +134,14 @@ export async function lotacaoDoLink(
     profissionais.set(id, faz && !livre && reservados.has(id) ? ate : null);
   }
 
-  return { barbearia: !alguemComHorario && reservados.size > 0 ? ate : null, profissionais };
+  let temDiaPorChegada = false;
+  for (let i = 0; i <= regras.janelaDias && !temDiaPorChegada; i++) {
+    temDiaPorChegada = porChegada(new Date(primeiroDia.getTime() + i * UM_DIA));
+  }
+
+  return {
+    barbearia: !alguemComHorario && reservados.size > 0 ? ate : null,
+    profissionais,
+    linkPorChegada: !alguemComHorario && temDiaPorChegada,
+  };
 }

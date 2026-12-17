@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ServicoSerializado } from "@barchop/types";
 import { rotuloDoDia } from "../formato/datas";
+import { proximosComChegada } from "../fluxo/proximos";
 import { IconeCheck, IconeRelogio } from "../painel/icones";
 import { formatarPreco } from "./ItemDeServico";
 import { MiniaturaDoServico } from "./MiniaturaDoServico";
@@ -37,14 +38,23 @@ export function CartaoDeServico({
   marcado,
   aoAlternar,
   proximos,
+  diaPorChegada,
   agora,
 }: {
   servico: ServicoSerializado;
   marcado: boolean;
   aoAlternar: (id: string) => void;
   proximos: HorarioProximo[];
+  // O dia por ordem de chegada que a lista cita (PRD ordem-de-chegada,
+  // marco 3), sem link: ali não se agenda.
+  diaPorChegada?: string | null;
   agora: Date;
 }) {
+  const dias = porDia(proximos);
+  const comChegada = proximosComChegada(
+    dias.map(([data, horarios]) => ({ data, horarios })),
+    diaPorChegada
+  );
   return (
     <li className={`${estilos.cartao} ${marcado ? estilos.marcado : ""}`}>
       <label className={estilos.escolha}>
@@ -75,10 +85,19 @@ export function CartaoDeServico({
         </span>
       </label>
 
-      {proximos.length > 0 ? (
+      {comChegada.length > 0 ? (
         <ul className={estilos.proximos} aria-label={`Próximos horários de ${servico.nome}`}>
-          {porDia(proximos).map(([data, horarios]) => {
-            const dia = rotuloDoDia(data, agora);
+          {comChegada.map((doDia) => {
+            const dia = rotuloDoDia(doDia.data, agora);
+            if (!("horarios" in doDia)) {
+              return (
+                <li key={doDia.data} className={`${estilos.dia} ${estilos.porChegada}`}>
+                  <span className={estilos.rotuloDoDia}>{dia}</span>
+                  {" · ordem de chegada"}
+                </li>
+              );
+            }
+            const { data, horarios } = doDia;
             return (
               <li key={data} className={estilos.dia}>
                 <span className={estilos.rotuloDoDia}>{dia}</span>

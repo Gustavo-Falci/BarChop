@@ -12,6 +12,9 @@ export interface LinhaDaSemana {
   dias: string;
   horario: string;
   hoje: boolean;
+  // Dia por ordem de chegada (PRD ordem-de-chegada): a barbearia abre,
+  // só não agenda pelo link. A página escreve isso embaixo do horário.
+  porChegada?: true;
 }
 
 function faixa(dia: HorarioSerializado | undefined): string {
@@ -38,15 +41,19 @@ export function agruparSemana(
   const porDia = new Map(horarios.map((dia) => [dia.diaSemana, dia]));
   const hoje = agora.getDay();
 
-  const grupos: { dias: number[]; horario: string }[] = [];
+  // O dia por ordem de chegada só se junta a outro por chegada de mesmo
+  // horário, nunca aos dias comuns.
+  const grupos: { dias: number[]; horario: string; porChegada: boolean }[] = [];
   for (const diaSemana of ORDEM) {
-    const horario = faixa(porDia.get(diaSemana));
+    const dia = porDia.get(diaSemana);
+    const horario = faixa(dia);
+    const porChegada = horario !== "Fechado" && dia?.porChegada === true;
     const ultimo = grupos[grupos.length - 1];
-    if (ultimo && ultimo.horario === horario) ultimo.dias.push(diaSemana);
-    else grupos.push({ dias: [diaSemana], horario });
+    if (ultimo && ultimo.horario === horario && ultimo.porChegada === porChegada) ultimo.dias.push(diaSemana);
+    else grupos.push({ dias: [diaSemana], horario, porChegada });
   }
 
-  return grupos.map(({ dias, horario }) => {
+  return grupos.map(({ dias, horario, porChegada }) => {
     const primeiro = NOMES[dias[0]];
     const ultimo = NOMES[dias[dias.length - 1]];
     const nome =
@@ -55,7 +62,12 @@ export function agruparSemana(
         : dias.length === 2
           ? `${primeiro} e ${ultimo}`
           : `${primeiro} a ${ultimo}`;
-    return { dias: maiuscula(nome), horario, hoje: dias.includes(hoje) };
+    return {
+      dias: maiuscula(nome),
+      horario,
+      hoje: dias.includes(hoje),
+      ...(porChegada ? { porChegada: true as const } : {}),
+    };
   });
 }
 

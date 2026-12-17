@@ -187,7 +187,7 @@ describe("escolha do dia e do horário", () => {
       query: { servicos: "s1", remarcar: "a1", profissional: "bb-fora-do-link" },
     });
     const cliente = criarApiClientFalso({ diasComVaga: { "2026-09-10": true }, horariosLivres: ["15:00"] });
-    const doMes = vi.spyOn(cliente.publico, "disponibilidadeDoMes");
+    const doMes = vi.spyOn(cliente.publico, "diasDoMes");
     const doDia = vi.spyOn(cliente.publico, "disponibilidadeDoDia");
     render(
       <ProvedorDaApi valor={cliente}>
@@ -257,9 +257,9 @@ describe("escolha do dia e do horário", () => {
       diasComVaga: { "2026-10-02": true },
       horariosLivres: ["15:00"],
     });
-    const original = cliente.publico.disponibilidadeDoMes;
+    const original = cliente.publico.diasDoMes;
     const mesesPedidos: string[] = [];
-    cliente.publico.disponibilidadeDoMes = vi.fn((slug, filtro) => {
+    cliente.publico.diasDoMes = vi.fn((slug, filtro) => {
       mesesPedidos.push(filtro.mes);
       return original(slug, filtro);
     });
@@ -331,5 +331,74 @@ describe("escolha do dia e do horário", () => {
 
     await screen.findByRole("heading", { name: /não foi possível carregar a agenda/i });
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+});
+
+// Dia por ordem de chegada (PRD ordem-de-chegada, marco 3): o dia não
+// tem horário pelo link, mas a barbearia abre. Ele fica tocável, com
+// outra cor, e tocado diz isso no lugar dos horários (decisão do dono,
+// 17/12). Sábado, 12 de setembro, das 9 às 13.
+describe("dia por ordem de chegada", () => {
+  const CHEGADA = [{ data: "2026-09-12", horaAbertura: "09:00", horaFechamento: "13:00" }];
+
+  beforeEach(() => {
+    navegacaoFalsa.redefinir({ query: { servicos: "s1" } });
+  });
+
+  function montarComChegada() {
+    const cliente = criarApiClientFalso({
+      diasComVaga: { "2026-09-10": true, "2026-09-12": false },
+      horariosLivres: ["15:00"],
+      diasPorChegada: CHEGADA,
+    });
+    render(
+      <ProvedorDaApi valor={cliente}>
+        <EscolhaDaData agora={MANHA} />
+      </ProvedorDaApi>
+    );
+    return cliente;
+  }
+
+  it("abre no primeiro dia com vaga, e o dia por chegada fica tocável e com o nome dizendo isso", async () => {
+    montarComChegada();
+
+    expect(await screen.findByRole("heading", { level: 2, name: "quinta, 10 de setembro" })).toBeInTheDocument();
+    expect(faixa().getByRole("button", { name: "sábado, 12 de setembro, ordem de chegada" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "12 de setembro, ordem de chegada" })).toBeEnabled();
+  });
+
+  it("tocar o dia por chegada leva a ele", async () => {
+    const usuario = userEvent.setup();
+    montarComChegada();
+    await screen.findByRole("button", { name: "15:00" });
+
+    await usuario.click(faixa().getByRole("button", { name: "sábado, 12 de setembro, ordem de chegada" }));
+
+    expect(navegacaoFalsa.replace).toHaveBeenCalledWith(
+      "/gr-barber/agendar/data?servicos=s1&data=2026-09-12",
+      { scroll: false }
+    );
+  });
+
+  it("no dia por chegada, mostra o recado com o horário do dia no lugar dos horários", async () => {
+    // O roteador do teste não navega: o dia chega pela URL, como depois
+    // do toque.
+    navegacaoFalsa.redefinir({ query: { servicos: "s1", data: "2026-09-12" } });
+    montarComChegada();
+
+    expect(
+      await screen.findByText("Nesse dia o atendimento é por ordem de chegada, das 09:00 às 13:00. Não precisa agendar.")
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "sábado, 12 de setembro" })).toBeInTheDocument();
+    // O dublê devolve "15:00" pra qualquer dia; a tela não mostra
+    // horário nenhum no dia por chegada (a API também devolve vazio).
+    expect(screen.queryByRole("button", { name: "15:00" })).toBeNull();
+  });
+
+  it("o calendário explica a cor com uma legenda escrita", async () => {
+    montarComChegada();
+    await screen.findByRole("button", { name: "12 de setembro, ordem de chegada" });
+
+    expect(screen.getByText("Ordem de chegada")).toBeInTheDocument();
   });
 });

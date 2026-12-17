@@ -1,6 +1,6 @@
 import { prisma } from "@barchop/database";
 import { normalizarAparencia, prazoDoClientePassou } from "@barchop/formato";
-import type { RegrasDeAgendamento } from "@barchop/types";
+import type { DiaPorChegada, RegrasDeAgendamento } from "@barchop/types";
 import type { FastifyRequest } from "fastify";
 import {
   candidatosDoQualquerUm,
@@ -10,6 +10,7 @@ import {
   garantirBarbeiro,
   garantirServicosDoProfissional,
   horariosDoProfissionalNoDia,
+  horariosPorChegada,
   type ClientePrisma,
 } from "../lib/disponibilidade";
 import { duracaoDoAtendimento } from "../lib/agendamento";
@@ -178,6 +179,29 @@ async function barbeariaComRegras(request: FastifyRequest, slug: string, remarca
 
 // Públicas: são as telas de escolha de data e de horário, abertas pelo
 // link do WhatsApp. Ficam fora do escopo protegido do app.ts.
+const UM_DIA = 24 * 60 * 60 * 1000;
+
+// Os dias do mês por ordem de chegada, com o horário (PRD
+// ordem-de-chegada, marco 3): o calendário do link pinta esses dias e,
+// tocado, diz quando a barbearia abre. O painel encaixa neles como em
+// qualquer dia, então recebe a lista vazia.
+async function diasDoMesPorChegada(
+  barbeariaId: string,
+  primeiroDia: Date,
+  ultimoDia: Date,
+  paraCliente: boolean
+): Promise<DiaPorChegada[]> {
+  if (!paraCliente) return [];
+  const horario = await horariosPorChegada(prisma, { barbeariaId, primeiroDia, ultimoDia });
+  const dias: DiaPorChegada[] = [];
+  for (let instante = primeiroDia.getTime(); instante <= ultimoDia.getTime(); instante += UM_DIA) {
+    const data = new Date(instante);
+    const doDia = horario(data);
+    if (doDia) dias.push({ data: dateParaData(data), ...doDia });
+  }
+  return dias;
+}
+
 export function registrarRotasDisponibilidade(app: App, limites: LimitesPublicos): void {
   // Os próximos 3 horários livres de cada serviço, pra página da
   // barbearia (bloco E1). Sem token, como as outras daqui.
@@ -212,9 +236,7 @@ export function registrarRotasDisponibilidade(app: App, limites: LimitesPublicos
         where: { slug: request.params.slug },
         select: { id: true },
       });
-      return {
-        cheia: await agendaCheia(prisma, { barbeariaId: barbearia.id, agora: agoraNaBarbearia() }),
-      };
+      return agendaCheia(prisma, { barbeariaId: barbearia.id, agora: agoraNaBarbearia() });
     }
   );
 
@@ -281,19 +303,22 @@ export function registrarRotasDisponibilidade(app: App, limites: LimitesPublicos
       // de si mesmo se a virada de minuto cair no meio do cálculo. A rota
       // sabe que dia é hoje, então dia passado já chega `false` pra
       // qualquer consumidor (a tela, o app do profissional, a IA).
-      const dias = await diasComVaga(prisma, {
-        barbeariaId: barbearia.id,
-        barbeiroIds,
-        primeiroDia,
-        ultimoDia,
-        duracaoTotalMinutos,
-        agora: agoraNaBarbearia(),
-        regras: barbearia.regrasDoCliente,
-        grade: barbearia.grade,
-        paraCliente: barbearia.paraCliente,
-      });
+      const [dias, porChegada] = await Promise.all([
+        diasComVaga(prisma, {
+          barbeariaId: barbearia.id,
+          barbeiroIds,
+          primeiroDia,
+          ultimoDia,
+          duracaoTotalMinutos,
+          agora: agoraNaBarbearia(),
+          regras: barbearia.regrasDoCliente,
+          grade: barbearia.grade,
+          paraCliente: barbearia.paraCliente,
+        }),
+        diasDoMesPorChegada(barbearia.id, primeiroDia, ultimoDia, barbearia.paraCliente),
+      ]);
 
-      return { dias };
+      return { dias, porChegada };
     }
   );
 }

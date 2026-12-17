@@ -229,6 +229,11 @@ export type AntecedenciaDoLembrete = 2 | 12 | 24;
 export interface ProximosHorariosDoServico {
   servicoId: string;
   horarios: { data: string; horaInicio: string }[];
+  // O dia por ordem de chegada que a lista cita (marco 3 do PRD
+  // ordem-de-chegada): o primeiro que cai antes do último horário, ou
+  // dentro do período quando há menos horários que o máximo. Opcional:
+  // a API antes do marco 3 não manda.
+  diaPorChegada?: string | null;
 }
 
 // O que a página "Confirmar ou cancelar" lê pelo token do link do
@@ -648,6 +653,32 @@ export interface Disponibilidade {
 // desabilita o passado é a tela.
 export interface DisponibilidadeDoMes {
   dias: Record<string, boolean>; // "YYYY-MM-DD" -> tem vaga
+  // Os dias do mês por ordem de chegada, com o horário (PRD
+  // ordem-de-chegada, marco 3): o link não agenda neles, mas a
+  // barbearia abre. Só pro cliente; o painel recebe a lista vazia.
+  // Opcional: a API antes do marco 3 não manda.
+  porChegada?: DiaPorChegada[];
+}
+
+export interface DiaPorChegada {
+  data: string; // "YYYY-MM-DD"
+  horaAbertura: string; // "HH:MM"
+  horaFechamento: string;
+}
+
+// O mês como a escolha da data usa: a lista de dias por chegada sempre
+// presente (vazia com a API antiga).
+export interface DiasDoMes {
+  dias: Record<string, boolean>;
+  porChegada: DiaPorChegada[];
+}
+
+// GET /barbearias/:slug/agenda-cheia. `porChegada`: o link não oferece
+// horário e a janela tem dia por ordem de chegada — a página diz isso
+// no lugar de "reservados", também quando o resto lotou.
+export interface SituacaoDaAgenda {
+  cheia: boolean;
+  porChegada: boolean;
 }
 
 // GET /barbearias/me/assinatura — a assinatura do BarChop, só pro dono

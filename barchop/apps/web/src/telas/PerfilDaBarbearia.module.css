@@ -553,6 +553,20 @@
   outline-offset: 2px;
 }
 
+/* O dia por ordem de chegada nos próximos (PRD ordem-de-chegada): a
+   mesma pílula, sem ser link — tracejada e azul, como no calendário. */
+.proximoPorChegada {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--espaco-sm);
+  border: var(--borda-padrao) dashed var(--cor-line-strong);
+  border-radius: var(--raio-pill);
+  background: var(--cor-pale-blue);
+  font-size: var(--texto-sm);
+  color: var(--cor-ink-soft);
+}
+
 /* Equipe: foto (ou iniciais), nome e o que a pessoa faz. */
 .equipe {
   display: grid;

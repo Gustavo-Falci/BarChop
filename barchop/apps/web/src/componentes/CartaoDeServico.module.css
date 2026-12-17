@@ -176,6 +176,13 @@
   gap: var(--espaco-sm);
 }
 
+/* O dia por ordem de chegada (PRD ordem-de-chegada): sem horário pra
+   tocar, só o dia e o recado. */
+.porChegada {
+  font-size: var(--texto-sm);
+  color: var(--cor-ink-soft);
+}
+
 .rotuloDoDia {
   font-size: var(--texto-xs);
   font-weight: 700;

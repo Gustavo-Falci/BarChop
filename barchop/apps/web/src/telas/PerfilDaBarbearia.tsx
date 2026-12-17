@@ -11,7 +11,8 @@ import { LogoDaBarbearia } from "../componentes/LogoDaBarbearia";
 import { formatarPreco } from "../componentes/ItemDeServico";
 import { agruparPorCategoria } from "../fluxo/categorias";
 import { agruparSemana, situacaoAgora } from "../fluxo/funcionamento";
-import { rotuloDoProximoHorario } from "../formato/datas";
+import { rotuloDoDia, rotuloDoProximoHorario } from "../formato/datas";
+import { proximosComChegada } from "../fluxo/proximos";
 import { iniciais } from "../formato/iniciais";
 import { rotuloDaComodidade, rotuloDoPagamento } from "../formato/pagina";
 import { caminhoDoPasso } from "../fluxo/passos";
@@ -119,9 +120,7 @@ export function PerfilDaBarbearia({ agora = new Date() }: { agora?: Date }) {
       return depois;
     });
   };
-  const proximosDe = new Map(
-    (proximos.dados ?? []).map((item) => [item.servicoId, item.horarios])
-  );
+  const proximosDe = new Map((proximos.dados ?? []).map((item) => [item.servicoId, item]));
 
   if (carregando) return <main className={estilos.pagina}><Carregando /></main>;
 
@@ -151,7 +150,11 @@ export function PerfilDaBarbearia({ agora = new Date() }: { agora?: Date }) {
   // também — a equipe não anuncia o que a barbearia não oferece.
   const nomeDoServico = new Map((servicos.dados ?? []).map((s) => [s.id, s.nome]));
 
-  const estaCheia = cheia.dados === true;
+  // Sem horário pelo link por causa dos dias por ordem de chegada (PRD
+  // ordem-de-chegada, marco 3): o aviso diz isso no lugar de
+  // "reservados" — também na janela mista (decisão do dono, 17/12).
+  const porChegada = cheia.dados?.porChegada === true;
+  const estaCheia = porChegada || cheia.dados?.cheia === true;
   const contato = dados ? contatoDaBarbearia(dados) : null;
 
   return (
@@ -283,7 +286,7 @@ export function PerfilDaBarbearia({ agora = new Date() }: { agora?: Date }) {
           {estaCheia ? (
             <section className={estilos.agendaCheia} aria-labelledby={`${idDasAbas}-agenda-cheia`}>
               <h2 id={`${idDasAbas}-agenda-cheia`} className={estilos.agendaCheiaTitulo}>
-                Todos os horários estão reservados.
+                {porChegada ? "Atendimento por ordem de chegada." : "Todos os horários estão reservados."}
               </h2>
               {contato ? (
                 <p className={estilos.agendaCheiaTexto}>
@@ -339,7 +342,10 @@ export function PerfilDaBarbearia({ agora = new Date() }: { agora?: Date }) {
                     <>
                       <ul id={idDaLista} className={estilos.servicos}>
                         {mostrados.map((servico, indice) => {
-                          const horariosDoServico = proximosDe.get(servico.id) ?? [];
+                          const doServico = proximosDe.get(servico.id);
+                          const horariosDoServico = doServico
+                            ? proximosComChegada(doServico.horarios, doServico.diaPorChegada)
+                            : [];
                           return (
                             <li
                               key={servico.id}
@@ -383,7 +389,14 @@ export function PerfilDaBarbearia({ agora = new Date() }: { agora?: Date }) {
                                     className={estilos.proximos}
                                     aria-label={`Próximos horários de ${servico.nome}`}
                                   >
-                                    {horariosDoServico.map((horario) => (
+                                    {horariosDoServico.map((horario) =>
+                                      horario.horaInicio === null ? (
+                                        // O dia por ordem de chegada, sem
+                                        // link: ali não se agenda.
+                                        <li key={horario.data} className={estilos.proximoPorChegada}>
+                                          {`${rotuloDoDia(horario.data, agora)} · ordem de chegada`}
+                                        </li>
+                                      ) : (
                                       <li key={`${horario.data} ${horario.horaInicio}`}>
                                         <Link
                                           className={estilos.proximo}
@@ -396,7 +409,8 @@ export function PerfilDaBarbearia({ agora = new Date() }: { agora?: Date }) {
                                           {rotuloDoProximoHorario(horario.data, horario.horaInicio, agora)}
                                         </Link>
                                       </li>
-                                    ))}
+                                      )
+                                    )}
                                   </ul>
                                 </div>
                               ) : null}

@@ -14,6 +14,7 @@ export function Calendario({
   agora,
   selecionada,
   livre = false,
+  porChegada = [],
   aoEscolher,
   aoTrocarMes,
 }: {
@@ -27,9 +28,15 @@ export function Calendario({
   // Todo dia escolhível, passado incluído: a agenda do painel usa o
   // calendário pra pular de data, não pra achar vaga.
   livre?: boolean;
+  // Os dias por ordem de chegada (PRD ordem-de-chegada, marco 3): sem
+  // vaga pelo link, mas a barbearia abre. Tocáveis, com outra cor e o
+  // nome dizendo isso; a legenda explica a cor.
+  porChegada?: readonly string[];
   aoEscolher: (data: string) => void;
   aoTrocarMes: (mes: string) => void;
 }) {
+  const chegada = new Set(porChegada);
+  const temChegadaNoMes = porChegada.some((data) => data.startsWith(mes));
   return (
     <div className={estilos.calendario}>
       <div className={estilos.cabecalho}>
@@ -72,9 +79,12 @@ export function Calendario({
               className={estilos.dia}
               // O número sozinho não nomeia nada: "9" se repete em todo
               // mês e não diz de qual mês é esta grade.
-              aria-label={formatarDataLonga(data)}
+              aria-label={
+                chegada.has(data) ? `${formatarDataLonga(data)}, ordem de chegada` : formatarDataLonga(data)
+              }
               aria-current={data === selecionada ? "date" : undefined}
-              disabled={!livre && (ehPassado(data, agora) || !dias[data])}
+              data-chegada={chegada.has(data) ? "true" : undefined}
+              disabled={!livre && (ehPassado(data, agora) || (!dias[data] && !chegada.has(data)))}
               onClick={() => aoEscolher(data)}
             >
               {Number(data.slice(-2))}
@@ -82,6 +92,15 @@ export function Calendario({
           )
         )}
       </div>
+
+      {temChegadaNoMes ? (
+        // A cor não fala sozinha: quem não a distingue lê a legenda, e o
+        // leitor de tela ouve "ordem de chegada" no nome do dia.
+        <p className={estilos.legenda}>
+          <span className={estilos.amostra} aria-hidden="true" />
+          Ordem de chegada
+        </p>
+      ) : null}
     </div>
   );
 }

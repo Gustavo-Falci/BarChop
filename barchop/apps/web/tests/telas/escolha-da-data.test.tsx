@@ -367,21 +367,32 @@ describe("dia por ordem de chegada", () => {
     expect(screen.getByRole("button", { name: "12 de setembro, ordem de chegada" })).toBeEnabled();
   });
 
-  it("tocado, mostra o recado com o horário do dia no lugar dos horários", async () => {
+  it("tocar o dia por chegada leva a ele", async () => {
     const usuario = userEvent.setup();
-    const cliente = montarComChegada();
-    const doDia = vi.spyOn(cliente.publico, "disponibilidadeDoDia");
+    montarComChegada();
     await screen.findByRole("button", { name: "15:00" });
 
     await usuario.click(faixa().getByRole("button", { name: "sábado, 12 de setembro, ordem de chegada" }));
+
+    expect(navegacaoFalsa.replace).toHaveBeenCalledWith(
+      "/gr-barber/agendar/data?servicos=s1&data=2026-09-12",
+      { scroll: false }
+    );
+  });
+
+  it("no dia por chegada, mostra o recado com o horário do dia no lugar dos horários", async () => {
+    // O roteador do teste não navega: o dia chega pela URL, como depois
+    // do toque.
+    navegacaoFalsa.redefinir({ query: { servicos: "s1", data: "2026-09-12" } });
+    montarComChegada();
 
     expect(
       await screen.findByText("Nesse dia o atendimento é por ordem de chegada, das 09:00 às 13:00. Não precisa agendar.")
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "sábado, 12 de setembro" })).toBeInTheDocument();
+    // O dublê devolve "15:00" pra qualquer dia; a tela não mostra
+    // horário nenhum no dia por chegada (a API também devolve vazio).
     expect(screen.queryByRole("button", { name: "15:00" })).toBeNull();
-    // Nem pergunta os horários: o link não tem nenhum nesse dia.
-    expect(doDia.mock.calls.some(([, filtro]) => filtro.data === "2026-09-12")).toBe(false);
   });
 
   it("o calendário explica a cor com uma legenda escrita", async () => {

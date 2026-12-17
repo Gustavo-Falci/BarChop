@@ -101,6 +101,15 @@
   cursor: not-allowed;
 }
 
+/* Dia por ordem de chegada (PRD ordem-de-chegada): a barbearia abre,
+   mas o link não agenda. Outra cor e borda tracejada — o tracejado
+   segue distinguível em escala de cinza; o nome e a legenda dizem o
+   que é. */
+.dia[data-chegada]:enabled {
+  border-style: dashed;
+  background: var(--cor-pale-blue);
+}
+
 /* O dia escolhido usa a mesma marca do resto da casa: fundo amarelo,
    borda escura e sombra deslocada. Não depende só de cor — continua
    distinguível em escala de cinza. */
@@ -113,4 +122,21 @@
 .vazio {
   border: none;
   background: transparent;
+}
+
+.legenda {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-xs);
+  margin: 0;
+  color: var(--cor-ink-soft);
+  font-size: var(--texto-sm);
+}
+
+.amostra {
+  width: 1rem;
+  height: 1rem;
+  border: var(--borda-padrao) dashed var(--cor-line-strong);
+  border-radius: var(--raio-sm);
+  background: var(--cor-pale-blue);
 }

@@ -36,6 +36,7 @@ import {
 } from "@barchop/formato";
 import type {
   PagamentoConferido,
+  DiaPorChegada,
   AparenciaDaPagina,
   FaixaDeCliente,
   AgendamentoComCliente,
@@ -194,6 +195,9 @@ export interface EstadoFalso {
   // pela hora. O resto cabe.
   horariosQueNaoCabem: Record<string, { codigo: string; mensagem: string }>;
   diasComVaga: Record<string, boolean>;
+  // Os dias por ordem de chegada do calendário do link (marco 3 do PRD
+  // ordem-de-chegada). Sem semente, nenhum.
+  diasPorChegada?: DiaPorChegada[];
   // O `clienteId` é do dublê, não da API: AgendamentoSerializado não o
   // tem, e sem ele `comCliente` não sabe qual dos clientes da lista
   // pertence a cada agendamento. Opcional para não quebrar as sementes
@@ -255,6 +259,9 @@ export interface EstadoFalso {
   // A agenda cheia da página pública. Sem semente, não está: a conta é
   // da API (lib/agenda-cheia.ts), não do dublê.
   agendaCheia: boolean;
+  // O link sem horário por causa dos dias por ordem de chegada (marco 3
+  // do PRD ordem-de-chegada). Sem semente, não está.
+  agendaPorChegada?: boolean;
   // Os pedidos de troca do link de todas as barbearias, como o suporte
   // os vê. Os da barbearia do dublê (id do `perfil`) são os do dono.
   solicitacoesDeLink?: SolicitacaoNaFila[];
@@ -532,6 +539,8 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
     telefonesComHistorico: [...(semente.telefonesComHistorico ?? [])],
     proximosHorarios: semente.proximosHorarios,
     agendaCheia: semente.agendaCheia ?? false,
+    agendaPorChegada: semente.agendaPorChegada ?? false,
+    diasPorChegada: semente.diasPorChegada ?? [],
     onboarding: { ...(semente.onboarding ?? {}) },
     solicitacoesDeLink: (semente.solicitacoesDeLink ?? []).map((s) => ({
       ...s,
@@ -1653,6 +1662,10 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
         exigirSlug(slug);
         return estado.diasComVaga;
       },
+      async diasDoMes(slug: string, _filtro: FiltroDoMes, _opcoes?: OpcoesDaDisponibilidade) {
+        exigirSlug(slug);
+        return { dias: estado.diasComVaga, porChegada: estado.diasPorChegada ?? [] };
+      },
       async agendar(slug: string, novo: NovoAgendamentoPublicoInput, _opcoes?: OpcoesDeAgendar) {
         exigirSlug(slug);
         // O mesmo PADRAO_EMAIL da API, que responde 400 pelo schema.
@@ -1684,7 +1697,7 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
       },
       async agendaCheia(slug: string) {
         exigirSlug(slug);
-        return estado.agendaCheia;
+        return { cheia: estado.agendaCheia, porChegada: estado.agendaPorChegada ?? false };
       },
       async lembrete(token: string) {
         return doLembrete(estado.agendamentos[indiceDoLembrete(token)]);

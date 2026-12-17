@@ -2,12 +2,14 @@ import type {
   AgendamentoCriado,
   AgendamentoDoLembrete,
   Disponibilidade,
+  DiasDoMes,
   DisponibilidadeDoMes,
   NovoAgendamentoPublicoInput,
   PerfilPublicoBarbearia,
   ProximosHorariosDoServico,
   ServicoSerializado,
   SessaoCliente,
+  SituacaoDaAgenda,
   VitrineDePlanos,
 } from "@barchop/types";
 import type { Requisicao } from "./requisicao";
@@ -117,6 +119,21 @@ export function criarApiPublica(requisicao: Requisicao) {
       return resposta.dias;
     },
 
+    // O mês da escolha da data no link: os dias com vaga e os dias por
+    // ordem de chegada, com o horário (PRD ordem-de-chegada, marco 3).
+    // A API antes do marco 3 não manda a lista: vazia.
+    async diasDoMes(
+      slug: string,
+      filtro: FiltroDoMes,
+      opcoes: OpcoesDaDisponibilidade = {}
+    ): Promise<DiasDoMes> {
+      const resposta = await requisicao<DisponibilidadeDoMes>(
+        `/barbearias/${slug}/disponibilidade/mes`,
+        { query: { ...filtro, duracaoMinutos: filtro.duracaoMinutos?.toString() }, comToken: opcoes.comToken }
+      );
+      return { dias: resposta.dias, porChegada: resposta.porChegada ?? [] };
+    },
+
     // `comToken`: o cliente logado. A API só anexa o horário a um
     // cadastro com senha quando o pedido vem com o token do dono dele;
     // sem conta naquele telefone, o token não faz diferença.
@@ -149,9 +166,11 @@ export function criarApiPublica(requisicao: Requisicao) {
 
     // Se o link já não oferece nenhum horário até o fim da janela de
     // agendamento: a página troca o "Agendar agora" pelo contato.
-    async agendaCheia(slug: string): Promise<boolean> {
-      const resposta = await requisicao<{ cheia: boolean }>(`/barbearias/${slug}/agenda-cheia`);
-      return resposta.cheia;
+    // Com `porChegada` (marco 3 do PRD ordem-de-chegada); a API antes
+    // dele não manda: não é por chegada.
+    async agendaCheia(slug: string): Promise<SituacaoDaAgenda> {
+      const resposta = await requisicao<Partial<SituacaoDaAgenda>>(`/barbearias/${slug}/agenda-cheia`);
+      return { cheia: resposta.cheia ?? false, porChegada: resposta.porChegada ?? false };
     },
 
     // O link do e-mail de lembrete: sem login, quem autoriza é o token.

@@ -19,7 +19,11 @@ function faixa(dia: HorarioSerializado | undefined): string {
   if (!dia || dia.fechado || !dia.horaAbertura || !dia.horaFechamento) {
     return "Fechado";
   }
-  return `${dia.horaAbertura} às ${dia.horaFechamento}`;
+  // Dia por ordem de chegada (PRD ordem-de-chegada): a barbearia abre,
+  // só não agenda pelo link. O texto diferente também tira o dia do
+  // grupo dos dias comuns de mesmo horário.
+  const chegada = dia.porChegada ? " · ordem de chegada" : "";
+  return `${dia.horaAbertura} às ${dia.horaFechamento}${chegada}`;
 }
 
 function maiuscula(texto: string): string {

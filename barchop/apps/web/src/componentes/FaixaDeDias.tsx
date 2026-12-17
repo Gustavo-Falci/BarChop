@@ -14,10 +14,14 @@ export function FaixaDeDias({
   dias,
   disponiveis,
   selecionada,
+  porChegada = [],
   aoEscolher,
 }: {
   dias: string[];
   disponiveis: Record<string, boolean>;
+  // Dias por ordem de chegada (PRD ordem-de-chegada, marco 3): tocáveis
+  // mesmo sem vaga, com outra cor e o nome dizendo isso.
+  porChegada?: readonly string[];
   selecionada?: string;
   aoEscolher: (data: string) => void;
 }) {
@@ -30,9 +34,14 @@ export function FaixaDeDias({
           className={estilos.dia}
           // Com o dia da semana, ao contrário do Calendario: aqui não há
           // cabeçalho de coluna dizendo que "29" é terça.
-          aria-label={formatarDataComSemana(data)}
+          aria-label={
+            porChegada.includes(data)
+              ? `${formatarDataComSemana(data)}, ordem de chegada`
+              : formatarDataComSemana(data)
+          }
           aria-current={data === selecionada ? "date" : undefined}
-          disabled={!disponiveis[data]}
+          data-chegada={porChegada.includes(data) ? "true" : undefined}
+          disabled={!disponiveis[data] && !porChegada.includes(data)}
           onClick={() => aoEscolher(data)}
         >
           <span className={estilos.semana} aria-hidden="true">

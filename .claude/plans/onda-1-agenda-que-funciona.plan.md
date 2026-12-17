@@ -4,7 +4,33 @@
 **Selected Milestone**: 1 — Onda 1 — Agenda que funciona (MVP + piloto)
 **Complexity**: Large
 
-## RETOMAR AQUI (2026-12-16 — próximos horários nos cards viram opção, desligada por padrão) — vale mais que as seções abaixo
+## RETOMAR AQUI (2026-12-17 — Google Ads com aviso de cookies e dia por ordem de chegada no ar) — vale mais que as seções abaixo
+
+**Estado:**
+- **`main` = merge deste PR de docs** (antes `197ad045`, #482). **Produção = `f1f2990c`** (#481): o dono fez o deploy da API e do web em 17/12. Conferido por curl (`GET /barbearias/jesus-barber/agenda-cheia` devolve `porChegada`). A migração `20261217120000_dia_por_chegada` já foi aplicada. Nada pede deploy (#482 e este PR são só docs).
+- **PRs abertos: só os do Dependabot** #469 (caddy), #470 (grupo produção), #471 (grupo desenvolvimento), #472 (motion 15) e #473 (expo 59). Nenhum olhado ainda.
+- Branches desta frente apagadas no merge.
+
+**Feito em 17/12:**
+- **Google Ads** (#476, #477, #478): tag do Google Ads só depois do aviso de cookies (LGPD), conversão "Cadastro concluído", CSP ajustada, imagens da PMax subidas (qualidade "Bom").
+- **Dia por ordem de chegada** — PRD `.claude/prds/ordem-de-chegada.prd.md`, COMPLETO (#482). O dono marca um dia (semana fixa ou data especial) em que a barbearia abre, mas o link não agenda; o painel encaixa livre.
+  - **#479, regra:** coluna `por_chegada` nas duas tabelas de horário (CHECK: só dia aberto e com horas). Só o cliente do link perde o dia (`paraCliente` obrigatório); recusa própria `dia_por_ordem_de_chegada` (marcar, remarcar, "qualquer um"). Data especial vence a semana. Salvar o horário devolve `marcadosPeloLink`. Agenda cheia ignora dias por chegada. Plano: `ordem-de-chegada-regra.plan.md`.
+  - **#480, painel:** caixa "Ordem de chegada" na semana e nas datas especiais de Configurações › Horários, com aviso de quantos agendamentos do link já caem nesses dias. Plano: `ordem-de-chegada-painel.plan.md`.
+  - **#481, página pública:** aviso "Atendimento por ordem de chegada." + contato quando o link não oferece nada por causa desses dias (também na janela mista); "ordem de chegada" embaixo do horário na semana; próximos horários citam o dia (item sem link); no calendário e na faixa, o dia é tocável, azul tracejado, com recado do horário e legenda. `/agenda-cheia` → `{ cheia, porChegada }`; `/disponibilidade/mes` ganha `porChegada`; cliente novo `diasDoMes`. Plano: `ordem-de-chegada-pagina.plan.md`.
+  - Validação com barbearia descartada pelo dono: não sugerir de novo.
+
+**Lições:**
+- **`next dev` com worker `0xC0000142`** (static paths worker) dá 500 só nas rotas `[slug]`: é falha do Windows ao abrir o processo; reiniciar o `next dev` resolve.
+- **Sem limite de dias (`janelaDias` nulo) não há aviso** de agenda cheia nem de ordem de chegada. Na conferência visual, pôr `janelaDias` pra ver o aviso.
+- **Seletor de estado novo num dia do calendário** precisa excluir `[aria-current="date"]` e `:hover`, senão ganha do amarelo do escolhido.
+
+**Ao retomar:**
+1. Google Ads: esperar a 1ª conversão "Cadastro concluído" (até 48 h após cadastro vindo de anúncio); dono confirmar que os avisos de CSP sumiram do console; vídeo da PMax (roteiro oferecido); decidir se troca a data VIGENCIA dos termos/privacidade.
+2. Olhar os PRs do Dependabot, um por vez (#469 a #473). O expo 59 é major: separado, e depois `expo install --check`.
+3. Conferir logado em produção: Configurações › Horários com a caixa "Ordem de chegada"; a tela Faturas, as mensagens do Confirmar senha (pendentes de 12/12) e o interruptor dos próximos horários.
+4. Continuam valendo os pendentes de 16/12 abaixo (agenda cheia em produção, ícone da aba, volume do Postgres 18, "Já paguei" mais à vista).
+
+## RETOMAR AQUI (2026-12-16 — próximos horários nos cards viram opção, desligada por padrão) — histórico
 
 **Estado:**
 - **`main` = merge deste PR de docs** (antes `aa9aec6`, #474). **Produção = `aa9aec6`**: o dono fez o deploy da API e do web em 16/12 (sem migração). Conferido por curl. Nada pede deploy.

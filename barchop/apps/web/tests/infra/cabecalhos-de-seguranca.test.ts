@@ -108,11 +108,14 @@ describe("política de conteúdo em modo relatório", () => {
 
   it("a página só fala com a própria origem, com a API e com o Google Ads", () => {
     // É o que impede um script injetado de mandar o token pra fora por
-    // fetch: o destino tem que estar na lista.
+    // fetch: o destino tem que estar na lista. O ad.doubleclick.net só
+    // recebe fetch da tag (/ccm/s/collect): apareceu no primeiro relatório
+    // de produção, em 17/12/2026.
     expect(diretiva(relatorio(PRODUCAO) ?? "", "connect-src")).toEqual([
       "'self'",
       "https://api.barchop.com.br",
       ...DO_GOOGLE_ADS,
+      "https://ad.doubleclick.net",
     ]);
   });
 

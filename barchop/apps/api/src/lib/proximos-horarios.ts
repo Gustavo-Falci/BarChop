@@ -69,6 +69,7 @@ export async function proximosHorarios(
     primeiroDia,
     ultimoDia,
     grade: gradeDe(regras, true),
+    paraCliente: true,
   });
 
   return servicos.map((servico) => {

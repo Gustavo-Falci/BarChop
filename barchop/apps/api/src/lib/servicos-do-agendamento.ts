@@ -98,6 +98,8 @@ export async function prepararMudanca(
     barbeariaId,
     barbeiroId: agendamento.barbeiroId,
     data: agendamento.data,
+    // Mudar serviços é do painel: encaixa livre no dia por ordem de chegada.
+    paraCliente: false,
   });
   const { janela, ocupados: bloqueados } = aplicarBloqueios(contexto.janela, contexto.bloqueios, agendamento.data);
   const atendimentos = await tx.agendamento.findMany({

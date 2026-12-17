@@ -24,6 +24,9 @@ export interface LinhaDeHorario {
   horaAbertura: Date | null;
   horaFechamento: Date | null;
   fechado: boolean;
+  // Aberto, mas o link não agenda (PRD ordem-de-chegada). Opcional: a
+  // linha da jornada e as montadas à mão não têm.
+  porChegada?: boolean;
 }
 
 export interface IntervaloOcupado {
@@ -57,6 +60,13 @@ export interface BloqueioDoDia {
 }
 
 const FECHADO: LinhaDeHorario = { horaAbertura: null, horaFechamento: null, fechado: true };
+
+// A linha do dia (exceção ?? semana) como quem pede a vê: o dia por
+// ordem de chegada fecha pro cliente do link e segue aberto pro painel,
+// que encaixa livre (PRD ordem-de-chegada). Antes do `janelaEfetiva`.
+export function linhaDoDia(linha: LinhaDeHorario | null, paraCliente: boolean): LinhaDeHorario | null {
+  return paraCliente && linha?.porChegada ? FECHADO : linha;
+}
 
 // A janela em que o membro atende no dia: a interseção da jornada dele
 // com o funcionamento. Barbearia fechada fecha o dia em qualquer modo;
@@ -166,9 +176,11 @@ export function caiEmBloqueio(
 // consulta por tabela.
 export async function contextoDoDia(
   db: ClientePrisma,
-  params: { barbeariaId: string; barbeiroId: string; data: Date }
+  // Obrigatório: quem esquece não compila, em vez de oferecer pro link o
+  // dia por ordem de chegada.
+  params: { barbeariaId: string; barbeiroId: string; data: Date; paraCliente: boolean }
 ) {
-  const { barbeariaId, barbeiroId, data } = params;
+  const { barbeariaId, barbeiroId, data, paraCliente } = params;
   // getUTCDay: a Date foi construída em UTC por dataParaDate.
   const diaSemana = data.getUTCDay();
 
@@ -178,7 +190,7 @@ export async function contextoDoDia(
     }),
     db.excecaoHorario.findUnique({
       where: { barbeariaId_data: { barbeariaId, data } },
-      select: { horaAbertura: true, horaFechamento: true, fechado: true },
+      select: { horaAbertura: true, horaFechamento: true, fechado: true, porChegada: true },
     }),
     db.jornadaProfissional.findUnique({
       where: { barbeiroId_diaSemana: { barbeiroId, diaSemana } },
@@ -190,10 +202,13 @@ export async function contextoDoDia(
     }),
   ]);
 
+  const linha = excecao ?? funcionamento;
   return {
-    janela: janelaEfetiva(excecao ?? funcionamento, jornada),
+    janela: janelaEfetiva(linhaDoDia(linha, paraCliente), jornada),
     pausas: pausaComoOcupado(jornada),
     bloqueios,
+    // O dia, sem olhar quem pede: a criação recusa com o código próprio.
+    porChegada: linha?.porChegada ?? false,
   };
 }
 
@@ -233,10 +248,17 @@ export async function candidatosDoQualquerUm(
 // ou a do painel (lib/regras.ts).
 export async function horariosDoProfissionalNoDia(
   db: ClientePrisma,
-  params: { barbeariaId: string; barbeiroId: string; data: Date; duracaoTotalMinutos: number; grade?: Grade }
+  params: {
+    barbeariaId: string;
+    barbeiroId: string;
+    data: Date;
+    duracaoTotalMinutos: number;
+    grade?: Grade;
+    paraCliente: boolean;
+  }
 ): Promise<string[]> {
-  const { barbeariaId, barbeiroId, data, duracaoTotalMinutos, grade } = params;
-  const contexto = await contextoDoDia(db, { barbeariaId, barbeiroId, data });
+  const { barbeariaId, barbeiroId, data, duracaoTotalMinutos, grade, paraCliente } = params;
+  const contexto = await contextoDoDia(db, { barbeariaId, barbeiroId, data, paraCliente });
   const { janela, ocupados: bloqueados } = aplicarBloqueios(contexto.janela, contexto.bloqueios, data);
   // Mesmo filtro da trava do banco: cancelado não ocupa.
   const ocupados = await db.agendamento.findMany({
@@ -268,10 +290,19 @@ export async function diasComVaga(
     // As do cliente; sem elas (o painel), só o "já passou".
     regras?: RegrasDeAgendamento;
     grade?: Grade;
+    paraCliente: boolean;
   }
 ): Promise<Record<string, boolean>> {
-  const { barbeariaId, barbeiroIds, primeiroDia, ultimoDia, duracaoTotalMinutos, agora, regras, grade } = params;
-  const horariosDoDia = await agendaDoPeriodo(db, { barbeariaId, barbeiroIds, primeiroDia, ultimoDia, grade });
+  const { barbeariaId, barbeiroIds, primeiroDia, ultimoDia, duracaoTotalMinutos, agora, regras, grade, paraCliente } =
+    params;
+  const horariosDoDia = await agendaDoPeriodo(db, {
+    barbeariaId,
+    barbeiroIds,
+    primeiroDia,
+    ultimoDia,
+    grade,
+    paraCliente,
+  });
 
   const dias: Record<string, boolean> = {};
   for (
@@ -302,15 +333,22 @@ export async function diasComVaga(
 // horários da página pública.
 export async function agendaDoPeriodo(
   db: ClientePrisma,
-  params: { barbeariaId: string; barbeiroIds: string[]; primeiroDia: Date; ultimoDia: Date; grade?: Grade }
+  params: {
+    barbeariaId: string;
+    barbeiroIds: string[];
+    primeiroDia: Date;
+    ultimoDia: Date;
+    grade?: Grade;
+    paraCliente: boolean;
+  }
 ): Promise<(barbeiroId: string, data: Date, duracaoTotalMinutos: number) => string[]> {
-  const { barbeariaId, barbeiroIds, primeiroDia, ultimoDia, grade } = params;
+  const { barbeariaId, barbeiroIds, primeiroDia, ultimoDia, grade, paraCliente } = params;
 
   const [funcionamento, excecoes, jornadas, bloqueios, agendamentos] = await Promise.all([
     db.horarioFuncionamento.findMany({ where: { barbeariaId } }),
     db.excecaoHorario.findMany({
       where: { barbeariaId, data: { gte: primeiroDia, lte: ultimoDia } },
-      select: { data: true, horaAbertura: true, horaFechamento: true, fechado: true },
+      select: { data: true, horaAbertura: true, horaFechamento: true, fechado: true, porChegada: true },
     }),
     db.jornadaProfissional.findMany({ where: { barbeiroId: { in: barbeiroIds } }, include: INCLUIR_PAUSAS }),
     db.bloqueio.findMany({
@@ -338,7 +376,10 @@ export async function agendaDoPeriodo(
     const diaSemana = data.getUTCDay();
     const jornada = jornadaDe(barbeiroId, diaSemana);
     const { janela, ocupados: bloqueados } = aplicarBloqueios(
-      janelaEfetiva(excecaoPorData.get(data.getTime()) ?? funcionamentoPorDia.get(diaSemana) ?? null, jornada),
+      janelaEfetiva(
+        linhaDoDia(excecaoPorData.get(data.getTime()) ?? funcionamentoPorDia.get(diaSemana) ?? null, paraCliente),
+        jornada
+      ),
       bloqueios.filter((bloqueio) => bloqueio.barbeiroId === barbeiroId),
       data
     );
@@ -354,6 +395,26 @@ export async function agendaDoPeriodo(
       grade,
     });
   };
+}
+
+// Quais dias do período são por ordem de chegada (PRD ordem-de-chegada),
+// com a regra do `agendaDoPeriodo`: a exceção da data vence a semana.
+// Duas consultas; a resposta é uma função, como a do `agendaDoPeriodo`.
+export async function diasPorChegada(
+  db: ClientePrisma,
+  params: { barbeariaId: string; primeiroDia: Date; ultimoDia: Date }
+): Promise<(data: Date) => boolean> {
+  const { barbeariaId, primeiroDia, ultimoDia } = params;
+  const [semana, excecoes] = await Promise.all([
+    db.horarioFuncionamento.findMany({ where: { barbeariaId }, select: { diaSemana: true, porChegada: true } }),
+    db.excecaoHorario.findMany({
+      where: { barbeariaId, data: { gte: primeiroDia, lte: ultimoDia } },
+      select: { data: true, porChegada: true },
+    }),
+  ]);
+  const porDiaDaSemana = new Map(semana.map((linha) => [linha.diaSemana, linha.porChegada]));
+  const porData = new Map(excecoes.map((excecao) => [excecao.data.getTime(), excecao.porChegada]));
+  return (data) => porData.get(data.getTime()) ?? porDiaDaSemana.get(data.getUTCDay()) ?? false;
 }
 
 // A chave da trava do "qualquer um": uma barbearia num dia. Exportada pra

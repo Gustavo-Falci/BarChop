@@ -377,6 +377,7 @@ const PERFIL_PADRAO: PerfilPublicoBarbearia = {
     horaAbertura: diaSemana === 0 ? null : "09:00",
     horaFechamento: diaSemana === 0 ? null : "18:00",
     fechado: diaSemana === 0,
+    porChegada: false,
   })),
   barbeiros: [{ id: "bb1", nome: "Rafael", servicoIds: ["s1", "s2"], fotoUrl: null }],
 };
@@ -2221,12 +2222,14 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
           horaAbertura: fechado ? null : horaAbertura!,
           horaFechamento: fechado ? null : horaFechamento!,
           motivo: edicao.motivo?.trim() || null,
+          // Fechado ganha, como na API.
+          porChegada: !fechado && (edicao.porChegada ?? false),
         };
         estado.excecoesDeHorario = [...estado.excecoesDeHorario!.filter((e) => e.data !== data), excecao].sort(
           (a, b) => a.data.localeCompare(b.data)
         );
         decidir(["horarios"]);
-        return { excecao: { ...excecao }, foraDoHorario: 0 };
+        return { excecao: { ...excecao }, foraDoHorario: 0, marcadosPeloLink: 0 };
       },
       async apagarExcecaoDeHorario(data: string) {
         exigirDono();

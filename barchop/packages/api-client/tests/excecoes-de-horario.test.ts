@@ -61,8 +61,16 @@ describe("dublê — exceções de horário", () => {
     });
 
     expect(especial).toEqual({
-      excecao: { data: "2037-12-25", fechado: false, horaAbertura: "09:00", horaFechamento: "13:00", motivo: null },
+      excecao: {
+        data: "2037-12-25",
+        fechado: false,
+        horaAbertura: "09:00",
+        horaFechamento: "13:00",
+        motivo: null,
+        porChegada: false,
+      },
       foraDoHorario: 0,
+      marcadosPeloLink: 0,
     });
     expect((await falso.barbeiro.excecoesDeHorario()).map((e) => e.data)).toEqual(["2037-04-21", "2037-12-25"]);
     expect((await falso.barbeiro.minhaBarbearia()).areasDecididas).toContain("horarios");

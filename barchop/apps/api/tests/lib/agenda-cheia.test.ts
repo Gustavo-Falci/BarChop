@@ -111,3 +111,52 @@ describe("lotacaoDoLink", () => {
     expect(profissionais.get(agenda.barbeiroId) ?? null).toBeNull();
   });
 });
+
+// Dia por ordem de chegada (PRD ordem-de-chegada): o link não agenda
+// nesse dia, e ele não "lota". Agendamento que cai nele não conta como
+// reservado — senão a janela só de dias por chegada viraria "todos os
+// horários estão reservados", que seria mentira.
+describe("lotacaoDoLink com dia por ordem de chegada", () => {
+  function porChegada(app: Awaited<ReturnType<typeof doisNoLink>>["app"], token: string, dias: number[]) {
+    return app.inject({
+      method: "PUT",
+      url: "/barbearias/me/horarios",
+      headers: auth(token),
+      payload: {
+        horarios: [0, 1, 2, 3, 4, 5, 6].map((diaSemana) => ({
+          diaSemana,
+          horaAbertura: "09:00",
+          horaFechamento: "10:00",
+          porChegada: dias.includes(diaSemana),
+        })),
+      },
+    });
+  }
+
+  it("todos os dias por ordem de chegada, com agendamento: ninguém está cheio", async () => {
+    const { app, agenda, rafaId } = await doisNoLink();
+    await encher(agenda);
+    await encher(agenda, { barbeiroId: rafaId });
+    await porChegada(app, agenda.token, [0, 1, 2, 3, 4, 5, 6]);
+
+    const { barbearia, profissionais } = await lotacao(agenda.barbeariaId);
+
+    expect(barbearia).toBeNull();
+    expect(profissionais.get(rafaId)).toBeNull();
+    expect(profissionais.get(agenda.barbeiroId)).toBeNull();
+  });
+
+  it("os dias comuns lotados e um dia livre por ordem de chegada: cheia", async () => {
+    const { app, agenda, rafaId } = await doisNoLink();
+    const amanha = diasDaJanela()[1]!;
+    await encher(agenda);
+    await encher(agenda, { barbeiroId: rafaId });
+    // O dia por chegada fica livre: o link não oferece mesmo assim.
+    await prisma.agendamento.deleteMany({ where: { barbeariaId: agenda.barbeariaId, data: amanha } });
+    await porChegada(app, agenda.token, [amanha.getUTCDay()]);
+
+    const { barbearia } = await lotacao(agenda.barbeariaId);
+
+    expect(barbearia).toBe(ULTIMO);
+  });
+});

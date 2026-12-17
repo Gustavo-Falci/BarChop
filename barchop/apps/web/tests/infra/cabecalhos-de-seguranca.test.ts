@@ -82,25 +82,47 @@ describe("política de conteúdo em modo relatório", () => {
     return valorDe(cabecalhosDeSeguranca(SITE, opcoes), "Content-Security-Policy-Report-Only");
   }
 
-  it("script só da própria origem; nada de fora, nada de eval", () => {
+  function diretiva(politica: string, nome: string): string[] {
+    const achada = politica.split("; ").find((d) => d.startsWith(`${nome} `)) ?? "";
+    return achada.split(" ").slice(1);
+  }
+
+  // Os hosts do Google Ads (12/2026): a tag carrega só depois do aceite
+  // no aviso de cookies, e é o único script de fora.
+  const DO_GOOGLE_ADS = [
+    "https://www.googletagmanager.com",
+    "https://www.googleadservices.com",
+    "https://googleads.g.doubleclick.net",
+    "https://www.google.com",
+  ];
+
+  it("script só da própria origem e da tag do Google Ads; nada de eval", () => {
     const politica = relatorio(PRODUCAO) ?? "";
 
     expect(politica).toContain("default-src 'self'");
     // 'unsafe-inline' fica: os scripts de tema do layout são em linha, e
     // tirar isso pede nonce (página dinâmica) — decisão à parte.
-    expect(politica).toContain("script-src 'self' 'unsafe-inline'");
+    expect(diretiva(politica, "script-src")).toEqual(["'self'", "'unsafe-inline'", ...DO_GOOGLE_ADS]);
     expect(politica).not.toContain("unsafe-eval");
-    expect(politica).not.toMatch(/script-src[^;]*https?:/);
   });
 
-  it("a página só fala com a própria origem e com a API", () => {
+  it("a página só fala com a própria origem, com a API e com o Google Ads", () => {
     // É o que impede um script injetado de mandar o token pra fora por
     // fetch: o destino tem que estar na lista.
-    expect(relatorio(PRODUCAO)).toContain("connect-src 'self' https://api.barchop.com.br");
+    expect(diretiva(relatorio(PRODUCAO) ?? "", "connect-src")).toEqual([
+      "'self'",
+      "https://api.barchop.com.br",
+      ...DO_GOOGLE_ADS,
+    ]);
   });
 
-  it("iframe só das páginas das barbearias, que o painel mostra na prévia", () => {
-    expect(relatorio(PRODUCAO)).toContain("frame-src 'self' https://*.barchop.com.br");
+  it("iframe só das páginas das barbearias (prévia do painel) e o do Google Ads", () => {
+    expect(diretiva(relatorio(PRODUCAO) ?? "", "frame-src")).toEqual([
+      "'self'",
+      "https://*.barchop.com.br",
+      "https://td.doubleclick.net",
+      "https://www.googletagmanager.com",
+    ]);
   });
 
   it("avisa a API do que seria bloqueado", () => {
@@ -110,7 +132,7 @@ describe("política de conteúdo em modo relatório", () => {
   it("a API com caminho ou barra no fim vira só a origem", () => {
     const politica = relatorio({ urlDaApi: "https://api.barchop.com.br/", producao: true }) ?? "";
 
-    expect(politica).toContain("connect-src 'self' https://api.barchop.com.br;");
+    expect(politica).toContain("connect-src 'self' https://api.barchop.com.br ");
     expect(politica).toContain("report-uri https://api.barchop.com.br/relatorios/csp");
   });
 

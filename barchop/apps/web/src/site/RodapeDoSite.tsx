@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MarcaDoBarChop } from "../componentes/MarcaDoBarChop";
+import { BotaoDosCookies } from "./AvisoDeCookies";
 import estilos from "./RodapeDoSite.module.css";
 
 export function RodapeDoSite() {
@@ -24,6 +25,7 @@ export function RodapeDoSite() {
           <Link href="/privacidade" className={estilos.link}>
             Privacidade
           </Link>
+          <BotaoDosCookies className={`${estilos.link} ${estilos.botaoDeLink}`} />
         </nav>
       </div>
     </footer>

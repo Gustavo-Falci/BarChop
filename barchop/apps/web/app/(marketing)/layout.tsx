@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { baseDoSite } from "../../src/site/rastreadores";
+import { AvisoDeCookies } from "../../src/site/AvisoDeCookies";
 import { RodapeDoSite } from "../../src/site/RodapeDoSite";
 
 // Só no site: as páginas das barbearias moram em outro host, e a base
@@ -20,6 +21,8 @@ export default function LayoutDoSite({ children }: { children: ReactNode }) {
     <>
       {children}
       <RodapeDoSite />
+      {/* Google Ads (12/2026): o aviso decide se a tag carrega. */}
+      <AvisoDeCookies />
     </>
   );
 }

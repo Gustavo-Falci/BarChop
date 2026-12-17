@@ -310,13 +310,28 @@ describe("política de privacidade", () => {
     expect(fora).toHaveTextContent(/art\. 33/);
   });
 
-  it("cookies: só os de sessão, sem rastreador; a contagem de visitas não identifica ninguém", () => {
+  it("cookies: os de sessão, e o Google Ads só com aceite; a contagem de visitas não identifica ninguém", () => {
     render(<Privacidade />);
     const cookies = screen.getByRole("region", { name: "Cookies e o que fica no seu navegador" });
-    expect(cookies).toHaveTextContent(/só cookies de sessão/i);
-    expect(cookies).toHaveTextContent(/sem rastreador/i);
+    expect(cookies).toHaveTextContent(/cookies de sessão/i);
+    // Google Ads (12/2026): só no site e no cadastro, só com o aceite, e
+    // nunca nas páginas das barbearias nem no painel.
+    expect(cookies).toHaveTextContent(/Google Ads/);
+    expect(cookies).toHaveTextContent(/só se você aceitar/i);
+    expect(cookies).toHaveTextContent(/páginas das barbearias/i);
+    expect(cookies).toHaveTextContent(/link Cookies/i);
+    expect(cookies).toHaveTextContent(/sem pixel de rede social/i);
     expect(cookies).toHaveTextContent(/contagem de visitas/i);
     expect(cookies).toHaveTextContent(/não identifica/i);
+  });
+
+  it("Google Ads: base no consentimento, entre os que ajudam e fora do Brasil", () => {
+    render(<Privacidade />);
+    expect(screen.getByRole("region", { name: "Com que base legal" })).toHaveTextContent(
+      /Consentimento \(art\. 7, I\)/
+    );
+    expect(screen.getByRole("region", { name: "Quem nos ajuda a operar" })).toHaveTextContent(/Google/);
+    expect(screen.getByRole("region", { name: "Dados fora do Brasil" })).toHaveTextContent(/Google/);
   });
 
   it("diz quanto tempo fica cada coisa: trilha de auditoria, cópias de segurança, códigos", () => {

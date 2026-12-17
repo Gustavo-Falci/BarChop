@@ -53,3 +53,13 @@
   outline-offset: 2px;
   border-radius: var(--raio-sm);
 }
+
+/* O "Cookies" é botão (reabre o aviso, não leva a outra página), com a
+   cara dos links ao lado. */
+.botaoDeLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}

@@ -40,6 +40,7 @@ describe("PUT /barbearias/me/horarios", () => {
       horaAbertura: "09:00",
       horaFechamento: "18:00",
       fechado: false,
+      porChegada: false,
     });
 
     await app.close();
@@ -64,6 +65,7 @@ describe("PUT /barbearias/me/horarios", () => {
       horaAbertura: null,
       horaFechamento: null,
       fechado: true,
+      porChegada: false,
     });
 
     await app.close();
@@ -99,6 +101,7 @@ describe("PUT /barbearias/me/horarios", () => {
       horaAbertura: null,
       horaFechamento: null,
       fechado: true,
+      porChegada: false,
     });
 
     await app.close();
@@ -346,6 +349,7 @@ describe("GET /barbearias/me/horarios", () => {
       horaAbertura: "09:00",
       horaFechamento: "20:00",
       fechado: false,
+      porChegada: false,
     });
 
     await app.close();

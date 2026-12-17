@@ -85,8 +85,16 @@ describe("PUT /barbearias/me/horarios/excecoes/:data", () => {
 
     expect(resposta.statusCode).toBe(200);
     expect(resposta.json()).toEqual({
-      excecao: { data: QUINTA, fechado: true, horaAbertura: null, horaFechamento: null, motivo: "Feriado" },
+      excecao: {
+        data: QUINTA,
+        fechado: true,
+        horaAbertura: null,
+        horaFechamento: null,
+        motivo: "Feriado",
+        porChegada: false,
+      },
       foraDoHorario: 0,
+      marcadosPeloLink: 0,
     });
     expect(lista.json().excecoes).toEqual([resposta.json().excecao]);
     await app.close();
@@ -110,6 +118,7 @@ describe("PUT /barbearias/me/horarios/excecoes/:data", () => {
       horaAbertura: "10:00",
       horaFechamento: "14:00",
       motivo: null,
+      porChegada: false,
     });
     expect((await lerExcecoes(app, dono.token)).json().excecoes).toHaveLength(1);
     await app.close();

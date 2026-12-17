@@ -115,6 +115,7 @@ export function serializarHorario(horario: {
   horaAbertura: Date | null;
   horaFechamento: Date | null;
   fechado: boolean;
+  porChegada: boolean;
 }): HorarioSerializado {
   return {
     diaSemana: horario.diaSemana,
@@ -125,6 +126,7 @@ export function serializarHorario(horario: {
       ? dateParaHora(horario.horaFechamento)
       : null,
     fechado: horario.fechado,
+    porChegada: horario.porChegada,
   };
 }
 

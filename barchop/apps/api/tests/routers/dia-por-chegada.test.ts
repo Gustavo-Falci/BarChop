@@ -104,13 +104,16 @@ function agendarPublico(
   });
 }
 
+// Um cliente novo por encaixe: o mesmo telefone duas vezes é recusado.
+let encaixes = 0;
 async function agendarPeloPainel(app: App, agenda: Agenda, data: string, horaInicio: string) {
+  encaixes += 1;
   const cliente = (
     await app.inject({
       method: "POST",
       url: "/clientes",
       headers: auth(agenda.dono.token),
-      payload: { nome: "Maria", telefone: "11999990002" },
+      payload: { nome: "Maria", telefone: `119999900${String(encaixes).padStart(2, "0")}` },
     })
   ).json();
   return app.inject({

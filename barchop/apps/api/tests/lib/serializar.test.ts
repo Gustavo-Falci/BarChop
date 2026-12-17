@@ -90,6 +90,7 @@ describe("serializarHorario", () => {
       horaAbertura: horaParaDate("09:00"),
       horaFechamento: horaParaDate("18:30"),
       fechado: false,
+      porChegada: true,
     });
 
     expect(horario).toEqual({
@@ -97,6 +98,7 @@ describe("serializarHorario", () => {
       horaAbertura: "09:00",
       horaFechamento: "18:30",
       fechado: false,
+      porChegada: true,
     });
   });
 
@@ -107,12 +109,14 @@ describe("serializarHorario", () => {
         horaAbertura: null,
         horaFechamento: null,
         fechado: true,
+        porChegada: false,
       })
     ).toEqual({
       diaSemana: 0,
       horaAbertura: null,
       horaFechamento: null,
       fechado: true,
+      porChegada: false,
     });
   });
 });

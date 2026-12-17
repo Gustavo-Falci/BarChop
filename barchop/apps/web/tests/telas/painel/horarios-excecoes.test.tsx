@@ -88,7 +88,7 @@ describe("datas especiais em Horários", () => {
 
   it("avisa quantos agendamentos já marcados ficam fora", async () => {
     const falso = criarApiClientFalso();
-    vi.spyOn(falso.barbeiro, "salvarExcecaoDeHorario").mockResolvedValue({ excecao: NATAL, foraDoHorario: 2 });
+    vi.spyOn(falso.barbeiro, "salvarExcecaoDeHorario").mockResolvedValue({ excecao: NATAL, foraDoHorario: 2, marcadosPeloLink: 0 });
     await abrir(falso);
 
     fireEvent.change(within(datas()).getByLabelText("Data"), { target: { value: "2037-12-25" } });

@@ -242,6 +242,7 @@ export function registrarRotasDisponibilidade(app: App, limites: LimitesPublicos
             data: dataDate,
             duracaoTotalMinutos,
             grade: barbearia.grade,
+            paraCliente: barbearia.paraCliente,
           })
         )
       );
@@ -289,6 +290,7 @@ export function registrarRotasDisponibilidade(app: App, limites: LimitesPublicos
         agora: agoraNaBarbearia(),
         regras: barbearia.regrasDoCliente,
         grade: barbearia.grade,
+        paraCliente: barbearia.paraCliente,
       });
 
       return { dias };

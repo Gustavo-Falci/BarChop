@@ -34,6 +34,7 @@ const corpoPutHorarios = {
           horaAbertura: { type: ["string", "null"], pattern: PADRAO_HORA },
           horaFechamento: { type: ["string", "null"], pattern: PADRAO_HORA },
           fechado: { type: "boolean" },
+          porChegada: { type: "boolean" },
         },
       },
     },
@@ -57,6 +58,7 @@ const corpoPutExcecao = {
     horaAbertura: { type: ["string", "null"], pattern: PADRAO_HORA },
     horaFechamento: { type: ["string", "null"], pattern: PADRAO_HORA },
     motivo: { type: ["string", "null"], maxLength: 120 },
+    porChegada: { type: "boolean" },
   },
 } as const;
 
@@ -66,6 +68,7 @@ function serializarExcecao(excecao: {
   horaAbertura: Date | null;
   horaFechamento: Date | null;
   motivo: string | null;
+  porChegada: boolean;
 }) {
   return {
     data: dateParaData(excecao.data),
@@ -73,6 +76,7 @@ function serializarExcecao(excecao: {
     horaAbertura: excecao.horaAbertura ? dateParaHora(excecao.horaAbertura) : null,
     horaFechamento: excecao.horaFechamento ? dateParaHora(excecao.horaFechamento) : null,
     motivo: excecao.motivo,
+    porChegada: excecao.porChegada,
   };
 }
 
@@ -101,6 +105,7 @@ export function completarSemana(
     horaAbertura: Date | null;
     horaFechamento: Date | null;
     fechado: boolean;
+    porChegada: boolean;
   }[]
 ): HorarioSerializado[] {
   const porDia = new Map(linhas.map((linha) => [linha.diaSemana, linha]));
@@ -109,8 +114,31 @@ export function completarSemana(
     const linha = porDia.get(diaSemana);
     return linha
       ? serializarHorario(linha)
-      : { diaSemana, horaAbertura: null, horaFechamento: null, fechado: true };
+      : { diaSemana, horaAbertura: null, horaFechamento: null, fechado: true, porChegada: false };
   });
+}
+
+// Os marcados pelo link, de hoje em diante, nos dias da semana por ordem
+// de chegada (PRD ordem-de-chegada) — não mexe neles, só conta. A data
+// com exceção segue a exceção: só conta se ela também for por chegada.
+async function marcadosPeloLinkNaSemana(barbeariaId: string, diasPorChegada: number[]): Promise<number> {
+  if (diasPorChegada.length === 0) return 0;
+  const hoje = dataParaDate(agoraNaBarbearia().data);
+  const [marcados, excecoes] = await Promise.all([
+    prisma.agendamento.findMany({
+      where: { barbeariaId, origem: "cliente", status: { not: "cancelado" }, data: { gte: hoje } },
+      select: { data: true },
+    }),
+    prisma.excecaoHorario.findMany({
+      where: { barbeariaId, data: { gte: hoje } },
+      select: { data: true, porChegada: true },
+    }),
+  ]);
+  const excecaoPorData = new Map(excecoes.map((excecao) => [excecao.data.getTime(), excecao.porChegada]));
+  return marcados.filter(
+    (marcado) =>
+      excecaoPorData.get(marcado.data.getTime()) ?? diasPorChegada.includes(marcado.data.getUTCDay())
+  ).length;
 }
 
 export function registrarRotasHorarios(app: App): void {
@@ -154,13 +182,15 @@ export function registrarRotasHorarios(app: App): void {
         // é a intenção explícita, e a tela costuma mandar as horas
         // antigas no formulário mesmo depois de marcar o dia como
         // fechado. As horas viram null em vez de ficarem gravadas num
-        // dia que ninguém vai atender.
+        // dia que ninguém vai atender. A ordem de chegada também: é de
+        // dia aberto (CHECK `horario_por_chegada_aberto`).
         if (!enviado || enviado.fechado) {
           return {
             diaSemana,
             horaAbertura: null,
             horaFechamento: null,
             fechado: true,
+            porChegada: false,
           };
         }
 
@@ -189,6 +219,7 @@ export function registrarRotasHorarios(app: App): void {
           horaAbertura: horaParaDate(horaAbertura),
           horaFechamento: horaParaDate(horaFechamento),
           fechado: false,
+          porChegada: enviado.porChegada ?? false,
         };
       });
 
@@ -207,6 +238,7 @@ export function registrarRotasHorarios(app: App): void {
               horaAbertura: linha.horaAbertura,
               horaFechamento: linha.horaFechamento,
               fechado: linha.fechado,
+              porChegada: linha.porChegada,
             },
           })
         )
@@ -218,7 +250,13 @@ export function registrarRotasHorarios(app: App): void {
       // dia da semana enche a agenda sem agendamento mudar.
       await pedirConferenciaDaAgenda({ fila: app.fila, log: request.log }, barbeariaId);
 
-      return { horarios: completarSemana(gravados) };
+      return {
+        horarios: completarSemana(gravados),
+        marcadosPeloLink: await marcadosPeloLinkNaSemana(
+          barbeariaId,
+          linhas.filter((linha) => linha.porChegada).map((linha) => linha.diaSemana)
+        ),
+      };
     }
   );
 
@@ -242,6 +280,8 @@ export function registrarRotasHorarios(app: App): void {
       const { barbeariaId } = request.user;
       const data = dataDaExcecao(request.params.data);
       const { fechado, horaAbertura, horaFechamento } = request.body;
+      // Fechado ganha, como das horas (CHECK `excecao_por_chegada_aberta`).
+      const porChegada = !fechado && (request.body.porChegada ?? false);
       const motivo = request.body.motivo?.trim() || null;
 
       // As mesmas regras do PUT da semana: fechado ganha das horas, e
@@ -268,8 +308,8 @@ export function registrarRotasHorarios(app: App): void {
 
       const excecao = await prisma.excecaoHorario.upsert({
         where: { barbeariaId_data: { barbeariaId, data } },
-        create: { barbeariaId, data, fechado, motivo, ...horas },
-        update: { fechado, motivo, ...horas },
+        create: { barbeariaId, data, fechado, motivo, porChegada, ...horas },
+        update: { fechado, motivo, porChegada, ...horas },
       });
 
       // Os marcados na data ficam onde estão (o dono decide o que fazer
@@ -277,7 +317,7 @@ export function registrarRotasHorarios(app: App): void {
       // "HH:mm" compara como texto na ordem do relógio.
       const marcados = await prisma.agendamento.findMany({
         where: { barbeariaId, data, status: { not: "cancelado" } },
-        select: { horaInicio: true, horaFim: true },
+        select: { horaInicio: true, horaFim: true, origem: true },
       });
       const foraDoHorario = fechado
         ? marcados.length
@@ -289,7 +329,11 @@ export function registrarRotasHorarios(app: App): void {
       await marcarAreas(barbeariaId, ["horarios"]);
       await pedirConferenciaDaAgenda({ fila: app.fila, log: request.log }, barbeariaId);
 
-      return { excecao: serializarExcecao(excecao), foraDoHorario };
+      // Na data por ordem de chegada, os que vieram do link: o painel
+      // avisa quantos (o encaixe do painel é esperado nesse dia).
+      const marcadosPeloLink = porChegada ? marcados.filter((marcado) => marcado.origem === "cliente").length : 0;
+
+      return { excecao: serializarExcecao(excecao), foraDoHorario, marcadosPeloLink };
     }
   );
 

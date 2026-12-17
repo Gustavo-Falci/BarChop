@@ -45,6 +45,7 @@ describe("GET /barbearias/:slug", () => {
       horaAbertura: "09:00",
       horaFechamento: "18:00",
       fechado: false,
+      porChegada: false,
     });
     expect(corpo.horarios[0].fechado).toBe(true);
 

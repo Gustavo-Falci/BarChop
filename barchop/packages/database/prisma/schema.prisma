@@ -301,6 +301,9 @@ model HorarioFuncionamento {
   horaAbertura   DateTime? @map("hora_abertura") @db.Time
   horaFechamento DateTime? @map("hora_fechamento") @db.Time
   fechado        Boolean   @default(false)
+  // Aberto, mas o link não agenda: atendimento por ordem de chegada
+  // (PRD ordem-de-chegada). CHECK `horario_por_chegada_aberto`.
+  porChegada     Boolean   @default(false) @map("por_chegada")
 
   barbearia Barbearia @relation(fields: [barbeariaId], references: [id], onDelete: Cascade)
 
@@ -319,6 +322,9 @@ model ExcecaoHorario {
   horaAbertura   DateTime? @map("hora_abertura") @db.Time
   horaFechamento DateTime? @map("hora_fechamento") @db.Time
   motivo         String?   @db.VarChar(120)
+  // A data por ordem de chegada (PRD ordem-de-chegada): vence a semana,
+  // como o resto da exceção. CHECK `excecao_por_chegada_aberta`.
+  porChegada     Boolean   @default(false) @map("por_chegada")
   criadoEm       DateTime  @default(now()) @map("criado_em") @db.Timestamptz
 
   barbearia Barbearia @relation(fields: [barbeariaId], references: [id], onDelete: Cascade)

@@ -281,6 +281,10 @@ export interface HorarioSerializado {
   horaAbertura: string | null; // "HH:mm"
   horaFechamento: string | null;
   fechado: boolean;
+  // Aberto, mas o link não agenda: atendimento por ordem de chegada
+  // (PRD ordem-de-chegada). Sempre false com o dia fechado. A API sempre
+  // manda; opcional pra quem monta a semana à mão (o PUT, os testes).
+  porChegada?: boolean;
 }
 
 export interface ServicoSerializado {
@@ -546,6 +550,9 @@ export interface ExcecaoDeHorario {
   horaAbertura: string | null; // "HH:mm"; nulas quando fechado
   horaFechamento: string | null;
   motivo: string | null;
+  // A data por ordem de chegada: vence a semana. Sempre false fechada.
+  // A API sempre manda; opcional como na semana.
+  porChegada?: boolean;
 }
 
 export interface EdicaoDeExcecao {
@@ -553,6 +560,7 @@ export interface EdicaoDeExcecao {
   horaAbertura?: string | null;
   horaFechamento?: string | null;
   motivo?: string | null;
+  porChegada?: boolean;
 }
 
 // A exceção gravada e quantos agendamentos já marcados na data ficam
@@ -560,6 +568,8 @@ export interface EdicaoDeExcecao {
 export interface ExcecaoSalva {
   excecao: ExcecaoDeHorario;
   foraDoHorario: number;
+  // Os marcados pelo link na data, quando ela é por ordem de chegada.
+  marcadosPeloLink: number;
 }
 
 // Folga, almoço ou horário fechado. Sem horas é o dia inteiro; com

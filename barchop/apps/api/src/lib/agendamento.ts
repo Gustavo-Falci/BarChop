@@ -48,6 +48,10 @@ export async function escolherProfissional(
     throw new ErroDeNegocio(`a data ${data} não existe`, "data_invalida");
   }
 
+  // Antes dos candidatos: sem isto o "qualquer um" sairia como
+  // `horario_indisponivel`, sem dizer por quê.
+  await garantirDiaComAgendaPeloLink(tx, barbeariaId, dataDate);
+
   // Só o link escolhe: quem ficou fora pelo limite do plano não entra.
   const ocultos = await foraDoLink(tx, barbeariaId, new Date());
   const candidatos = (await candidatosDoQualquerUm(tx, barbeariaId, servicoIds)).filter(
@@ -62,6 +66,7 @@ export async function escolherProfissional(
       data: dataDate,
       duracaoTotalMinutos,
       grade,
+      paraCliente: true,
     });
     if (horarios.includes(horaInicio)) livres.push(barbeiroId);
   }
@@ -207,7 +212,8 @@ export async function conferirHorario(tx: Prisma.TransactionClient, params: Conf
   if (paraCliente) garantirRegrasDoCliente(regras, data, horaInicio);
 
   // A janela já cruzada com a jornada do membro, e os bloqueios do dia.
-  const contexto = await contextoDoDia(tx, { barbeariaId, barbeiroId, data: dataDate });
+  const contexto = await contextoDoDia(tx, { barbeariaId, barbeiroId, data: dataDate, paraCliente });
+  if (paraCliente && contexto.porChegada) throw diaPorOrdemDeChegada();
 
   // Antes do cálculo dos livres: o bloqueio também sumiria de lá, mas a
   // recusa sairia como `horario_indisponivel`, sem dizer o motivo.
@@ -265,6 +271,35 @@ export async function conferirHorario(tx: Prisma.TransactionClient, params: Conf
   }
 
   return { servicos, dataDate, horaFim };
+}
+
+// Dia por ordem de chegada (PRD ordem-de-chegada): a barbearia abre, mas
+// o link não agenda. Recusa própria, pro cliente saber que é só chegar.
+function diaPorOrdemDeChegada(): ErroDeNegocio {
+  return new ErroDeNegocio(
+    "nesse dia a barbearia atende por ordem de chegada, sem agendamento pelo link",
+    "dia_por_ordem_de_chegada"
+  );
+}
+
+// A mesma recusa pro "qualquer um", que escolhe antes de conferir: a
+// linha do dia (exceção ?? semana), como no `contextoDoDia`.
+async function garantirDiaComAgendaPeloLink(
+  tx: Prisma.TransactionClient,
+  barbeariaId: string,
+  data: Date
+): Promise<void> {
+  const [excecao, semana] = await Promise.all([
+    tx.excecaoHorario.findUnique({
+      where: { barbeariaId_data: { barbeariaId, data } },
+      select: { porChegada: true },
+    }),
+    tx.horarioFuncionamento.findUnique({
+      where: { barbeariaId_diaSemana: { barbeariaId, diaSemana: data.getUTCDay() } },
+      select: { porChegada: true },
+    }),
+  ]);
+  if ((excecao ?? semana)?.porChegada) throw diaPorOrdemDeChegada();
 }
 
 function faixa(intervalo: { horaInicio: Date; horaFim: Date }): string {

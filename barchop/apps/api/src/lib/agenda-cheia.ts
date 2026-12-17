@@ -1,4 +1,4 @@
-import { agendaDoPeriodo, descartarPassados, type ClientePrisma } from "./disponibilidade";
+import { agendaDoPeriodo, descartarPassados, diasPorChegada, type ClientePrisma } from "./disponibilidade";
 import { dataParaDate, dateParaData } from "./horas";
 import { oQueOLinkOferece } from "./proximos-horarios";
 import { gradeDe } from "./regras";
@@ -17,6 +17,8 @@ type Agora = { data: string; hora: string };
 // - sem serviço que alguém do link faça: a página nem mostra serviços;
 // - sem nenhum agendamento no período: a barbearia está fechada ou
 //   bloqueada, e "todos os horários estão reservados" seria mentira.
+//   Agendamento em dia por ordem de chegada não conta: esse dia não
+//   "lota" (PRD ordem-de-chegada, decisão do dono 17/12).
 export async function agendaCheia(db: ClientePrisma, params: { barbeariaId: string; agora: Agora }): Promise<boolean> {
   return (await agendaCheiaAte(db, params)) !== null;
 }
@@ -69,19 +71,29 @@ export async function lotacaoDoLink(
   const primeiroDia = dataParaDate(agora.data);
   const ultimoDia = new Date(primeiroDia.getTime() + regras.janelaDias * UM_DIA);
 
-  const [horariosDoDia, comAgendamento] = await Promise.all([
-    agendaDoPeriodo(db, { barbeariaId, barbeiroIds, primeiroDia, ultimoDia, grade: gradeDe(regras, true) }),
+  const [horariosDoDia, comAgendamento, porChegada] = await Promise.all([
+    agendaDoPeriodo(db, {
+      barbeariaId,
+      barbeiroIds,
+      primeiroDia,
+      ultimoDia,
+      grade: gradeDe(regras, true),
+      paraCliente: true,
+    }),
     db.agendamento.findMany({
       where: {
         barbeiroId: { in: barbeiroIds },
         data: { gte: primeiroDia, lte: ultimoDia },
         status: { not: "cancelado" },
       },
-      select: { barbeiroId: true },
-      distinct: ["barbeiroId"],
+      select: { barbeiroId: true, data: true },
+      distinct: ["barbeiroId", "data"],
     }),
+    diasPorChegada(db, { barbeariaId, primeiroDia, ultimoDia }),
   ]);
-  const reservados = new Set(comAgendamento.map((linha) => linha.barbeiroId));
+  const reservados = new Set(
+    comAgendamento.filter((linha) => !porChegada(linha.data)).map((linha) => linha.barbeiroId)
+  );
 
   // Para no primeiro horário livre que achar.
   const temHorario = (barbeiroId: string): boolean => {

@@ -40,11 +40,19 @@ export function rotinaDaSemana(semana: HorarioSerializado[]): Rotina {
 }
 
 // A semana inteira a partir da rotina: os dias marcados abrem no horário
-// dela, os outros fecham. Fechado vai sem horas, como a API guarda.
+// dela, os outros fecham. Fechado vai sem horas, como a API guarda. O dia
+// que segue aberto mantém a ordem de chegada (PRD ordem-de-chegada): o
+// atalho muda o horário, não apaga a marca sem o dono ver.
 export function aplicarRotina(semana: HorarioSerializado[], rotina: Rotina): HorarioSerializado[] {
   return semana.map((dia) =>
     rotina.dias.includes(dia.diaSemana)
-      ? { diaSemana: dia.diaSemana, horaAbertura: rotina.abre, horaFechamento: rotina.fecha, fechado: false }
+      ? {
+          diaSemana: dia.diaSemana,
+          horaAbertura: rotina.abre,
+          horaFechamento: rotina.fecha,
+          fechado: false,
+          ...(dia.porChegada ? { porChegada: true } : {}),
+        }
       : { diaSemana: dia.diaSemana, horaAbertura: null, horaFechamento: null, fechado: true }
   );
 }

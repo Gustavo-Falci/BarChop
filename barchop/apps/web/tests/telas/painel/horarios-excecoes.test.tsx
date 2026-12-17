@@ -82,6 +82,7 @@ describe("datas especiais em Horários", () => {
       fechado: false,
       horaAbertura: "09:00",
       horaFechamento: "13:00",
+      porChegada: false,
       motivo: null,
     });
   });

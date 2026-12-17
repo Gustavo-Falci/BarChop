@@ -12,15 +12,24 @@ import { formatarDataComSemana } from "../../../formato/datas";
 import { useApiDoPainel } from "../../../painel/ProvedorDoPainel";
 import estilos from "./Configuracoes.module.css";
 
-// O que vale na data, numa linha: "Fechado · Natal", "09:00–13:00".
+// O que vale na data, numa linha: "Fechado · Natal", "09:00–13:00",
+// "09:00–18:00 · ordem de chegada · Véspera".
 function oQueVale(excecao: ExcecaoDeHorario): string {
-  const horario = excecao.fechado ? "Fechado" : `${excecao.horaAbertura}–${excecao.horaFechamento}`;
+  const horas = `${excecao.horaAbertura}–${excecao.horaFechamento}`;
+  const horario = excecao.fechado ? "Fechado" : excecao.porChegada ? `${horas} · ordem de chegada` : horas;
   return excecao.motivo ? `${horario} · ${excecao.motivo}` : horario;
 }
 
 function avisoDosMarcados(quantos: number): string {
   const agendamentos = quantos === 1 ? "1 agendamento já marcado" : `${quantos} agendamentos já marcados`;
-  return `Data salva. ${agendamentos} nessa data fica${quantos === 1 ? "" : "m"} fora do horário — continua${quantos === 1 ? "" : "m"} na agenda: remarque ou cancele pela Agenda.`;
+  return `${agendamentos} nessa data fica${quantos === 1 ? "" : "m"} fora do horário — continua${quantos === 1 ? "" : "m"} na agenda: remarque ou cancele pela Agenda.`;
+}
+
+// Na data por ordem de chegada, os que vieram do link (PRD ordem-de-chegada).
+function avisoDosMarcadosPeloLink(quantos: number): string {
+  const um = quantos === 1;
+  const agendamentos = um ? "1 agendamento feito pelo link" : `${quantos} agendamentos feitos pelo link`;
+  return `${agendamentos} já est${um ? "á" : "ão"} em dia por ordem de chegada — continua${um ? "" : "m"} na agenda: remarque ou cancele pela Agenda.`;
 }
 
 // Datas especiais (painel v2, marco 3): na data, vale isto no lugar do
@@ -37,6 +46,7 @@ export function ExcecoesDeHorario({ aoDecidir }: { aoDecidir: () => void }) {
   const [abre, setAbre] = useState("09:00");
   const [fecha, setFecha] = useState("13:00");
   const [motivo, setMotivo] = useState("");
+  const [porChegada, setPorChegada] = useState(false);
   const [erro, setErro] = useState<string | undefined>();
   const [aviso, setAviso] = useState<{ tom: "sucesso" | "atencao"; texto: string } | undefined>();
   const [salvando, setSalvando] = useState(false);
@@ -47,6 +57,7 @@ export function ExcecoesDeHorario({ aoDecidir }: { aoDecidir: () => void }) {
     setErro(undefined);
     setData("");
     setMotivo("");
+    setPorChegada(false);
   }
 
   async function adicionar() {
@@ -64,18 +75,22 @@ export function ExcecoesDeHorario({ aoDecidir }: { aoDecidir: () => void }) {
 
     const edicao: EdicaoDeExcecao = fechado
       ? { fechado: true }
-      : { fechado: false, horaAbertura: abre, horaFechamento: fecha };
+      : { fechado: false, horaAbertura: abre, horaFechamento: fecha, porChegada };
     edicao.motivo = motivo.trim() || null;
 
     setSalvando(true);
     try {
-      const { foraDoHorario } = await api.barbeiro.salvarExcecaoDeHorario(data, edicao);
+      const { foraDoHorario, marcadosPeloLink } = await api.barbeiro.salvarExcecaoDeHorario(data, edicao);
       aoDecidir();
       salvas.recarregar();
       fecharFormulario();
+      const avisos = [
+        ...(foraDoHorario > 0 ? [avisoDosMarcados(foraDoHorario)] : []),
+        ...(marcadosPeloLink > 0 ? [avisoDosMarcadosPeloLink(marcadosPeloLink)] : []),
+      ];
       setAviso(
-        foraDoHorario > 0
-          ? { tom: "atencao", texto: avisoDosMarcados(foraDoHorario) }
+        avisos.length > 0
+          ? { tom: "atencao", texto: `Data salva. ${avisos.join(" ")}` }
           : { tom: "sucesso", texto: "Data salva." }
       );
     } catch (causa) {
@@ -133,10 +148,21 @@ export function ExcecoesDeHorario({ aoDecidir }: { aoDecidir: () => void }) {
             Fechado o dia todo
           </label>
           {fechado ? null : (
-            <div className={estilos.horas}>
-              <Campo rotulo="Abre" type="time" aria-label="Abre na data" valor={abre} onChange={setAbre} />
-              <Campo rotulo="Fecha" type="time" aria-label="Fecha na data" valor={fecha} onChange={setFecha} />
-            </div>
+            <>
+              <div className={estilos.horas}>
+                <Campo rotulo="Abre" type="time" aria-label="Abre na data" valor={abre} onChange={setAbre} />
+                <Campo rotulo="Fecha" type="time" aria-label="Fecha na data" valor={fecha} onChange={setFecha} />
+              </div>
+              {/* Abre, mas o link não agenda (PRD ordem-de-chegada). */}
+              <label className={estilos.marcaDaData}>
+                <input
+                  type="checkbox"
+                  checked={porChegada}
+                  onChange={(evento) => setPorChegada(evento.target.checked)}
+                />
+                Por ordem de chegada
+              </label>
+            </>
           )}
           <Campo rotulo="Motivo (opcional)" valor={motivo} onChange={setMotivo} maxLength={120} />
           <div className={estilos.acoesDaData}>

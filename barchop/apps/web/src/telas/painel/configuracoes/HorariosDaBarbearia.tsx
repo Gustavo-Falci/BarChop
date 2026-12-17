@@ -31,7 +31,17 @@ function comMaiuscula(texto: string): string {
 }
 
 function horarioDoDia(dia: HorarioSerializado): string {
-  return dia.fechado ? "fechado" : `${dia.horaAbertura ?? ""}–${dia.horaFechamento ?? ""}`;
+  if (dia.fechado) return "fechado";
+  const horas = `${dia.horaAbertura ?? ""}–${dia.horaFechamento ?? ""}`;
+  return dia.porChegada ? `${horas} · ordem de chegada` : horas;
+}
+
+// Depois de salvar: os do link que já caem em dia por ordem de chegada
+// ficam na agenda (a API não mexe neles), como o aviso das datas.
+function avisoDosMarcadosPeloLink(quantos: number): string {
+  const um = quantos === 1;
+  const agendamentos = um ? "1 agendamento feito pelo link" : `${quantos} agendamentos feitos pelo link`;
+  return `Horário salvo. ${agendamentos} já est${um ? "á" : "ão"} em dia por ordem de chegada — continua${um ? "" : "m"} na agenda: remarque ou cancele pela Agenda.`;
 }
 
 // O que a barra diz que mudou: "Sábado: 09:00–18:00 → fechado".
@@ -77,6 +87,7 @@ function Horarios() {
   const { decididas, marcar } = useAreasDecididas(barbearia.dados?.areasDecididas);
   const [semana, setSemana] = useState<HorarioSerializado[]>([]);
   const [aviso, setAviso] = useState<string | undefined>();
+  const [marcadosPeloLink, setMarcadosPeloLink] = useState(0);
   const [salvando, setSalvando] = useState(false);
 
   // Sincronizar depois do commit (via efeito) deixaria uma janela em que
@@ -91,6 +102,7 @@ function Horarios() {
 
   function trocarDia(diaSemana: number, mudanca: Partial<HorarioSerializado>) {
     setAviso(undefined);
+    setMarcadosPeloLink(0);
     setSemana((atual) => atual.map((dia) => (dia.diaSemana === diaSemana ? { ...dia, ...mudanca } : dia)));
   }
 
@@ -103,7 +115,7 @@ function Horarios() {
       diaSemana,
       aberto
         ? { fechado: false, horaAbertura: abre, horaFechamento: fecha }
-        : { fechado: true, horaAbertura: null, horaFechamento: null }
+        : { fechado: true, horaAbertura: null, horaFechamento: null, porChegada: false }
     );
   }
 
@@ -119,7 +131,8 @@ function Horarios() {
       // A semana inteira, sempre: dia ausente do corpo vira fechado na
       // API, de propósito — "sem linha" e "fechado" são estados
       // diferentes pro cálculo de disponibilidade.
-      await api.barbeiro.salvarHorarios(semana);
+      const salvos = await api.barbeiro.salvarHorarios(semana);
+      setMarcadosPeloLink(salvos.marcadosPeloLink);
       marcar("horarios");
       horariosSalvos.recarregar();
     } catch (causa) {
@@ -149,7 +162,7 @@ function Horarios() {
       <div className={estilos.gradeDosHorarios}>
         <Secao
           titulo="A semana"
-          descricao="Ligue o dia em que abre e acerte o horário. Os atalhos preenchem a semana de uma vez."
+          descricao="Ligue o dia em que abre e acerte o horário. Os atalhos preenchem a semana de uma vez. Ordem de chegada: a barbearia abre, mas o link não aceita agendamento; a equipe encaixa pela Agenda."
         >
           <div className={estilos.atalhos} role="group" aria-label="Preencher a semana com">
             {ATALHOS.map((atalho) => (
@@ -196,6 +209,19 @@ function Horarios() {
                     </>
                   )}
                 </div>
+                {/* Só no dia aberto: abre, mas o link não agenda (PRD
+                    ordem-de-chegada). Área própria, embaixo das horas. */}
+                {dia.fechado ? null : (
+                  <label className={estilos.marcaDoDia}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Ordem de chegada ${noDia(dia.diaSemana)}`}
+                      checked={dia.porChegada ?? false}
+                      onChange={(evento) => trocarDia(dia.diaSemana, { porChegada: evento.target.checked })}
+                    />
+                    Ordem de chegada
+                  </label>
+                )}
                 <span className={estilos.chaveDoDia}>
                   <Interruptor
                     rotulo={`Aberto ${noDia(dia.diaSemana)}`}
@@ -207,6 +233,7 @@ function Horarios() {
               </li>
             ))}
           </ul>
+          {marcadosPeloLink > 0 ? <Aviso tom="atencao">{avisoDosMarcadosPeloLink(marcadosPeloLink)}</Aviso> : null}
         </Secao>
 
         <ExcecoesDeHorario aoDecidir={() => marcar("horarios")} />

@@ -171,7 +171,9 @@ describe("api do barbeiro", () => {
   it("grava os sete dias de horário de uma vez", async () => {
     // PUT, não PATCH: dia ausente do corpo vira fechado, e a API grava
     // a semana inteira ou nenhuma.
-    const fetchFalso = vi.fn(async (_url: string, _init?: RequestInit) => respostaJson({ horarios: [] }));
+    const fetchFalso = vi.fn(async (_url: string, _init?: RequestInit) =>
+      respostaJson({ horarios: [], marcadosPeloLink: 0 })
+    );
 
     await clientAutenticado(fetchFalso).barbeiro.salvarHorarios([
       {

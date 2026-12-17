@@ -45,6 +45,9 @@ const HOSTS_DO_GOOGLE_ADS = [
   "https://googleads.g.doubleclick.net",
   "https://www.google.com",
 ];
+// Só fetch da tag (/ccm/s/collect), sem script nem iframe: apareceu no
+// primeiro relatório de produção, em 17/12/2026.
+const FETCH_DO_GOOGLE_ADS = ["https://ad.doubleclick.net"];
 const IFRAMES_DO_GOOGLE_ADS = ["https://td.doubleclick.net", "https://www.googletagmanager.com"];
 
 function politicaEmRelatorio(urlDoSite, { urlDaApi, producao } = {}) {
@@ -59,7 +62,7 @@ function politicaEmRelatorio(urlDoSite, { urlDaApi, producao } = {}) {
     // enquanto: fechar no host do bucket pede uma variável nova no build.
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    [`connect-src 'self' ${api}`, ...HOSTS_DO_GOOGLE_ADS].join(" "),
+    [`connect-src 'self' ${api}`, ...HOSTS_DO_GOOGLE_ADS, ...FETCH_DO_GOOGLE_ADS].join(" "),
     // A prévia do painel mostra a página da barbearia, que é outro host.
     [`frame-src 'self' ${site.protocol}//*.${site.host}`, ...IFRAMES_DO_GOOGLE_ADS].join(" "),
     "worker-src 'self' blob:",

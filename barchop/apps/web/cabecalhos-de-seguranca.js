@@ -26,8 +26,9 @@ function quemPodeEmoldurar(urlDoSite) {
 // que vale (`Content-Security-Policy`, mais abaixo).
 //
 // O que ela segura, mesmo com 'unsafe-inline': script carregado de
-// outro site, `eval`, e a página falando com um servidor que não é o
-// nosso — o caminho de um script injetado pra levar o token embora.
+// outro site (fora o Google Ads), `eval`, e a página falando com um
+// servidor que não é o nosso nem o do Google Ads — o caminho de um
+// script injetado pra levar o token embora.
 // 'unsafe-inline' fica porque os scripts de tema do layout são em linha;
 // tirar pede nonce, e nonce obriga toda página a ser montada a cada
 // visita (node_modules/next/dist/docs/.../content-security-policy.md).
@@ -35,21 +36,32 @@ function quemPodeEmoldurar(urlDoSite) {
 //
 // Só em produção e com a API configurada: em desenvolvimento o Next usa
 // `eval`, e a página viveria mandando relatório do próprio ambiente.
+// A tag do Google Ads (12/2026): carrega no site e no cadastro, só
+// depois do aceite no aviso de cookies (src/site/AvisoDeCookies.tsx). É
+// o único script de fora, e estes são os hosts pra onde ela fala.
+const HOSTS_DO_GOOGLE_ADS = [
+  "https://www.googletagmanager.com",
+  "https://www.googleadservices.com",
+  "https://googleads.g.doubleclick.net",
+  "https://www.google.com",
+];
+const IFRAMES_DO_GOOGLE_ADS = ["https://td.doubleclick.net", "https://www.googletagmanager.com"];
+
 function politicaEmRelatorio(urlDoSite, { urlDaApi, producao } = {}) {
   if (!producao || !urlDoSite || !urlDaApi) return null;
   const api = new URL(urlDaApi).origin;
   const site = new URL(urlDoSite);
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",
+    ["script-src 'self' 'unsafe-inline'", ...HOSTS_DO_GOOGLE_ADS].join(" "),
     "style-src 'self' 'unsafe-inline'",
     // As imagens vêm do bucket, de outro host. `https:` inteiro por
     // enquanto: fechar no host do bucket pede uma variável nova no build.
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    `connect-src 'self' ${api}`,
+    [`connect-src 'self' ${api}`, ...HOSTS_DO_GOOGLE_ADS].join(" "),
     // A prévia do painel mostra a página da barbearia, que é outro host.
-    `frame-src 'self' ${site.protocol}//*.${site.host}`,
+    [`frame-src 'self' ${site.protocol}//*.${site.host}`, ...IFRAMES_DO_GOOGLE_ADS].join(" "),
     "worker-src 'self' blob:",
     "manifest-src 'self'",
     `report-uri ${api}/relatorios/csp`,

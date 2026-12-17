@@ -13,6 +13,7 @@ import { BarraDaEntrada, classeDaTelaDeEntrada } from "../../componentes/TelaDeE
 import { IconeCheck, IconeSeta } from "../../painel/icones";
 import { useApiDoPainel } from "../../painel/ProvedorDoPainel";
 import { sessaoDaBarbearia, sessaoDoBarbeiro } from "../../sessao/armazenamento";
+import { registrarCadastroNoGoogleAds } from "../../site/googleAds";
 import { enderecoDaBarbearia, enderecoNoSite, enderecoSemProtocolo } from "../../tenant/endereco";
 import estilos from "./CadastroDoDono.module.css";
 
@@ -206,6 +207,9 @@ export function CadastroDoDono() {
     if (sessao) {
       sessaoDoBarbeiro.gravar(sessao.token);
       sessaoDaBarbearia.gravar(sessao.barbearia.slug);
+      // A conversão do Google Ads: só a barbearia criada conta, não o
+      // pedido do código. Sem aceite no aviso de cookies, não manda nada.
+      registrarCadastroNoGoogleAds();
       router.push("/painel");
     }
   }

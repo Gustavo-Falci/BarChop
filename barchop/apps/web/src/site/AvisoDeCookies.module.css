@@ -1,0 +1,61 @@
+/* No pé da tela, por cima da página, mas sem fundo escurecido: não é
+   janela, e quem não escolhe segue navegando. Claro, como o site (o
+   script de tema trava data-theme="light" fora do /painel). */
+.aviso {
+  position: fixed;
+  inset-inline: var(--espaco-md);
+  bottom: var(--espaco-md);
+  z-index: 50;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-md);
+  max-width: 880px;
+  margin-inline: auto;
+  padding: var(--espaco-md) var(--espaco-lg);
+  border: var(--borda-padrao) solid var(--cor-line-strong);
+  border-radius: var(--raio-lg);
+  background: var(--cor-surface);
+  color: var(--cor-ink);
+  box-shadow: var(--sombra-botao);
+}
+
+.texto {
+  flex: 1 1 320px;
+  margin: 0;
+  font-size: var(--texto-sm);
+  line-height: 1.5;
+}
+
+.link {
+  color: var(--cor-ink);
+  text-decoration: underline;
+}
+
+.link:focus-visible {
+  outline: 3px solid var(--cor-foco);
+  outline-offset: 2px;
+  border-radius: var(--raio-sm);
+}
+
+.acoes {
+  display: flex;
+  gap: var(--espaco-sm);
+}
+
+/* No celular os dois botões dividem a largura, do mesmo tamanho:
+   recusar não pode ficar menor que aceitar. */
+@media (max-width: 560px) {
+  .aviso {
+    padding: var(--espaco-md);
+  }
+
+  .acoes {
+    flex: 1 1 100%;
+  }
+
+  .acoes > * {
+    flex: 1 1 0;
+  }
+}

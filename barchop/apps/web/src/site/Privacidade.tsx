@@ -22,7 +22,9 @@ const SUMARIO: ItemDoSumario[] = [
 // prazo e cada promessa daqui tem par no código: faxina diária (códigos,
 // contadores), RETENCAO_DA_AUDITORIA_MS (2 anos), backups (14 dias na
 // VM, 30 no bucket), comando `titular` (exportar, apagar = esvaziar,
-// encerrar). A Cloudflare fica em "DNS only": não vê o tráfego.
+// encerrar). A Cloudflare fica em "DNS only": não vê o tráfego. O
+// Google Ads (12/2026) entra só com o aceite no aviso de cookies
+// (src/site/AvisoDeCookies.tsx), no site e no /painel/cadastro.
 export function Privacidade() {
   const { nome, cpf, email } = vendedor();
   return (
@@ -91,6 +93,9 @@ export function Privacidade() {
           </li>
           <li>Proteger as contas e o sistema contra acesso indevido e uso abusivo.</li>
           <li>Contar as visitas da página inicial do site, só o total de cada dia.</li>
+          <li>
+            Saber quais anúncios do BarChop no Google trazem barbearias, só se você aceitar os cookies do Google Ads.
+          </li>
           <li>Cumprir obrigações legais.</li>
         </ul>
         <p>Não vendemos dados e não usamos os dados dos clientes da barbearia para publicidade.</p>
@@ -111,6 +116,10 @@ export function Privacidade() {
             Legítimo interesse (art. 7, IX): a segurança, o limite de tentativas, a trilha de auditoria e a contagem
             de visitas, sempre com o mínimo de dados.
           </li>
+          <li>
+            Consentimento (art. 7, I): os cookies do Google Ads no site e no cadastro, que você aceita ou recusa no
+            aviso de cookies e pode retirar quando quiser.
+          </li>
         </ul>
         <p>
           Nos dados dos clientes da barbearia, quem escolhe a base é a barbearia, que é a controladora — em geral,
@@ -127,6 +136,7 @@ export function Privacidade() {
           <li>Stripe: cobrança da assinatura do BarChop e os dados do cartão de quem assina um plano pago do BarChop.</li>
           <li>Oracle Cloud: hospedagem do sistema, do banco de dados, das fotos e das cópias de segurança.</li>
           <li>Cloudflare: endereço (DNS) do site.</li>
+          <li>Google: os anúncios do BarChop (Google Ads), com os cookies que você aceitar no aviso de cookies.</li>
         </ul>
         <p>Eles tratam os dados só para prestar esse serviço ao BarChop.</p>
         <p>
@@ -146,17 +156,25 @@ export function Privacidade() {
           e-mail e o cartão de quem assina). Quando quem vende um plano recebe pela Stripe, o nome, o e-mail e o
           celular do cliente vão para a conta da Stripe de quem vende. Essas transferências são necessárias para
           cumprir o contrato (art. 33, IX, da LGPD) e seguem as garantias de proteção de dados que essas empresas
-          oferecem. A Cloudflare só responde pelo endereço do
+          oferecem. Se você aceitar os cookies do Google Ads, o Google, também dos Estados Unidos, recebe o que a
+          tag dele lê no navegador (a página visitada, o clique no anúncio e se a barbearia foi criada), com base no
+          seu consentimento (art. 33, VIII). A Cloudflare só responde pelo endereço do
           site e não recebe o que você digita.
         </p>
       </SecaoLegal>
 
       <SecaoLegal id="cookies" titulo="Cookies e o que fica no seu navegador">
         <p>
-          O BarChop usa só cookies de sessão: um que mantém você conectado ao painel e um para cada barbearia em
-          que você entrou na sua conta de cliente. Nenhum script da página consegue lê-los; duram até 7 dias e são
-          apagados quando você sai. Sem rastreador de propaganda, sem pixel de rede social e sem ferramenta de
-          análise de terceiros.
+          O BarChop usa cookies de sessão: um que mantém você conectado ao painel e um para cada barbearia em que
+          você entrou na sua conta de cliente. Nenhum script da página consegue lê-los; duram até 7 dias e são
+          apagados quando você sai.
+        </p>
+        <p>
+          No site do BarChop e na página de cadastro, os cookies do Google Ads entram só se você aceitar no aviso de
+          cookies. Eles contam ao Google se você chegou por um anúncio e se criou a barbearia, para sabermos quais
+          anúncios funcionam. Sua escolha fica guardada por 6 meses num cookie do BarChop, e você pode trocá-la
+          quando quiser pelo link Cookies no rodapé do site. Nas páginas das barbearias e no painel não há cookie do
+          Google. Sem pixel de rede social e sem ferramenta de análise de terceiros.
         </p>
         <p>
           No próprio navegador ficam preferências e rascunhos que não saem do seu aparelho: o tema claro ou escuro,

@@ -55,7 +55,7 @@ We'll know we're right when **nenhum agendamento pelo link cai num dia por ordem
 |---|---|---|---|---|
 | 1 | Regra no sistema | Um dia marcado como ordem de chegada (semana fixa ou data) deixa de oferecer horário no link e recusa reserva com motivo próprio; o painel segue encaixando; agenda cheia e lotação ignoram esse dia | complete | `.claude/plans/ordem-de-chegada-regra.plan.md` (PR #479, no ar 17/12) |
 | 2 | Configuração no painel | O dono marca e desmarca dias por ordem de chegada no horário de funcionamento e nas exceções, e vê quantos agendamentos já existem nesses dias | complete | `.claude/plans/ordem-de-chegada-painel.plan.md` (PR #480, no ar 17/12) |
-| 3 | Página pública | O cliente vê o dia como "Ordem de chegada" no calendário e na lista de horários, e o texto de ordem de chegada no lugar do aviso de agenda cheia quando for o caso | in-progress | `.claude/plans/ordem-de-chegada-pagina.plan.md` |
+| 3 | Página pública | O cliente vê o dia como "Ordem de chegada" no calendário e na lista de horários, e o texto de ordem de chegada no lugar do aviso de agenda cheia quando for o caso | complete | `.claude/plans/ordem-de-chegada-pagina.plan.md` (PR #481, no ar 17/12) |
 
 ## Open Questions
 - [x] Texto do aviso — decidido 17/12: "Atendimento por ordem de chegada." + "Para mais informações, mande mensagem para a barbearia no número (XX) XXXXX-XXXX."; o "Agendar agora" vira o contato, como na agenda cheia.
@@ -72,4 +72,4 @@ We'll know we're right when **nenhum agendamento pelo link cai num dia por ordem
 | Dono confunde "ordem de chegada" com "fechado" e o cliente não aparece | Baixa | Médio | Rótulo próprio na página e status ao vivo "aberto" |
 
 ---
-*Status: DRAFT — requirements only. Implementation planning pending via /plan.*
+*Status: COMPLETE — marcos 1-3 no ar em 17/12 (#479, #480, #481). Validação com barbearia descartada pelo dono (17/12).*

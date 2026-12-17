@@ -358,6 +358,26 @@
   grid-area: chave;
 }
 
+/* Dia por ordem de chegada (PRD ordem-de-chegada): a marca do dia aberto
+   ganha uma linha embaixo das horas; o dia fechado não tem a marca nem a
+   linha. */
+.dia:has(.marcaDoDia) {
+  grid-template-areas:
+    "nome horas chave"
+    ". marca .";
+}
+
+.marcaDoDia {
+  grid-area: marca;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-sm);
+  min-height: 44px;
+  cursor: pointer;
+  font-size: var(--texto-sm);
+  color: var(--cor-ink-soft);
+}
+
 /* As duas horas sempre lado a lado na linha do dia: encolhem até caber
    em vez de quebrar (na coluna da semana, no desktop, "Fecha" descia
    pra baixo de "Abre"). */
@@ -420,6 +440,13 @@
     grid-template-areas:
       "nome chave"
       "horas horas";
+  }
+
+  .dia:has(.marcaDoDia) {
+    grid-template-areas:
+      "nome chave"
+      "horas horas"
+      "marca marca";
   }
 
   /* Fechado não tem campos: o "Fechado" fica na linha do nome. */

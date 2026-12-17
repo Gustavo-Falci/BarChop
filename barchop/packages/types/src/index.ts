@@ -287,6 +287,13 @@ export interface HorarioSerializado {
   porChegada?: boolean;
 }
 
+// A semana gravada e quantos agendamentos feitos pelo link, de hoje em
+// diante, já caem em dia por ordem de chegada — a API não mexe neles.
+export interface HorariosSalvos {
+  horarios: HorarioSerializado[];
+  marcadosPeloLink: number;
+}
+
 export interface ServicoSerializado {
   id: string;
   nome: string;

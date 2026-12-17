@@ -2196,10 +2196,11 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
       async horarios() {
         return estado.perfil.horarios;
       },
+      // Sem agendamentos ligados ao horário, `marcadosPeloLink` sai 0.
       async salvarHorarios(horarios: HorarioSerializado[]) {
         estado.perfil = { ...estado.perfil, horarios };
         decidir(["horarios"]);
-        return horarios;
+        return { horarios, marcadosPeloLink: 0 };
       },
       async excecoesDeHorario() {
         return estado.excecoesDeHorario!.map((excecao) => ({ ...excecao }));

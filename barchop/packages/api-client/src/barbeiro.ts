@@ -15,6 +15,7 @@ import type {
   ExcecaoDeHorario,
   ExcecaoSalva,
   HorarioSerializado,
+  HorariosSalvos,
   MembroDaEquipe,
   ConferenciaDeHorario,
   HorarioConferido,
@@ -437,14 +438,13 @@ export function criarApiBarbeiro(requisicao: Requisicao) {
     // PUT com a semana inteira: dia ausente do corpo vira fechado na
     // API, de propósito — "sem linha" e "fechado" seriam estados
     // diferentes pro cálculo de disponibilidade.
-    async salvarHorarios(
-      horarios: HorarioSerializado[]
-    ): Promise<HorarioSerializado[]> {
-      const resposta = await requisicao<{ horarios: HorarioSerializado[] }>(
-        "/barbearias/me/horarios",
-        { metodo: "PUT", corpo: { horarios }, comToken: true }
-      );
-      return resposta.horarios;
+    // Devolve também quantos do link já caem em dia por ordem de chegada.
+    salvarHorarios(horarios: HorarioSerializado[]): Promise<HorariosSalvos> {
+      return requisicao<HorariosSalvos>("/barbearias/me/horarios", {
+        metodo: "PUT",
+        corpo: { horarios },
+        comToken: true,
+      });
     },
 
     // Exceções por data (painel v2, marco 3), de hoje em diante.

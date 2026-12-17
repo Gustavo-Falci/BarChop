@@ -303,17 +303,20 @@ export function registrarRotasDisponibilidade(app: App, limites: LimitesPublicos
       // de si mesmo se a virada de minuto cair no meio do cálculo. A rota
       // sabe que dia é hoje, então dia passado já chega `false` pra
       // qualquer consumidor (a tela, o app do profissional, a IA).
-      const [dias, porChegada] = await Promise.all([diasComVaga(prisma, {
-        barbeariaId: barbearia.id,
-        barbeiroIds,
-        primeiroDia,
-        ultimoDia,
-        duracaoTotalMinutos,
-        agora: agoraNaBarbearia(),
-        regras: barbearia.regrasDoCliente,
-        grade: barbearia.grade,
-        paraCliente: barbearia.paraCliente,
-      }), diasDoMesPorChegada(barbearia.id, primeiroDia, ultimoDia, barbearia.paraCliente)]);
+      const [dias, porChegada] = await Promise.all([
+        diasComVaga(prisma, {
+          barbeariaId: barbearia.id,
+          barbeiroIds,
+          primeiroDia,
+          ultimoDia,
+          duracaoTotalMinutos,
+          agora: agoraNaBarbearia(),
+          regras: barbearia.regrasDoCliente,
+          grade: barbearia.grade,
+          paraCliente: barbearia.paraCliente,
+        }),
+        diasDoMesPorChegada(barbearia.id, primeiroDia, ultimoDia, barbearia.paraCliente),
+      ]);
 
       return { dias, porChegada };
     }

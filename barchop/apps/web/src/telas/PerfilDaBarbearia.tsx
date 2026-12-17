@@ -397,18 +397,18 @@ export function PerfilDaBarbearia({ agora = new Date() }: { agora?: Date }) {
                                           {`${rotuloDoDia(horario.data, agora)} · ordem de chegada`}
                                         </li>
                                       ) : (
-                                      <li key={`${horario.data} ${horario.horaInicio}`}>
-                                        <Link
-                                          className={estilos.proximo}
-                                          href={noHost(caminhoDoPasso(slug, "confirmar", {
-                                            servicoIds: [servico.id],
-                                            data: horario.data,
-                                            hora: horario.horaInicio,
-                                          }))}
-                                        >
-                                          {rotuloDoProximoHorario(horario.data, horario.horaInicio, agora)}
-                                        </Link>
-                                      </li>
+                                        <li key={`${horario.data} ${horario.horaInicio}`}>
+                                          <Link
+                                            className={estilos.proximo}
+                                            href={noHost(caminhoDoPasso(slug, "confirmar", {
+                                              servicoIds: [servico.id],
+                                              data: horario.data,
+                                              hora: horario.horaInicio,
+                                            }))}
+                                          >
+                                            {rotuloDoProximoHorario(horario.data, horario.horaInicio, agora)}
+                                          </Link>
+                                        </li>
                                       )
                                     )}
                                   </ul>

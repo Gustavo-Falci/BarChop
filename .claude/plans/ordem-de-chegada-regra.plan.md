@@ -105,3 +105,22 @@ Só os testes afetados, não a suíte toda.
 - [ ] Link não oferece nem aceita dia por ordem de chegada (semana e data); painel encaixa
 - [ ] Recusa com `dia_por_ordem_de_chegada` no POST direto, no "qualquer um" e no remarcar
 - [ ] Agenda cheia não fica "cheia" só por causa de dia por chegada
+
+## Evidência (TDD, 17/12/2026)
+Branch `ordem-de-chegada-regra`. Checkpoints: `797a97c1` (RED), `cc61fb4f` (GREEN), refactor em seguida.
+
+| Task | Teste | RED | GREEN |
+|---|---|---|---|
+| 1 Banco | `dia-por-chegada.test.ts > banco` | passava por acaso (coluna inexistente também lança) | CHECK recusa fechado + por chegada |
+| 2 Regra | `janela-efetiva.test.ts > linhaDoDia` (3) | `linhaDoDia` não existia | verde |
+| 3 Recusa | `dia-por-chegada.test.ts` semana, data, "qualquer um", remarcar do cliente | `horario_indisponivel` / 400 | `dia_por_ordem_de_chegada` |
+| 4 PUTs | `dia-por-chegada.test.ts > PUT…` (4) | 400 (campo recusado) | grava, devolve, fechado ganha, `marcadosPeloLink` = 1 (só os do link) |
+| 5 Link × painel | `dia-por-chegada.test.ts` painel, data vence semana, próximos horários | painel sem horários | painel encaixa; link fechado |
+| 6 Agenda cheia | `agenda-cheia.test.ts > lotacaoDoLink com dia por ordem de chegada` (2) | `'2026-12-24' to be null` / `null to be '2026-12-24'` | verde |
+| 7 Compilar | `pnpm turbo run type-check` | — | 7/7 |
+
+Regressão (só os afetados): 20 suítes da API (256 testes; 7 ajustes de formato exato por `porChegada`/`marcadosPeloLink`), api-client 288, web 33 arquivos / 535.
+
+Desvios do plano:
+- `porChegada` ficou **opcional** em `HorarioSerializado`/`ExcecaoDeHorario` (`packages/types`): obrigatório espalhava ~20 fixtures do web e o `rotina.ts` monta a semana pro PUT, onde o campo é mesmo opcional. A API sempre devolve; dentro da API o campo é obrigatório.
+- Lint: `pnpm lint` acusa 3 erros só em `barchop-prototipo/` (pré-existentes, fora desta mudança).

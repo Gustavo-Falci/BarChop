@@ -6,6 +6,7 @@ import {
   candidatosDoQualquerUm,
   carregarServicos,
   contextoDoDia,
+  diasPorChegada,
   garantirBarbeiro,
   garantirServicosDoProfissional,
   horariosDoProfissionalNoDia,
@@ -283,23 +284,14 @@ function diaPorOrdemDeChegada(): ErroDeNegocio {
 }
 
 // A mesma recusa pro "qualquer um", que escolhe antes de conferir: a
-// linha do dia (exceção ?? semana), como no `contextoDoDia`.
+// regra do dia é a do `diasPorChegada` (a exceção vence a semana).
 async function garantirDiaComAgendaPeloLink(
   tx: Prisma.TransactionClient,
   barbeariaId: string,
   data: Date
 ): Promise<void> {
-  const [excecao, semana] = await Promise.all([
-    tx.excecaoHorario.findUnique({
-      where: { barbeariaId_data: { barbeariaId, data } },
-      select: { porChegada: true },
-    }),
-    tx.horarioFuncionamento.findUnique({
-      where: { barbeariaId_diaSemana: { barbeariaId, diaSemana: data.getUTCDay() } },
-      select: { porChegada: true },
-    }),
-  ]);
-  if ((excecao ?? semana)?.porChegada) throw diaPorOrdemDeChegada();
+  const porChegada = await diasPorChegada(tx, { barbeariaId, primeiroDia: data, ultimoDia: data });
+  if (porChegada(data)) throw diaPorOrdemDeChegada();
 }
 
 function faixa(intervalo: { horaInicio: Date; horaFim: Date }): string {

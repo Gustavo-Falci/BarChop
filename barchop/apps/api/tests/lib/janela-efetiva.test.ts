@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { horaParaDate } from "../../src/lib/horas";
-import { janelaEfetiva } from "../../src/lib/disponibilidade";
+import { janelaEfetiva, linhaDoDia } from "../../src/lib/disponibilidade";
 
 // A janela em que um membro atende num dia é a interseção da jornada
 // dele com o funcionamento da barbearia (bloco B). Pura, sem banco.
@@ -54,5 +54,24 @@ describe("janelaEfetiva", () => {
   it("horário próprio sem sobreposição com o funcionamento fecha o dia", () => {
     expect(janelaEfetiva(aberta, proprio("19:00", "22:00"))).toEqual(FECHADO);
     expect(janelaEfetiva(aberta, proprio("18:00", "20:00"))).toEqual(FECHADO);
+  });
+});
+
+// Dia por ordem de chegada (PRD ordem-de-chegada): a barbearia abre, mas
+// o link não agenda. Fecha só pro cliente; o painel vê o dia aberto.
+describe("linhaDoDia", () => {
+  const porChegada = { ...aberta, porChegada: true };
+
+  it("dia por ordem de chegada fecha pro cliente", () => {
+    expect(linhaDoDia(porChegada, true)).toEqual(FECHADO);
+  });
+
+  it("o painel vê o dia por ordem de chegada aberto", () => {
+    expect(linhaDoDia(porChegada, false)).toEqual(porChegada);
+  });
+
+  it("dia comum e dia sem linha não mudam", () => {
+    expect(linhaDoDia(aberta, true)).toEqual(aberta);
+    expect(linhaDoDia(null, true)).toBeNull();
   });
 });

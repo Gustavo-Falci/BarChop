@@ -48,6 +48,18 @@ describe("rotina da semana", () => {
     expect(resultado).toEqual(semana(SEG_A_SEX));
   });
 
+  it("mantém a ordem de chegada dos dias que seguem abertos; o dia que fecha perde", () => {
+    const comSabado = semana({ 1: ["09:00", "18:00"], 6: ["09:00", "18:00"] }).map((dia) =>
+      dia.diaSemana === 1 || dia.diaSemana === 6 ? { ...dia, porChegada: true } : dia
+    );
+
+    const resultado = aplicarRotina(comSabado, { dias: [1, 2, 3, 4, 5], abre: "09:00", fecha: "18:00" });
+
+    expect(resultado.find((dia) => dia.diaSemana === 1)?.porChegada).toBe(true);
+    expect(resultado.find((dia) => dia.diaSemana === 6)?.porChegada).toBeFalsy();
+    expect(resultado.find((dia) => dia.diaSemana === 2)?.porChegada).toBeFalsy();
+  });
+
   it.each([
     [[1, 2, 3, 4, 5], "Seg a sex, 09:00–18:00"],
     [[1, 2, 3, 4, 5, 6], "Seg a sáb, 09:00–18:00"],

@@ -150,3 +150,75 @@ describe("datas especiais em Horários", () => {
     expect(salvar).not.toHaveBeenCalled();
   });
 });
+
+// Dia por ordem de chegada (PRD ordem-de-chegada, marco 2): a data aberta
+// pode ser por ordem de chegada — abre, mas o link não agenda.
+describe("datas especiais por ordem de chegada", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    navegacaoFalsa.redefinir({ pathname: "/painel/configuracoes/horarios" });
+  });
+
+  it("a marca só aparece com a data aberta, e salvar manda a ordem de chegada", async () => {
+    const falso = criarApiClientFalso();
+    const salvar = vi.spyOn(falso.barbeiro, "salvarExcecaoDeHorario");
+    await abrir(falso);
+
+    expect(within(datas()).queryByRole("checkbox", { name: "Por ordem de chegada" })).not.toBeInTheDocument();
+    fireEvent.change(within(datas()).getByLabelText("Data"), { target: { value: "2037-12-24" } });
+    await userEvent.click(within(datas()).getByRole("checkbox", { name: "Fechado o dia todo" }));
+    await userEvent.click(within(datas()).getByRole("checkbox", { name: "Por ordem de chegada" }));
+    await userEvent.click(within(datas()).getByRole("button", { name: "Adicionar data" }));
+
+    await waitFor(() =>
+      expect(salvar).toHaveBeenCalledWith("2037-12-24", expect.objectContaining({ fechado: false, porChegada: true }))
+    );
+  });
+
+  it("a lista mostra a data por ordem de chegada", async () => {
+    await abrir(
+      criarApiClientFalso({
+        excecoesDeHorario: [
+          {
+            data: "2037-12-24",
+            fechado: false,
+            horaAbertura: "09:00",
+            horaFechamento: "18:00",
+            motivo: "Véspera",
+            porChegada: true,
+          },
+        ],
+      })
+    );
+
+    expect(await within(datas()).findByText("09:00–18:00 · ordem de chegada · Véspera")).toBeInTheDocument();
+  });
+
+  it("avisa quantos do link já estão na data por ordem de chegada", async () => {
+    const falso = criarApiClientFalso();
+    vi.spyOn(falso.barbeiro, "salvarExcecaoDeHorario").mockResolvedValue({
+      excecao: {
+        data: "2037-12-24",
+        fechado: false,
+        horaAbertura: "09:00",
+        horaFechamento: "18:00",
+        motivo: null,
+        porChegada: true,
+      },
+      foraDoHorario: 0,
+      marcadosPeloLink: 1,
+    });
+    await abrir(falso);
+
+    fireEvent.change(within(datas()).getByLabelText("Data"), { target: { value: "2037-12-24" } });
+    await userEvent.click(within(datas()).getByRole("checkbox", { name: "Fechado o dia todo" }));
+    await userEvent.click(within(datas()).getByRole("checkbox", { name: "Por ordem de chegada" }));
+    await userEvent.click(within(datas()).getByRole("button", { name: "Adicionar data" }));
+
+    expect(
+      await within(datas()).findByText(
+        /1 agendamento feito pelo link já está em dia por ordem de chegada.*continua na agenda/
+      )
+    ).toBeInTheDocument();
+  });
+});

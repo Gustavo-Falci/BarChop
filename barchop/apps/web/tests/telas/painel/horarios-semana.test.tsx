@@ -120,3 +120,81 @@ describe("horários: a semana", () => {
     expect(salvar).not.toHaveBeenCalled();
   });
 });
+
+// Dia por ordem de chegada (PRD ordem-de-chegada, marco 2): o dia abre,
+// mas o link não agenda. A marca mora na linha de cada dia aberto.
+describe("horários: dia por ordem de chegada", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    navegacaoFalsa.redefinir({ pathname: "/painel/configuracoes/horarios" });
+  });
+
+  it("marcar o sábado e salvar manda a ordem de chegada só no sábado", async () => {
+    const { falso, salvar } = comSalvarEspiado();
+    montarPainel(<HorariosDaBarbearia />, falso);
+
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Ordem de chegada no sábado" }));
+    expect(barra()).toHaveTextContent("Sábado: 09:00–18:00 → 09:00–18:00 · ordem de chegada");
+    await userEvent.click(within(barra()).getByRole("button", { name: "Salvar" }));
+
+    await waitFor(() => expect(salvar).toHaveBeenCalled());
+    const enviada = salvar.mock.calls[0][0];
+    expect(enviada.find((dia) => dia.diaSemana === 6)).toMatchObject({ fechado: false, porChegada: true });
+    expect(enviada.filter((dia) => dia.porChegada)).toHaveLength(1);
+  });
+
+  it("dia fechado não tem a marca, e desligar o dia tira a marca", async () => {
+    const { falso, salvar } = comSalvarEspiado();
+    montarPainel(<HorariosDaBarbearia />, falso);
+
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Ordem de chegada no sábado" }));
+    expect(screen.queryByRole("checkbox", { name: "Ordem de chegada no domingo" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("switch", { name: "Aberto no sábado" }));
+    await userEvent.click(within(barra()).getByRole("button", { name: "Salvar" }));
+
+    await waitFor(() => expect(salvar).toHaveBeenCalled());
+    expect(salvar.mock.calls[0][0].find((dia) => dia.diaSemana === 6)).toMatchObject({
+      fechado: true,
+      porChegada: false,
+    });
+  });
+
+  it("o atalho mantém a marca dos dias que seguem abertos", async () => {
+    montarPainel(<HorariosDaBarbearia />, criarApiClientFalso());
+
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Ordem de chegada na segunda" }));
+    await userEvent.click(screen.getByRole("button", { name: /seg a sex · 9–18/i }));
+
+    expect(screen.getByRole("checkbox", { name: "Ordem de chegada na segunda" })).toBeChecked();
+  });
+
+  it("depois de salvar, avisa quantos do link já estão em dia por ordem de chegada", async () => {
+    const falso = criarApiClientFalso();
+    const original = falso.barbeiro.salvarHorarios;
+    falso.barbeiro.salvarHorarios = vi.fn(async (horarios: HorarioSerializado[]) => ({
+      ...(await original(horarios)),
+      marcadosPeloLink: 2,
+    }));
+    montarPainel(<HorariosDaBarbearia />, falso);
+
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Ordem de chegada no sábado" }));
+    await userEvent.click(within(barra()).getByRole("button", { name: "Salvar" }));
+
+    expect(
+      await within(semana()).findByText(
+        /2 agendamentos feitos pelo link já estão em dia por ordem de chegada.*continuam na agenda/
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("sem marcados pelo link, sem aviso", async () => {
+    const { falso, salvar } = comSalvarEspiado();
+    montarPainel(<HorariosDaBarbearia />, falso);
+
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Ordem de chegada no sábado" }));
+    await userEvent.click(within(barra()).getByRole("button", { name: "Salvar" }));
+
+    await waitFor(() => expect(salvar).toHaveBeenCalled());
+    expect(within(semana()).queryByText(/feitos? pelo link/)).not.toBeInTheDocument();
+  });
+});

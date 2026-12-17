@@ -75,3 +75,15 @@ pnpm lint
 - [ ] Patterns mirrored, not reinvented
 - [ ] Dono marca/desmarca na semana e na data; salvar manda o campo certo
 - [ ] Aviso de quantos agendamentos do link já estão nesses dias
+
+## Evidência (TDD, 17/12/2026)
+Branch `ordem-de-chegada-painel`. Checkpoints: `f6123ea2` (RED), `92b65e04` (GREEN).
+
+| Task | Teste | RED | GREEN |
+|---|---|---|---|
+| 1 Cliente | `api-client` (288) | — | `salvarHorarios` devolve `HorariosSalvos`; dublê espelha |
+| 2 Semana | `horarios-semana.test.tsx > horários: dia por ordem de chegada` (5) + `rotina-da-semana.test.ts` (1) | sem a marca; atalho apagava | marca só em dia aberto, fechar tira, barra mostra, aviso com 2 / sem aviso com 0, atalho mantém |
+| 3 Datas | `horarios-excecoes.test.tsx > datas especiais por ordem de chegada` (3) | sem a marca/rótulo/aviso | marca só com a data aberta, lista "· ordem de chegada", aviso dos marcados pelo link |
+| 4 Tela | navegador, API de conferência (`scripts/conferencia-visual.ts`, banco de teste) | — | desktop 1440: marca embaixo das horas, barra "Segunda: 09:00–23:30 → 09:00–23:30 · ordem de chegada", salvar e recarregar mantém; data 24/12 salva e listada. Celular 375: sem rolagem lateral, marca em linha própria, domingo fechado sem marca |
+
+Regressão: web (6 arquivos de Configurações/Horários) 91; api-client 288; type-check 7/7; eslint limpo nos arquivos tocados. 1 ajuste de teste antigo: o corpo da data aberta agora leva `porChegada: false`.

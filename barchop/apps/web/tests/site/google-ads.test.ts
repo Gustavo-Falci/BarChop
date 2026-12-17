@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   ID_DO_GOOGLE_ADS,
+  ROTULO_DO_CADASTRO,
   carregarGoogleAds,
   registrarCadastroNoGoogleAds,
 } from "../../src/site/googleAds";
@@ -50,6 +51,17 @@ describe("tag do Google Ads", () => {
 
     expect(janela().dataLayer).toContainEqual(
       expect.objectContaining({ 0: "event", 1: "conversion", 2: { send_to: `${ID_DO_GOOGLE_ADS}/AbC123` } })
+    );
+  });
+
+  it("por padrão, manda pra ação Cadastro concluído", () => {
+    carregarGoogleAds({ ativo: true });
+
+    registrarCadastroNoGoogleAds();
+
+    expect(ROTULO_DO_CADASTRO).toBe("Hf2MCIy-xM4dEI7C4K5F");
+    expect(janela().dataLayer).toContainEqual(
+      expect.objectContaining({ 2: { send_to: "AW-18620096782/Hf2MCIy-xM4dEI7C4K5F" } })
     );
   });
 

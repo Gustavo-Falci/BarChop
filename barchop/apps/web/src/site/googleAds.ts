@@ -9,9 +9,11 @@
 export const ID_DO_GOOGLE_ADS = "AW-18620096782";
 
 // A ação de conversão "Cadastro concluído" do Google Ads (Metas →
-// Conversões → a ação → Configuração da tag). Vazio: a tag carrega, mas
-// o cadastro não manda conversão.
-export const ROTULO_DO_CADASTRO = "";
+// Conversões → a ação → snippet de evento), principal na meta
+// Assinatura. A "Assinatura (Envio de formulário ...)", que o Google
+// criou sozinho, ficou secundária: contava os dois envios do cadastro
+// (dados e código), até com erro.
+export const ROTULO_DO_CADASTRO = "Hf2MCIy-xM4dEI7C4K5F";
 
 type Gtag = (...args: unknown[]) => void;
 type JanelaComTag = Window & { dataLayer?: unknown[]; gtag?: Gtag };

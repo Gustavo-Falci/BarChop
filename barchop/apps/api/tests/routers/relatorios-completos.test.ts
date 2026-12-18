@@ -166,19 +166,35 @@ describe("GET /barbearias/me/relatorios/planos", () => {
     const barbeariaId = c.agenda.barbeariaId;
     const plano = (nome: string, vendedorId: string | null, ativo = true, ordem = 0) =>
       prisma.planoDeAssinatura.create({
-        data: { barbeariaId, nome, vendedorId, ciclo: "mensal", precoCentavos: 9900, ativo, ordem },
+        data: {
+          barbeariaId,
+          nome,
+          vendedorId,
+          ciclo: "mensal",
+          precoCentavos: 9900,
+          ativo,
+          ordem,
+          // Plano da casa tem o fixo por atendimento; o de um vendedor, não.
+          fixoPorAtendimentoCentavos: vendedorId === null ? 0 : null,
+        },
       });
     const mensal = await plano("Mensal", null, true, 0);
     const doParceiro = await plano("Do parceiro", c.parceiro.barbeiroId, true, 1);
     await plano("Velho", null, false, 2);
-    const assinar = (planoId: string, situacao: string, criadoHaDias: number, canceladaHaDias?: number) =>
+    // Uma assinatura viva por cliente e plano: um cliente pra cada.
+    let telefone = 0;
+    const assinar = async (planoId: string, situacao: string, criadoHaDias: number, canceladaHaDias?: number) =>
       prisma.assinaturaDoCliente.create({
         data: {
           barbeariaId,
           planoId,
-          clienteId: c.agenda.cliente.id,
+          clienteId: (
+            await prisma.cliente.create({
+              data: { barbeariaId, nome: `Assinante ${++telefone}`, telefone: `1197777${String(telefone).padStart(4, "0")}` },
+            })
+          ).id,
           situacao,
-          forma: "balcao",
+          forma: "no_balcao",
           precoCentavos: 9900,
           ciclo: "mensal",
           criadoEm: new Date(Date.now() - criadoHaDias * UM_DIA),
@@ -192,7 +208,15 @@ describe("GET /barbearias/me/relatorios/planos", () => {
     const doParceiroNova = await assinar(doParceiro.id, "ativa", 1);
     const receber = (assinaturaId: string, dias: number, valorCentavos: number) =>
       prisma.recebimentoDoPlano.create({
-        data: { barbeariaId, assinaturaId, data: dataParaDate(dia(dias)), valorCentavos, casaCentavos: 0, forma: "pix" },
+        data: {
+          barbeariaId,
+          assinaturaId,
+          data: dataParaDate(dia(dias)),
+          valorCentavos,
+          casaCentavos: 0,
+          forma: "pix",
+          recebidoPorId: c.dono,
+        },
       });
     await receber(antiga.id, -2, 9900);
     await receber(antiga.id, -40, 9900);

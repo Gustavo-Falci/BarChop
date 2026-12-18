@@ -1,14 +1,25 @@
 import { prisma } from "@barchop/database";
-import type { AtendimentosDoPeriodo, ClientesDoPeriodo, FaturamentoDoPeriodo, HistoricoDoCaixa } from "@barchop/types";
+import type {
+  AtendimentosDoPeriodo,
+  ClientesDoPeriodo,
+  ComparacaoDoPeriodo,
+  FaturamentoDoPeriodo,
+  HistoricoDoCaixa,
+  PlanosDoPeriodo,
+  ServicosDoPeriodo,
+} from "@barchop/types";
 import { garantirRecurso } from "../lib/assinatura";
 import { PADRAO_DATA } from "../lib/padroes";
 import { agoraNaBarbearia } from "../lib/horas";
 import {
   atendimentosDoPeriodo,
   clientesDoPeriodo,
+  comparacaoDoPeriodo,
   faturamentoDoPeriodo,
   historicoDoCaixa,
   periodoDoRelatorio,
+  planosDoPeriodo,
+  servicosDoPeriodo,
 } from "../lib/relatorios";
 import { agendaVisivel, exigirPapel } from "../plugins/auth";
 import type { App } from "../tipos";
@@ -84,4 +95,29 @@ export function registrarRotasRelatorios(app: App): void {
       });
     }
   );
+
+  // Marco 3 (plano relatorios-completos): só no Completo — Essencial e
+  // Grátis são 403 `recurso_do_plano`.
+  const completos = [
+    ["comparacao", comparacaoDoPeriodo],
+    ["servicos", servicosDoPeriodo],
+    ["planos", planosDoPeriodo],
+  ] as const;
+  for (const [rota, ler] of completos) {
+    app.get(
+      `/barbearias/me/relatorios/${rota}`,
+      { onRequest: exigirPapel("dono", "profissional"), schema: { querystring: filtroDoPeriodo } },
+      async (request): Promise<ComparacaoDoPeriodo | ServicosDoPeriodo | PlanosDoPeriodo> => {
+        const { barbeariaId } = request.user;
+        await garantirRecurso(prisma, barbeariaId, "relatoriosCompletos", new Date());
+        const periodo = periodoDoRelatorio(request.query.de, request.query.ate);
+        return ler(prisma, {
+          barbeariaId,
+          periodo,
+          hoje: agoraNaBarbearia().data,
+          somente: agendaVisivel(request).barbeiroId,
+        });
+      }
+    );
+  }
 }

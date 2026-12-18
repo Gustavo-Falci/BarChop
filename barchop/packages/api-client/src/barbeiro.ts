@@ -27,6 +27,9 @@ import type {
   DivisaoDoDinheiro,
   AtendimentosDoPeriodo,
   ClientesDoPeriodo,
+  ComparacaoDoPeriodo,
+  PlanosDoPeriodo,
+  ServicosDoPeriodo,
   FaturamentoDoPeriodo,
   HistoricoDoCaixa,
   MembroDoCaixa,
@@ -930,6 +933,21 @@ export function criarApiBarbeiro(requisicao: Requisicao) {
 
     clientesDoPeriodo(de: string, ate: string): Promise<ClientesDoPeriodo> {
       return requisicao(`/barbearias/me/relatorios/clientes?de=${de}&ate=${ate}`, { comToken: true });
+    },
+
+    // Os relatórios completos (marco 3), só no Completo — no Essencial,
+    // 403 `recurso_do_plano`: a comparação com o período anterior, os
+    // serviços mais vendidos e os planos de assinatura.
+    comparacao(de: string, ate: string): Promise<ComparacaoDoPeriodo> {
+      return requisicao(`/barbearias/me/relatorios/comparacao?de=${de}&ate=${ate}`, { comToken: true });
+    },
+
+    servicosDoPeriodo(de: string, ate: string): Promise<ServicosDoPeriodo> {
+      return requisicao(`/barbearias/me/relatorios/servicos?de=${de}&ate=${ate}`, { comToken: true });
+    },
+
+    planosDoPeriodo(de: string, ate: string): Promise<PlanosDoPeriodo> {
+      return requisicao(`/barbearias/me/relatorios/planos?de=${de}&ate=${ate}`, { comToken: true });
     },
 
     // Os planos que a barbearia e os barbeiros vendem ao cliente (Onda 2,

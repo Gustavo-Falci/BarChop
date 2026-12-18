@@ -256,3 +256,201 @@ describe("dublê — relatórios de agenda e cliente (marco 2)", () => {
     });
   });
 });
+
+describe("relatórios completos (marco 3)", () => {
+  it("lê a comparação, os serviços e os planos pelo período na query", async () => {
+    const fetchFalso = vi
+      .fn()
+      .mockResolvedValueOnce(respostaJson({ atual: {}, anterior: {} }))
+      .mockResolvedValueOnce(respostaJson({ servicos: [] }))
+      .mockResolvedValueOnce(respostaJson({ planos: [] }));
+    const api = cliente(fetchFalso);
+
+    await api.barbeiro.comparacao("2026-12-01", "2026-12-31");
+    await api.barbeiro.servicosDoPeriodo("2026-12-01", "2026-12-31");
+    await api.barbeiro.planosDoPeriodo("2026-12-01", "2026-12-31");
+
+    expect(fetchFalso.mock.calls.map(([url]) => url)).toEqual([
+      "https://api.exemplo.br/barbearias/me/relatorios/comparacao?de=2026-12-01&ate=2026-12-31",
+      "https://api.exemplo.br/barbearias/me/relatorios/servicos?de=2026-12-01&ate=2026-12-31",
+      "https://api.exemplo.br/barbearias/me/relatorios/planos?de=2026-12-01&ate=2026-12-31",
+    ]);
+  });
+
+  const RAFAEL = { id: "bb1", nome: "Rafael" };
+  const GUSTAVO = { id: "bb0", nome: "Gustavo" };
+  const membro = (id: string, nome: string, papel: "dono" | "profissional") => ({
+    id,
+    nome,
+    email: `${id}@gr.com`,
+    telefone: null,
+    papel,
+    atende: true,
+    ativo: true,
+    fotoUrl: null,
+    convitePendente: false,
+    podeVenderPlanos: true,
+    aguardaPagamento: false,
+  });
+  const plano = (id: string, nome: string, vendedor: { id: string; nome: string } | null) => ({
+    id,
+    daCasa: vendedor === null,
+    vendedor,
+    nome,
+    descricao: null,
+    ciclo: "mensal" as const,
+    precoCentavos: 9900,
+    diasDeTeste: 0,
+    fixoPorAtendimentoCentavos: vendedor === null ? 0 : null,
+    aceitaOnline: false,
+    aceitaNoBalcao: true,
+    onlineIndisponivel: false,
+    ativo: true,
+    servicos: [],
+    assinantes: 0,
+  });
+  const assinatura = (
+    id: string,
+    planoDela: ReturnType<typeof plano>,
+    situacao: "ativa" | "teste" | "cancelada",
+    criadoEm: string,
+    canceladaEm: string | null = null
+  ) => ({
+    id,
+    situacao,
+    forma: "no_balcao" as const,
+    precoCentavos: 9900,
+    ciclo: "mensal" as const,
+    cicloComecaEm: null,
+    cicloTerminaEm: null,
+    pagoAte: null,
+    canceladaEm,
+    linkDoCiclo: null,
+    provedor: null,
+    criadoEm,
+    cliente: { id: "c1", nome: "Ana", telefone: "11999990001" },
+    plano: { id: planoDela.id, nome: planoDela.nome, daCasa: planoDela.daCasa, vendedor: planoDela.vendedor },
+  });
+
+  function semear(papel: "dono" | "profissional" = "dono") {
+    let n = 0;
+    const agendamento = (
+      data: string,
+      status: "confirmado" | "no_show",
+      barbeiro: { id: string; nome: string },
+      servicos: [string, string, string][]
+    ) => ({
+      id: `a${++n}`,
+      clienteId: "c1",
+      data,
+      horaInicio: "10:00",
+      horaFim: "10:45",
+      status,
+      origem: "barbeiro" as const,
+      observacoes: null,
+      barbeiro,
+      servicos: servicos.map(([servicoId, nome, preco]) => ({
+        servicoId,
+        nome,
+        precoNoMomento: preco,
+        duracaoNoMomento: 30,
+      })),
+    });
+    const mensal = plano("pl1", "Mensal", null);
+    const doRafael = plano("pl2", "Do Rafael", RAFAEL);
+    return criarApiClientFalso({
+      papel,
+      hoje: "2026-12-18",
+      clientes: [{ id: "c1", nome: "Ana", telefone: "(11) 99999-0001", email: null, temConta: false }],
+      equipe: [membro("bb1", "Rafael", papel), membro("bb0", "Gustavo", papel === "dono" ? "profissional" : "dono")],
+      agendamentos: [
+        agendamento("2026-12-03", "confirmado", RAFAEL, [["s1", "Corte", "40.00"]]),
+        agendamento("2026-12-14", "confirmado", RAFAEL, [
+          ["s1", "Corte", "50.00"],
+          ["s2", "Barba", "30.00"],
+        ]),
+        agendamento("2026-12-15", "confirmado", GUSTAVO, [["s1", "Corte", "50.00"]]),
+        agendamento("2026-12-16", "no_show", GUSTAVO, [["s2", "Barba", "30.00"]]),
+      ],
+      donosDosClientes: { c1: "bb1" },
+      planos: [mensal, doRafael],
+      assinaturas: [
+        assinatura("as1", mensal, "ativa", "2026-06-01T12:00:00.000Z"),
+        assinatura("as2", mensal, "cancelada", "2026-06-01T12:00:00.000Z", "2026-12-05T12:00:00.000Z"),
+        assinatura("as3", doRafael, "teste", "2026-12-12T12:00:00.000Z"),
+      ],
+    });
+  }
+
+  async function pagarTudo(falso: ReturnType<typeof semear>) {
+    await falso.barbeiro.registrarPagamento("a1", { forma: "pix" });
+    await falso.barbeiro.registrarPagamento("a2", { forma: "pix" });
+    await falso.barbeiro.registrarPagamento("a3", { forma: "dinheiro" });
+  }
+
+  it("dublê: a comparação com os mesmos dias logo antes", async () => {
+    const falso = semear();
+    await pagarTudo(falso);
+
+    const { atual, anterior } = await falso.barbeiro.comparacao("2026-12-12", "2026-12-18");
+
+    expect(atual).toMatchObject({
+      de: "2026-12-12",
+      ate: "2026-12-18",
+      faturamentoCentavos: 13000,
+      atendidos: 2,
+      ticketMedioCentavos: 6500,
+      clientesNovos: 0,
+    });
+    expect(atual.taxaDeFalta).toBeCloseTo(1 / 3);
+    expect(anterior).toEqual({
+      de: "2026-12-05",
+      ate: "2026-12-11",
+      faturamentoCentavos: 0,
+      atendidos: 0,
+      ticketMedioCentavos: null,
+      taxaDeFalta: null,
+      clientesNovos: 0,
+    });
+  });
+
+  it("dublê: serviços dos concluídos, maior valor primeiro; o profissional só os dele", async () => {
+    const falso = semear();
+    await pagarTudo(falso);
+
+    const servicos = await falso.barbeiro.servicosDoPeriodo("2026-12-01", "2026-12-31");
+
+    expect(servicos).toMatchObject({ quantidade: 4, valorCentavos: 17000 });
+    expect(servicos.servicos.map((s) => [s.servico.nome, s.quantidade, s.valorCentavos, s.peloPlano])).toEqual([
+      ["Corte", 3, 14000, 0],
+      ["Barba", 1, 3000, 0],
+    ]);
+
+    const doRafael = semear("profissional");
+    await pagarTudo(doRafael);
+    expect((await doRafael.barbeiro.servicosDoPeriodo("2026-12-01", "2026-12-31")).quantidade).toBe(3);
+  });
+
+  it("dublê: planos com ativos, novos e cancelados; o profissional só os que vende", async () => {
+    const planos = await semear().barbeiro.planosDoPeriodo("2026-12-01", "2026-12-31");
+
+    expect(planos).toMatchObject({ ativos: 2, novos: 1, cancelados: 1 });
+    expect(planos.planos.map((p) => [p.plano.nome, p.vendedor?.nome ?? null, p.ativos, p.novos, p.cancelados])).toEqual([
+      ["Mensal", null, 1, 0, 1],
+      ["Do Rafael", "Rafael", 1, 1, 0],
+    ]);
+
+    const doRafael = await semear("profissional").barbeiro.planosDoPeriodo("2026-12-01", "2026-12-31");
+    expect(doRafael.planos.map((p) => p.plano.id)).toEqual(["pl2"]);
+  });
+
+  it("dublê: só no Completo — no Essencial é 403 recurso_do_plano", async () => {
+    const falso = semear();
+    falso.estado.assinatura = { ...falso.estado.assinatura!, situacao: "ativa", planoEfetivo: "essencial" };
+
+    for (const ler of [falso.barbeiro.comparacao, falso.barbeiro.servicosDoPeriodo, falso.barbeiro.planosDoPeriodo]) {
+      await expect(ler("2026-12-01", "2026-12-31")).rejects.toMatchObject({ status: 403, codigo: "recurso_do_plano" });
+    }
+    await expect(falso.barbeiro.faturamento("2026-12-01", "2026-12-31")).resolves.toBeDefined();
+  });
+});

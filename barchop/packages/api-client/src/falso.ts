@@ -32,9 +32,12 @@ import {
   temRecurso,
   contarAtendimentos,
   contarClientes,
+  periodoAnterior,
   periodoValido,
   quemSumiu,
+  resumirPlanos,
   somarFaturamento,
+  somarServicos,
   type ClienteDoRelatorio,
   type StatusDoRelatorio,
   normalizarCpf,
@@ -76,6 +79,10 @@ import type {
   DiaDoHistorico,
   AtendimentosDoPeriodo,
   ClientesDoPeriodo,
+  ComparacaoDoPeriodo,
+  PlanosDoPeriodo,
+  ResumoDoPeriodo,
+  ServicosDoPeriodo,
   FaturamentoDoPeriodo,
   HistoricoDoCaixa,
   MembroDoCaixa,
@@ -1518,11 +1525,11 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
 
   // Os relatórios, como routers/relatorios.ts: o papel, o plano e o
   // período, nessa ordem.
-  function exigirRelatorios(de: string, ate: string): void {
+  function exigirRelatorios(de: string, ate: string, recurso: "relatorios" | "relatoriosCompletos" = "relatorios"): void {
     if (estado.papel === "recepcao") {
       throw new ErroDaApi(403, "sem_permissao", "seu papel na equipe não permite isto");
     }
-    if (!temRecurso(estado.assinatura!.planoEfetivo, "relatorios")) {
+    if (!temRecurso(estado.assinatura!.planoEfetivo, recurso)) {
       throw new ErroDaApi(403, "recurso_do_plano", "o plano não tem este recurso: escolha um plano");
     }
     if (!periodoValido(de, ate)) {
@@ -1635,6 +1642,96 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
         ];
       });
     return { de, ate, ...contarClientes(clientes, { de, ate }), ...quemSumiu(clientes, estado.hoje) };
+  }
+
+  // O GET /barbearias/me/relatorios/comparacao: as contas dos marcos 1 e
+  // 2 pro período e o anterior. Ticket = o que entrou nos atendimentos ÷
+  // atendimentos pagos (o profissional: a linha dele).
+  function resumoFalso(de: string, ate: string): ResumoDoPeriodo {
+    const faturamento = faturamentoFalso(de, ate);
+    const atendimentos = atendimentosFalso(de, ate);
+    const linha = estado.papel === "profissional" ? faturamento.pessoas[0] : undefined;
+    const pagos = linha ? linha.atendimentos : faturamento.atendimentos;
+    const dosAtendimentos = linha
+      ? linha.atendeuCentavos
+      : faturamento.totalCentavos - faturamento.mensalidades.valorCentavos;
+    return {
+      de,
+      ate,
+      faturamentoCentavos: faturamento.totalCentavos,
+      atendidos: atendimentos.atendidos,
+      ticketMedioCentavos: pagos === 0 ? null : Math.round(dosAtendimentos / pagos),
+      taxaDeFalta: atendimentos.taxaDeFalta,
+      clientesNovos: clientesFalso(de, ate).novos,
+    };
+  }
+
+  function comparacaoFalsa(de: string, ate: string): ComparacaoDoPeriodo {
+    const antes = periodoAnterior(de, ate);
+    return { atual: resumoFalso(de, ate), anterior: resumoFalso(antes.de, antes.ate) };
+  }
+
+  // O GET /barbearias/me/relatorios/servicos: os concluídos, pelo preço no
+  // agendamento; pelo plano = os serviços que o pagamento pôs no plano.
+  function servicosFalsos(de: string, ate: string): ServicosDoPeriodo {
+    const somente = estado.papel === "profissional" ? "bb1" : undefined;
+    const nomes = new Map<string, string>();
+    const itens = estado.agendamentos
+      .filter((a) => a.status === "concluido" && a.data >= de && a.data <= ate)
+      .flatMap((a) => {
+        const usos = (estado.pagamentos!.find((p) => p.agendamentoId === a.id)?.servicosPeloPlano ?? []).map((s) => s.id);
+        return a.servicos.map((s) => {
+          nomes.set(s.servicoId, s.nome);
+          const uso = usos.indexOf(s.servicoId);
+          if (uso >= 0) usos.splice(uso, 1);
+          return {
+            servico: s.servicoId,
+            profissional: a.barbeiro.id,
+            precoCentavos: Math.round(Number(s.precoNoMomento) * 100),
+            peloPlano: uso >= 0,
+          };
+        });
+      });
+    const conta = somarServicos(itens, somente);
+    return {
+      de,
+      ate,
+      ...conta,
+      servicos: conta.servicos.map((l) => ({ ...l, servico: { id: l.servico, nome: nomes.get(l.servico) ?? "" } })),
+    };
+  }
+
+  // O GET /barbearias/me/relatorios/planos: criação e cancelamento no dia
+  // de São Paulo; usos = os serviços pelo plano dos pagamentos.
+  function planosFalsos(de: string, ate: string): PlanosDoPeriodo {
+    const somente = estado.papel === "profissional" ? "bb1" : undefined;
+    const diaDe = (instante: string) => new Date(instante).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+    const planoDaAssinatura = (id: string) => estado.assinaturas!.find((a) => a.id === id)?.plano.id ?? "";
+    const planos = estado.planos!;
+    const conta = resumirPlanos(
+      planos.map((p) => ({ id: p.id, vendedor: p.vendedor?.id ?? null, ativo: p.ativo })),
+      estado.assinaturas!.map((a) => ({
+        plano: a.plano.id,
+        situacao: a.situacao,
+        criadaEm: diaDe(a.criadoEm),
+        canceladaEm: a.canceladaEm ? diaDe(a.canceladaEm) : null,
+      })),
+      estado.mensalidades!.map((m) => ({ plano: m.plano.id, data: m.data, valorCentavos: m.valorCentavos })),
+      estado.pagamentos!.flatMap((p) =>
+        p.assinatura ? p.servicosPeloPlano.map(() => ({ plano: planoDaAssinatura(p.assinatura!.id), data: p.data })) : []
+      ),
+      { de, ate },
+      somente
+    );
+    return {
+      de,
+      ate,
+      ...conta,
+      planos: conta.planos.map((l) => {
+        const plano = planos.find((p) => p.id === l.plano)!;
+        return { ...l, plano: { id: plano.id, nome: plano.nome }, vendedor: plano.vendedor };
+      }),
+    };
   }
 
   // Quem fechou cada dia e quando. Dia fechado pela semente sem registro
@@ -2941,6 +3038,18 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
       async clientesDoPeriodo(de: string, ate: string) {
         exigirRelatorios(de, ate);
         return clientesFalso(de, ate);
+      },
+      async comparacao(de: string, ate: string) {
+        exigirRelatorios(de, ate, "relatoriosCompletos");
+        return comparacaoFalsa(de, ate);
+      },
+      async servicosDoPeriodo(de: string, ate: string) {
+        exigirRelatorios(de, ate, "relatoriosCompletos");
+        return servicosFalsos(de, ate);
+      },
+      async planosDoPeriodo(de: string, ate: string) {
+        exigirRelatorios(de, ate, "relatoriosCompletos");
+        return planosFalsos(de, ate);
       },
       async divisao() {
         exigirDono();

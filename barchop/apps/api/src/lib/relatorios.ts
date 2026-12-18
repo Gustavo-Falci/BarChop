@@ -2,9 +2,13 @@ import type { Prisma } from "@barchop/database";
 import {
   contarAtendimentos,
   contarClientes,
+  periodoAnterior,
   periodoValido,
   quemSumiu,
+  resumirPlanos,
   somarFaturamento,
+  somarServicos,
+  type SituacaoDoAssinante,
   type ClienteDoRelatorio,
   type AcertoDoDia,
   type FormaDaMensalidade,
@@ -17,14 +21,18 @@ import {
 import type {
   AtendimentosDoPeriodo,
   ClientesDoPeriodo,
+  ComparacaoDoPeriodo,
   DiaDoHistorico,
   FaturamentoDoPeriodo,
   HistoricoDoCaixa,
   MembroDoCaixa,
+  PlanosDoPeriodo,
+  ResumoDoPeriodo,
+  ServicosDoPeriodo,
 } from "@barchop/types";
 import { acertoNaTela, contarOAcerto } from "./caixa";
 import { ErroDeNegocio } from "./erro-negocio";
-import { dataParaDate, dateParaData } from "./horas";
+import { agoraNaBarbearia, dataParaDate, dateParaData } from "./horas";
 
 // Os relatórios de dinheiro (PRD relatorios, marco 1, plano
 // relatorios-dinheiro): o faturamento de um período e o histórico do
@@ -285,4 +293,152 @@ export async function clientesDoPeriodo(
   const de = dateParaData(periodo.de);
   const ate = dateParaData(periodo.ate);
   return { de, ate, ...contarClientes(clientes, { de, ate }), ...quemSumiu(clientes, hoje) };
+}
+
+// ---------------------------------------------------------------------
+// Marco 3 (plano relatorios-completos): comparação, serviços e planos.
+// Só no Completo (`relatoriosCompletos`, conferido na rota).
+
+type ParamsDoRelatorio = { barbeariaId: string; periodo: PeriodoDoRelatorio; hoje: string; somente?: string };
+
+// Os números do topo de um período, com as contas dos marcos 1 e 2: o
+// mesmo faturamento, os mesmos atendimentos e os mesmos clientes novos.
+async function resumoDoPeriodo(db: Prisma.TransactionClient, params: ParamsDoRelatorio): Promise<ResumoDoPeriodo> {
+  const [faturamento, atendimentos, clientes] = await Promise.all([
+    faturamentoDoPeriodo(db, params),
+    atendimentosDoPeriodo(db, params),
+    clientesDoPeriodo(db, params),
+  ]);
+  // Ticket médio (decisão 3): o que entrou nos atendimentos, sem as
+  // mensalidades, ÷ atendimentos pagos. O profissional: a linha dele.
+  const linha = params.somente === undefined ? null : faturamento.pessoas[0];
+  const pagos = linha ? linha.atendimentos : faturamento.atendimentos;
+  const dosAtendimentos = linha
+    ? linha.atendeuCentavos
+    : faturamento.totalCentavos - faturamento.mensalidades.valorCentavos;
+  return {
+    de: faturamento.de,
+    ate: faturamento.ate,
+    faturamentoCentavos: faturamento.totalCentavos,
+    atendidos: atendimentos.atendidos,
+    ticketMedioCentavos: pagos === 0 ? null : Math.round(dosAtendimentos / pagos),
+    taxaDeFalta: atendimentos.taxaDeFalta,
+    clientesNovos: clientes.novos,
+  };
+}
+
+// Mês inteiro → o mês anterior; senão, os mesmos dias logo antes.
+export async function comparacaoDoPeriodo(
+  db: Prisma.TransactionClient,
+  params: ParamsDoRelatorio
+): Promise<ComparacaoDoPeriodo> {
+  const antes = periodoAnterior(dateParaData(params.periodo.de), dateParaData(params.periodo.ate));
+  const [atual, anterior] = await Promise.all([
+    resumoDoPeriodo(db, params),
+    resumoDoPeriodo(db, { ...params, periodo: { de: dataParaDate(antes.de), ate: dataParaDate(antes.ate) } }),
+  ]);
+  return { atual, anterior };
+}
+
+// Os serviços dos atendimentos concluídos, pelo preço no agendamento
+// (decisão 4). Pelo plano = há um uso do plano daquele serviço no
+// pagamento; cada uso marca um serviço só.
+export async function servicosDoPeriodo(
+  db: Prisma.TransactionClient,
+  params: ParamsDoRelatorio
+): Promise<ServicosDoPeriodo> {
+  const { barbeariaId, periodo, somente } = params;
+  const [agendamentos, cadastro] = await Promise.all([
+    db.agendamento.findMany({
+      where: {
+        barbeariaId,
+        status: "concluido",
+        data: { gte: periodo.de, lte: periodo.ate },
+        ...(somente === undefined ? {} : { barbeiroId: somente }),
+      },
+      select: {
+        barbeiroId: true,
+        servicos: { select: { servicoId: true, precoNoMomento: true } },
+        pagamento: { select: { usosDoPlano: { select: { servicoId: true } } } },
+      },
+    }),
+    db.servico.findMany({ where: { barbeariaId }, select: { id: true, nome: true } }),
+  ]);
+  const nomes = new Map(cadastro.map((s) => [s.id, s.nome]));
+  const itens = agendamentos.flatMap((a) => {
+    const usos = (a.pagamento?.usosDoPlano ?? []).map((u) => u.servicoId);
+    return a.servicos.map((s) => {
+      const uso = usos.indexOf(s.servicoId);
+      if (uso >= 0) usos.splice(uso, 1);
+      return {
+        servico: s.servicoId,
+        profissional: a.barbeiroId,
+        // Decimal(10,2): em centavos, a conta é exata.
+        precoCentavos: s.precoNoMomento.mul(100).toNumber(),
+        peloPlano: uso >= 0,
+      };
+    });
+  });
+  const conta = somarServicos(itens);
+  return {
+    de: dateParaData(periodo.de),
+    ate: dateParaData(periodo.ate),
+    ...conta,
+    servicos: conta.servicos.map((l) => ({ ...l, servico: { id: l.servico, nome: nomes.get(l.servico) ?? "" } })),
+  };
+}
+
+// Os planos e o que aconteceu com eles (decisão 5). Criação e
+// cancelamento contam no dia da barbearia.
+export async function planosDoPeriodo(
+  db: Prisma.TransactionClient,
+  params: ParamsDoRelatorio
+): Promise<PlanosDoPeriodo> {
+  const { barbeariaId, periodo, somente } = params;
+  const noPeriodo = { gte: periodo.de, lte: periodo.ate };
+  const [planos, assinaturas, recebimentos, usos] = await Promise.all([
+    db.planoDeAssinatura.findMany({
+      where: { barbeariaId },
+      select: { id: true, nome: true, ativo: true, vendedor: { select: { id: true, nome: true } } },
+      orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }, { id: "asc" }],
+    }),
+    db.assinaturaDoCliente.findMany({
+      where: { barbeariaId },
+      select: { planoId: true, situacao: true, criadoEm: true, canceladaEm: true },
+    }),
+    db.recebimentoDoPlano.findMany({
+      where: { barbeariaId, data: noPeriodo },
+      select: { data: true, valorCentavos: true, assinatura: { select: { planoId: true } } },
+    }),
+    db.usoDoPlano.findMany({
+      where: { assinatura: { barbeariaId }, data: noPeriodo },
+      select: { data: true, assinatura: { select: { planoId: true } } },
+    }),
+  ]);
+  const diaDe = (instante: Date) => agoraNaBarbearia(instante).data;
+  const de = dateParaData(periodo.de);
+  const ate = dateParaData(periodo.ate);
+  const conta = resumirPlanos(
+    planos.map((p) => ({ id: p.id, vendedor: p.vendedor?.id ?? null, ativo: p.ativo })),
+    assinaturas.map((a) => ({
+      plano: a.planoId,
+      situacao: a.situacao as SituacaoDoAssinante,
+      criadaEm: diaDe(a.criadoEm),
+      canceladaEm: a.canceladaEm ? diaDe(a.canceladaEm) : null,
+    })),
+    recebimentos.map((r) => ({ plano: r.assinatura.planoId, data: dateParaData(r.data), valorCentavos: r.valorCentavos })),
+    usos.map((u) => ({ plano: u.assinatura.planoId, data: dateParaData(u.data) })),
+    { de, ate },
+    somente
+  );
+  const porId = new Map(planos.map((p) => [p.id, p]));
+  return {
+    de,
+    ate,
+    ...conta,
+    planos: conta.planos.map((l) => {
+      const plano = porId.get(l.plano)!;
+      return { ...l, plano: { id: plano.id, nome: plano.nome }, vendedor: plano.vendedor };
+    }),
+  };
 }

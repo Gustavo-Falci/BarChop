@@ -63,7 +63,7 @@ We'll know we're right when **a GR Barber fechar o dia no BarChop em ≥ 5 dias 
 | 1 | BarChop cobra a assinatura | Barbearia nova testa 14 dias, escolhe grátis ou plano pago por profissional e paga online; site mostra a tabela de preços e `/gratis` | complete — no ar desde 2026-10-15, testado com cobrança real em 16/10 (PRs #141 a #150) | `.claude/plans/cobranca-do-barchop.plan.md` |
 | 2 | Caixa do dia e comissões | Dono fecha o dia no BarChop e vê o acerto por profissional segundo as regras da barbearia (de quem é o cliente × quem atendeu), sem conta de cabeça | complete — código pronto em 16/10 (PRs #153 a #160); entra no ar com o deploy do dono | `.claude/plans/caixa-do-dia.plan.md` |
 | 3 | Planos de assinatura para o cliente | Cliente assina um plano da casa ou de um barbeiro na página pública e paga online (Pix/cartão, dinheiro na conta de quem vende) ou no local; dono acompanha os assinantes; o acerto inclui a parte da casa nos planos de barbeiro e o valor fixo nos planos da casa | complete — no ar desde 25/10/2026 (PRs #204 a #222); webhook conferido em produção em 25/10; falta o aceite com a GR Barber | `.claude/plans/planos-de-assinatura.plan.md` |
-| 4 | Relatórios | Dono vê o que entrou por período, profissional e forma de pagamento, e o histórico dos fechamentos | pending | — |
+| 4 | Relatórios | Dono vê o que entrou por período, profissional e forma de pagamento, e o histórico dos fechamentos | in-progress — PRD próprio em 18/12/2026 (3 marcos) | PRD: `.claude/prds/relatorios.prd.md` |
 
 ## Open Questions
 - [x] Preços e nomes dos planos do BarChop — decididos pelo dono em 12/10/2026: Grátis (1 profissional), Essencial R$ 34,90 + R$ 10 por profissional extra (até 3), Completo R$ 44,90 + R$ 15 por extra (sem limite); detalhes em `referencias/pesquisa-de-precos-2026-10.md`.
@@ -78,7 +78,7 @@ We'll know we're right when **a GR Barber fechar o dia no BarChop em ≥ 5 dias 
 - [x] De quem é a mensalidade no acerto — decidido pelo dono em 24/10/2026: o barbeiro vende plano próprio e recebe na conta dele (a casa fica com o % da "parte da casa" dele, cobrado no acerto); o plano de barbeiro vale só com ele; o plano da casa vale com qualquer um e paga valor fixo por atendimento a quem atendeu. A regra "de quem é o cliente × quem atendeu" não se aplica a atendimento pelo plano.
 - [ ] Planos de barbeiro seguem o recurso `planosDaBarbearia` (hoje só no Completo) ou entram em outro plano do BarChop? Decidir no `/plan`.
 - [x] Gorjeta e desconto — decidido pelo dono em 13/10/2026: a gorjeta vai 100% para quem atendeu (fora da regra de divisão); o desconto reduz o valor cobrado e a divisão é feita sobre o que foi pago.
-- [ ] Quais relatórios o dono da GR Barber olharia de verdade (definir no piloto do caixa).
+- [x] Quais relatórios entram — decidido pelo dono em 18/12/2026, sem esperar o piloto: básicos e completos em `.claude/prds/relatorios.prd.md`.
 
 ## Risks
 | Risk | Likelihood | Impact | Mitigation |

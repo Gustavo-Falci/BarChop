@@ -1058,6 +1058,51 @@ export interface HistoricoDoCaixa {
   dias: DiaDoHistorico[];
 }
 
+// GET /barbearias/me/relatorios/atendimentos (PRD relatorios, marco 2).
+// Por quem atendeu; o profissional recebe só a linha dele. "Sem marcar" =
+// dia que já passou ainda pendente ou confirmado. Taxa de falta de 0 a 1:
+// faltas ÷ (atendidos + faltas); null sem nenhum dos dois.
+export interface LinhaDosAtendimentosDoPeriodo {
+  pessoa: MembroDoCaixa;
+  atendidos: number;
+  faltas: number;
+  cancelados: number;
+  semMarcar: number;
+  taxaDeFalta: number | null;
+}
+
+export interface AtendimentosDoPeriodo {
+  de: string;
+  ate: string;
+  atendidos: number;
+  faltas: number;
+  cancelados: number;
+  semMarcar: number;
+  taxaDeFalta: number | null;
+  pessoas: LinhaDosAtendimentosDoPeriodo[];
+}
+
+// GET /barbearias/me/relatorios/clientes (PRD relatorios, marco 2). O
+// profissional vê só os clientes dele (o dono do cliente no caixa). Quem
+// sumiu não depende do período: mais de 30 dias sem vir e nada marcado,
+// até 50; `maisSumiram` conta o resto.
+export interface ClienteQueSumiu {
+  id: string;
+  nome: string;
+  telefone: string;
+  ultimaVisita: string;
+  visitas: number;
+}
+
+export interface ClientesDoPeriodo {
+  de: string;
+  ate: string;
+  novos: number;
+  recorrentes: number;
+  sumiram: ClienteQueSumiu[];
+  maisSumiram: number;
+}
+
 // A matriz enviada substitui a dos membros listados; quem não vem em
 // `parteDaCasa` fica como estava.
 export interface SalvarDivisao {

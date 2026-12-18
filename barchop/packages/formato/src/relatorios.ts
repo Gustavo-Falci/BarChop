@@ -204,3 +204,144 @@ export function somarFaturamento(
     pessoas,
   };
 }
+
+// ---------------------------------------------------------------------
+// Marco 2 (plano relatorios-agenda-e-clientes): atendimentos e faltas,
+// clientes novos × recorrentes e quem sumiu. Decisões do dono, 18/12/2026.
+
+export type StatusDoRelatorio = "pendente" | "confirmado" | "concluido" | "cancelado" | "no_show";
+
+// Um agendamento do período. `profissional` = quem atendeu (decisão 5).
+export interface AgendamentoDoRelatorio {
+  profissional: string;
+  data: string;
+  status: StatusDoRelatorio;
+}
+
+export interface LinhaDosAtendimentos {
+  pessoa: string;
+  atendidos: number;
+  faltas: number;
+  cancelados: number;
+  semMarcar: number;
+  // Faltas ÷ (atendidos + faltas), de 0 a 1; null sem nenhum dos dois.
+  taxaDeFalta: number | null;
+}
+
+export interface Atendimentos {
+  atendidos: number;
+  faltas: number;
+  cancelados: number;
+  semMarcar: number;
+  taxaDeFalta: number | null;
+  // Na ordem em que cada um aparece; só quem tem algo contado.
+  pessoas: LinhaDosAtendimentos[];
+}
+
+// Cancelado fica fora: o horário foi devolvido (decisão 4).
+function taxaDeFalta(atendidos: number, faltas: number): number | null {
+  return atendidos + faltas === 0 ? null : faltas / (atendidos + faltas);
+}
+
+// Atendido = concluído (decisão 2). Dia que já passou ainda pendente ou
+// confirmado é "sem marcar", nunca falta (decisão 3); hoje e o futuro
+// ainda podem acontecer e não contam. `somente` = o profissional logado.
+export function contarAtendimentos(
+  agendamentos: readonly AgendamentoDoRelatorio[],
+  hoje: string,
+  somente?: string
+): Atendimentos {
+  const linhas = new Map<string, Omit<LinhaDosAtendimentos, "taxaDeFalta">>();
+  for (const { profissional, data, status } of agendamentos) {
+    if (somente !== undefined && profissional !== somente) continue;
+    const campo =
+      status === "concluido"
+        ? "atendidos"
+        : status === "no_show"
+          ? "faltas"
+          : status === "cancelado"
+            ? "cancelados"
+            : data < hoje
+              ? "semMarcar"
+              : null;
+    if (campo === null) continue;
+    let linha = linhas.get(profissional);
+    if (!linha) {
+      linha = { pessoa: profissional, atendidos: 0, faltas: 0, cancelados: 0, semMarcar: 0 };
+      linhas.set(profissional, linha);
+    }
+    linha[campo] += 1;
+  }
+
+  const pessoas = [...linhas.values()].map((l) => ({ ...l, taxaDeFalta: taxaDeFalta(l.atendidos, l.faltas) }));
+  const somar = (campo: "atendidos" | "faltas" | "cancelados" | "semMarcar") =>
+    pessoas.reduce((soma, l) => soma + l[campo], 0);
+  const atendidos = somar("atendidos");
+  const faltas = somar("faltas");
+  return {
+    atendidos,
+    faltas,
+    cancelados: somar("cancelados"),
+    semMarcar: somar("semMarcar"),
+    taxaDeFalta: taxaDeFalta(atendidos, faltas),
+    pessoas,
+  };
+}
+
+// Um cliente com atendimento concluído na barbearia. Visitas = atendimentos
+// concluídos; `temFuturo` = tem agendamento pendente ou confirmado de hoje
+// em diante.
+export interface ClienteDoRelatorio {
+  id: string;
+  nome: string;
+  telefone: string;
+  primeiraVisita: string;
+  ultimaVisita: string;
+  visitas: number;
+  visitasNoPeriodo: number;
+  temFuturo: boolean;
+}
+
+// Novo = a primeira visita na barbearia caiu no período; recorrente = já
+// tinha vindo antes e voltou nele (decisão 6).
+export function contarClientes(
+  clientes: readonly ClienteDoRelatorio[],
+  periodo: Periodo
+): { novos: number; recorrentes: number } {
+  const vieram = clientes.filter((c) => c.visitasNoPeriodo > 0);
+  const novos = vieram.filter((c) => c.primeiraVisita >= periodo.de).length;
+  return { novos, recorrentes: vieram.length - novos };
+}
+
+export const DIAS_PARA_SUMIR = 30;
+export const MAX_QUE_SUMIRAM = 50;
+
+export interface ClienteQueSumiu {
+  id: string;
+  nome: string;
+  telefone: string;
+  ultimaVisita: string;
+  visitas: number;
+}
+
+const porNome = new Intl.Collator("pt-BR", { sensitivity: "base" });
+
+// Mais de 30 dias desde a última visita e nada marcado (decisão 7), sem
+// depender do período escolhido. Quem sumiu há menos tempo primeiro — é
+// o mais fácil de trazer de volta —; no mesmo dia, pelo nome.
+export function quemSumiu(
+  clientes: readonly ClienteDoRelatorio[],
+  hoje: string
+): { sumiram: ClienteQueSumiu[]; maisSumiram: number } {
+  const todos = clientes
+    .filter((c) => !c.temFuturo && diasDoPeriodo(c.ultimaVisita, hoje) - 1 > DIAS_PARA_SUMIR)
+    .sort((a, b) =>
+      a.ultimaVisita === b.ultimaVisita
+        ? porNome.compare(a.nome, b.nome)
+        : a.ultimaVisita < b.ultimaVisita
+          ? 1
+          : -1
+    )
+    .map(({ id, nome, telefone, ultimaVisita, visitas }) => ({ id, nome, telefone, ultimaVisita, visitas }));
+  return { sumiram: todos.slice(0, MAX_QUE_SUMIRAM), maisSumiram: Math.max(0, todos.length - MAX_QUE_SUMIRAM) };
+}

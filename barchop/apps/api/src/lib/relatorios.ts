@@ -1,7 +1,11 @@
 import type { Prisma } from "@barchop/database";
 import {
+  contarAtendimentos,
+  contarClientes,
   periodoValido,
+  quemSumiu,
   somarFaturamento,
+  type ClienteDoRelatorio,
   type AcertoDoDia,
   type FormaDaMensalidade,
   type FormaDoCaixa,
@@ -10,7 +14,14 @@ import {
   type MotivoDoPlano,
   type PagamentoDoRelatorio,
 } from "@barchop/formato";
-import type { DiaDoHistorico, FaturamentoDoPeriodo, HistoricoDoCaixa, MembroDoCaixa } from "@barchop/types";
+import type {
+  AtendimentosDoPeriodo,
+  ClientesDoPeriodo,
+  DiaDoHistorico,
+  FaturamentoDoPeriodo,
+  HistoricoDoCaixa,
+  MembroDoCaixa,
+} from "@barchop/types";
 import { acertoNaTela, contarOAcerto } from "./caixa";
 import { ErroDeNegocio } from "./erro-negocio";
 import { dataParaDate, dateParaData } from "./horas";
@@ -178,4 +189,100 @@ export async function historicoDoCaixa(
     });
   }
   return { de: dateParaData(periodo.de), ate: dateParaData(periodo.ate), dias };
+}
+
+// ---------------------------------------------------------------------
+// Marco 2 (plano relatorios-agenda-e-clientes): atendimentos e faltas,
+// clientes novos × recorrentes e quem sumiu. As contas são as da
+// `@barchop/formato`; aqui só a leitura. `hoje` = a data da barbearia.
+
+// Por quem atendeu: o profissional lê só os agendamentos dele (decisão 5).
+// O índice (barbearia_id, data) de `agendamento` serve a consulta.
+export async function atendimentosDoPeriodo(
+  db: Prisma.TransactionClient,
+  params: { barbeariaId: string; periodo: PeriodoDoRelatorio; hoje: string; somente?: string }
+): Promise<AtendimentosDoPeriodo> {
+  const { barbeariaId, periodo, hoje, somente } = params;
+  const [agendamentos, membros] = await Promise.all([
+    db.agendamento.findMany({
+      where: {
+        barbeariaId,
+        data: { gte: periodo.de, lte: periodo.ate },
+        ...(somente === undefined ? {} : { barbeiroId: somente }),
+      },
+      select: { barbeiroId: true, data: true, status: true },
+      orderBy: [{ data: "asc" }, { horaInicio: "asc" }, { id: "asc" }],
+    }),
+    db.barbeiro.findMany({ where: { barbeariaId }, select: { id: true, nome: true } }),
+  ]);
+  const nomes = new Map(membros.map((m) => [m.id, m.nome]));
+  const conta = contarAtendimentos(
+    agendamentos.map((a) => ({ profissional: a.barbeiroId, data: dateParaData(a.data), status: a.status })),
+    hoje,
+    somente
+  );
+  return {
+    de: dateParaData(periodo.de),
+    ate: dateParaData(periodo.ate),
+    ...conta,
+    pessoas: conta.pessoas.map((l) => ({ ...l, pessoa: { id: l.pessoa, nome: nomes.get(l.pessoa) ?? "" } })),
+  };
+}
+
+// Visita = atendimento concluído. O profissional vê só os clientes de que
+// é dono no caixa (decisão 1); cliente sem dono, só o dono da barbearia.
+export async function clientesDoPeriodo(
+  db: Prisma.TransactionClient,
+  params: { barbeariaId: string; periodo: PeriodoDoRelatorio; hoje: string; somente?: string }
+): Promise<ClientesDoPeriodo> {
+  const { barbeariaId, periodo, hoje, somente } = params;
+  const doCliente = somente === undefined ? {} : { cliente: { profissionalId: somente } };
+  const concluidos = { barbeariaId, status: "concluido" as const, ...doCliente };
+  const [visitas, noPeriodo, futuros] = await Promise.all([
+    db.agendamento.groupBy({
+      by: ["clienteId"],
+      where: concluidos,
+      _min: { data: true },
+      _max: { data: true },
+      _count: { _all: true },
+    }),
+    db.agendamento.groupBy({
+      by: ["clienteId"],
+      where: { ...concluidos, data: { gte: periodo.de, lte: periodo.ate } },
+      _count: { _all: true },
+    }),
+    db.agendamento.findMany({
+      where: { barbeariaId, status: { in: ["pendente", "confirmado"] }, data: { gte: dataParaDate(hoje) }, ...doCliente },
+      select: { clienteId: true },
+      distinct: ["clienteId"],
+    }),
+  ]);
+  const cadastros = await db.cliente.findMany({
+    where: { barbeariaId, id: { in: visitas.map((v) => v.clienteId) } },
+    select: { id: true, nome: true, telefone: true },
+  });
+
+  const cadastro = new Map(cadastros.map((c) => [c.id, c]));
+  const quantasNoPeriodo = new Map(noPeriodo.map((v) => [v.clienteId, v._count._all]));
+  const comFuturo = new Set(futuros.map((f) => f.clienteId));
+  const clientes: ClienteDoRelatorio[] = visitas.flatMap((v) => {
+    const c = cadastro.get(v.clienteId);
+    if (!c || !v._min.data || !v._max.data) return [];
+    return [
+      {
+        id: c.id,
+        nome: c.nome,
+        telefone: c.telefone,
+        primeiraVisita: dateParaData(v._min.data),
+        ultimaVisita: dateParaData(v._max.data),
+        visitas: v._count._all,
+        visitasNoPeriodo: quantasNoPeriodo.get(c.id) ?? 0,
+        temFuturo: comFuturo.has(c.id),
+      },
+    ];
+  });
+
+  const de = dateParaData(periodo.de);
+  const ate = dateParaData(periodo.ate);
+  return { de, ate, ...contarClientes(clientes, { de, ate }), ...quemSumiu(clientes, hoje) };
 }

@@ -295,6 +295,80 @@
   color: var(--cor-ink-soft);
 }
 
+/* ---------- A segunda faixa: atendimentos e clientes ---------- */
+
+.faixa {
+  padding-top: var(--espaco-lg);
+  border-top: var(--borda-hairline) solid var(--cor-line);
+}
+
+.tabela td[data-atencao] {
+  color: var(--cor-atencao);
+  font-weight: 700;
+}
+
+/* Novos e que voltaram: dois números grandes, lado a lado. */
+.numeros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-xl);
+}
+
+.numeros p {
+  display: grid;
+  margin: 0;
+}
+
+.numeros strong {
+  font-family: var(--fonte-display), system-ui, sans-serif;
+  font-size: var(--texto-xl);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.numeros span {
+  font-size: var(--texto-sm);
+  color: var(--cor-ink-soft);
+}
+
+/* Quem sumiu: o nome leva ao cadastro; o WhatsApp, à conversa. */
+.lista > li.sumiu {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--espaco-sm);
+}
+
+.nomeDoCliente {
+  font-weight: 700;
+  color: var(--cor-ink);
+}
+
+.nomeDoCliente:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.zap {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: var(--borda-hairline) solid var(--cor-line);
+  border-radius: var(--raio-sm);
+  color: var(--cor-ink-soft);
+}
+
+.zap:hover {
+  border-color: var(--cor-ink);
+  color: var(--cor-ink);
+}
+
+.ultimaVisita {
+  font-size: var(--texto-sm);
+  color: var(--cor-ink-soft);
+}
+
 /* ---------- Convite e botões (os da faixa do detalhe) ---------- */
 
 .principal {

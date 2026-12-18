@@ -4,23 +4,25 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { periodoDoAtalho, periodoValido, type AtalhoDoPeriodo } from "@barchop/formato";
-import type { DiaDoHistorico, FaturamentoDoPeriodo } from "@barchop/types";
+import type { AtendimentosDoPeriodo, ClientesDoPeriodo, DiaDoHistorico, FaturamentoDoPeriodo } from "@barchop/types";
 import { Aviso } from "../../componentes/Aviso";
 import { CabecalhoDaPagina } from "../../componentes/CabecalhoDaPagina";
 import { Carregando } from "../../componentes/Carregando";
 import { useRequisicao } from "../../api/useRequisicao";
-import { formatarDataComSemana, formatarPeriodo, hojeIso } from "../../formato/datas";
+import { formatarDataComSemana, formatarDataLonga, formatarPeriodo, hojeIso } from "../../formato/datas";
 import { ROTULO_DA_FORMA, fraseDoRepasse, fraseDoSaldo, reais } from "../../painel/caixa";
+import { IconeZap } from "../../painel/IconeZap";
 import { useApiDoPainel } from "../../painel/ProvedorDoPainel";
 import { usePainel } from "../../painel/SessaoDoPainel";
 import { useAgora } from "../../painel/useAgora";
+import { linkDoZap } from "../../painel/whatsapp";
 import estilos from "./Relatorios.module.css";
 
-// Os Relatórios (PRD relatorios, marco 1, PR 2 do plano
-// relatorios-dinheiro): o período fica na URL (`?de=&ate=`, padrão este
-// mês). Lado a lado, o faturamento (quanto entrou e de quem) e o
-// histórico do caixa (cada dia, fechado ou aberto). Só leitura: a conta
-// é da API, a mesma do Caixa.
+// Os Relatórios (PRD relatorios): o período fica na URL (`?de=&ate=`,
+// padrão este mês). Duas faixas, cada uma lado a lado: o faturamento e o
+// histórico do caixa (marco 1, plano relatorios-dinheiro); os
+// atendimentos e faltas e os clientes (marco 2, plano
+// relatorios-agenda-e-clientes). Só leitura: as contas são da API.
 
 const ATALHOS: { atalho: AtalhoDoPeriodo; rotulo: string }[] = [
   { atalho: "hoje", rotulo: "Hoje" },
@@ -47,6 +49,12 @@ function quantos(n: number, um: string, varios: string): string {
   return `${n} ${n === 1 ? um : varios}`;
 }
 
+const PORCENTO = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 });
+
+function taxa(valor: number | null): string {
+  return valor === null ? "—" : PORCENTO.format(valor);
+}
+
 // `agora` por parâmetro, como o Caixa: o "hoje" do teste não depende do
 // relógio de quem roda.
 export function Relatorios({ agora: agoraFixo }: { agora?: Date }) {
@@ -63,7 +71,9 @@ export function Relatorios({ agora: agoraFixo }: { agora?: Date }) {
 
   const faturamento = useRequisicao(() => api.barbeiro.faturamento(de, ate), [de, ate]);
   const historico = useRequisicao(() => api.barbeiro.historicoDoCaixa(de, ate), [de, ate]);
-  const erro = faturamento.erro ?? historico.erro;
+  const atendimentos = useRequisicao(() => api.barbeiro.atendimentos(de, ate), [de, ate]);
+  const clientes = useRequisicao(() => api.barbeiro.clientesDoPeriodo(de, ate), [de, ate]);
+  const erro = faturamento.erro ?? historico.erro ?? atendimentos.erro ?? clientes.erro;
 
   if (erro?.codigo === "recurso_do_plano") {
     return (
@@ -119,13 +129,19 @@ export function Relatorios({ agora: agoraFixo }: { agora?: Date }) {
       </div>
 
       {erro ? <Aviso>{erro.mensagem || "Não foi possível carregar os relatórios."}</Aviso> : null}
-      {erro ? null : !faturamento.dados || !historico.dados ? (
+      {erro ? null : !faturamento.dados || !historico.dados || !atendimentos.dados || !clientes.dados ? (
         <Carregando />
       ) : (
-        <div className={estilos.corpo}>
-          <SecaoDoFaturamento faturamento={faturamento.dados} />
-          <SecaoDoHistorico dias={historico.dados.dias} dono={dono} />
-        </div>
+        <>
+          <div className={estilos.corpo}>
+            <SecaoDoFaturamento faturamento={faturamento.dados} />
+            <SecaoDoHistorico dias={historico.dados.dias} dono={dono} />
+          </div>
+          <div className={`${estilos.corpo} ${estilos.faixa}`}>
+            <SecaoDosAtendimentos atendimentos={atendimentos.dados} />
+            <SecaoDosClientes clientes={clientes.dados} hoje={hoje} />
+          </div>
+        </>
       )}
     </div>
   );
@@ -279,6 +295,132 @@ function SecaoDoHistorico({ dias, dono }: { dias: DiaDoHistorico[]; dono: boolea
           })}
         </ul>
       )}
+    </section>
+  );
+}
+
+function SecaoDosAtendimentos({ atendimentos }: { atendimentos: AtendimentosDoPeriodo }) {
+  const contas = [
+    { rotulo: "Faltas", valor: atendimentos.faltas },
+    { rotulo: "Cancelados", valor: atendimentos.cancelados },
+    { rotulo: "Sem marcar", valor: atendimentos.semMarcar },
+  ];
+
+  return (
+    <section className={estilos.grupo} aria-labelledby="relatorio-atendimentos">
+      <h2 id="relatorio-atendimentos" className={estilos.rotulo}>
+        Atendimentos e faltas
+      </h2>
+      {atendimentos.pessoas.length === 0 ? (
+        <p className={estilos.vazio}>Nenhum atendimento neste período.</p>
+      ) : (
+        <>
+          <div className={estilos.topoDoFaturamento}>
+            <div className={estilos.destaque}>
+              <p className={estilos.total}>{quantos(atendimentos.atendidos, "atendido", "atendidos")}</p>
+              <p className={estilos.detalhe}>{taxa(atendimentos.taxaDeFalta)} de falta</p>
+            </div>
+            <dl className={estilos.formas}>
+              {contas.map(({ rotulo, valor }) => (
+                <div key={rotulo} className={estilos.forma} data-vazia={valor === 0 || undefined}>
+                  <dt>{rotulo}</dt>
+                  <dd>{valor}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          <div className={estilos.rolagem}>
+            <table className={estilos.tabela}>
+              <caption className={estilos.rotulo}>Por profissional</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Quem</th>
+                  <th scope="col">Atend.</th>
+                  <th scope="col">Faltas</th>
+                  <th scope="col">Canc.</th>
+                  <th scope="col">Sem marcar</th>
+                  <th scope="col">Falta</th>
+                </tr>
+              </thead>
+              <tbody>
+                {atendimentos.pessoas.map((linha) => (
+                  <tr key={linha.pessoa.id}>
+                    <th scope="row">{linha.pessoa.nome}</th>
+                    <td>{linha.atendidos}</td>
+                    <td>{linha.faltas}</td>
+                    <td>{linha.cancelados}</td>
+                    <td data-atencao={linha.semMarcar > 0 || undefined}>{linha.semMarcar}</td>
+                    <td className={estilos.cabe}>{taxa(linha.taxaDeFalta)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {atendimentos.semMarcar > 0 ? (
+            <p className={estilos.nota}>
+              &ldquo;Sem marcar&rdquo; é horário que já passou e ficou como confirmado: marque na agenda se foi
+              atendido ou falta.
+            </p>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
+}
+
+function SecaoDosClientes({ clientes, hoje }: { clientes: ClientesDoPeriodo; hoje: string }) {
+  // O ano só quando não é o de hoje: "20 de julho" ou "3 de maio de 2025".
+  const quando = (data: string) =>
+    data.slice(0, 4) === hoje.slice(0, 4) ? formatarDataLonga(data) : `${formatarDataLonga(data)} de ${data.slice(0, 4)}`;
+
+  return (
+    <section className={estilos.grupo} aria-labelledby="relatorio-clientes">
+      <h2 id="relatorio-clientes" className={estilos.rotulo}>
+        Clientes
+      </h2>
+      <div className={estilos.numeros}>
+        <p>
+          <strong>{clientes.novos}</strong>
+          <span>Novos</span>
+        </p>
+        <p>
+          <strong>{clientes.recorrentes}</strong>
+          <span>Voltaram</span>
+        </p>
+      </div>
+
+      <h3 id="relatorio-sumiram" className={estilos.rotulo}>
+        Sumiram há mais de 30 dias
+      </h3>
+      {clientes.sumiram.length === 0 ? (
+        <p className={estilos.vazio}>Ninguém sumiu: nenhum cliente está há mais de 30 dias sem vir.</p>
+      ) : (
+        <ul className={estilos.lista} aria-labelledby="relatorio-sumiram">
+          {clientes.sumiram.map((cliente) => (
+            <li key={cliente.id} className={estilos.sumiu}>
+              <Link className={estilos.nomeDoCliente} href={`/painel/clientes/${cliente.id}`}>
+                {cliente.nome}
+              </Link>
+              <a
+                className={estilos.zap}
+                href={linkDoZap(cliente.telefone)}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Conversar com ${cliente.nome} no WhatsApp`}
+              >
+                <IconeZap />
+              </a>
+              <span className={estilos.ultimaVisita}>
+                Última visita em {quando(cliente.ultimaVisita)} · {quantos(cliente.visitas, "visita", "visitas")}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {clientes.maisSumiram > 0 ? (
+        <p className={estilos.nota}>E mais {quantos(clientes.maisSumiram, "cliente", "clientes")}.</p>
+      ) : null}
     </section>
   );
 }

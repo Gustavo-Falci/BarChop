@@ -69,7 +69,7 @@ Barbearia no teste de 14 dias vê tudo (o teste libera o Completo). Plano sem o 
 | # | Milestone | Outcome | Status | Plan |
 |---|---|---|---|---|
 | 1 | Básicos de dinheiro | Dono vê faturamento do período (forma, profissional, gorjeta, desconto) e histórico do caixa; profissional vê só o dele; Grátis e recepção não veem | complete — API no ar 18/12 (#486); tela no PR 2 | `.claude/plans/relatorios-dinheiro.plan.md` |
-| 2 | Básicos de agenda e cliente | Dono vê atendimentos, cancelamentos e faltas por profissional, clientes novos × recorrentes e quem sumiu | in-progress | `.claude/plans/relatorios-agenda-e-clientes.plan.md` |
+| 2 | Básicos de agenda e cliente | Dono vê atendimentos, cancelamentos e faltas por profissional, clientes novos × recorrentes e quem sumiu | complete — API no ar 18/12 (#488); tela no PR 2 | `.claude/plans/relatorios-agenda-e-clientes.plan.md` |
 | 3 | Completos | No Completo: ocupação, serviços mais vendidos, planos de assinatura e comparação de períodos; "(em breve)" sai dos preços | pending | — |
 
 ## Open Questions
@@ -80,7 +80,7 @@ Barbearia no teste de 14 dias vê tudo (o teste libera o Completo). Plano sem o 
 - [ ] Mensalidades de planos entram no faturamento dos básicos (como entram no caixa) ou só no relatório de planos dos completos? Decidir no `/plan` do marco 1.
 - [ ] Profissional no plano Essencial vê o histórico do caixa só com a linha dele do acerto, ou não vê o histórico? Decidir no `/plan` do marco 1.
 - [ ] Dias sem caixa fechado entram no faturamento (com os pagamentos registrados) ou só dias fechados? Decidir no `/plan` do marco 1.
-- [ ] Cliente "de" um profissional (para "quem sumiu" e "clientes dele"): o dono do cliente no caixa ou quem atendeu por último? Decidir no `/plan` do marco 2.
+- [x] Cliente "de" um profissional — decidido pelo dono em 18/12/2026 (plano do marco 2): o dono do cliente no caixa.
 
 ## Risks
 | Risk | Likelihood | Impact | Mitigation |

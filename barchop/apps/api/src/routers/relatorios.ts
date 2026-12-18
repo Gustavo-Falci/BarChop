@@ -1,8 +1,15 @@
 import { prisma } from "@barchop/database";
-import type { FaturamentoDoPeriodo, HistoricoDoCaixa } from "@barchop/types";
+import type { AtendimentosDoPeriodo, ClientesDoPeriodo, FaturamentoDoPeriodo, HistoricoDoCaixa } from "@barchop/types";
 import { garantirRecurso } from "../lib/assinatura";
 import { PADRAO_DATA } from "../lib/padroes";
-import { faturamentoDoPeriodo, historicoDoCaixa, periodoDoRelatorio } from "../lib/relatorios";
+import { agoraNaBarbearia } from "../lib/horas";
+import {
+  atendimentosDoPeriodo,
+  clientesDoPeriodo,
+  faturamentoDoPeriodo,
+  historicoDoCaixa,
+  periodoDoRelatorio,
+} from "../lib/relatorios";
 import { agendaVisivel, exigirPapel } from "../plugins/auth";
 import type { App } from "../tipos";
 
@@ -42,6 +49,39 @@ export function registrarRotasRelatorios(app: App): void {
       await garantirRecurso(prisma, barbeariaId, "relatorios", new Date());
       const periodo = periodoDoRelatorio(request.query.de, request.query.ate);
       return historicoDoCaixa(prisma, { barbeariaId, periodo, somente: agendaVisivel(request).barbeiroId });
+    }
+  );
+
+  // Marco 2 (plano relatorios-agenda-e-clientes): as mesmas travas.
+  app.get(
+    "/barbearias/me/relatorios/atendimentos",
+    { onRequest: exigirPapel("dono", "profissional"), schema: { querystring: filtroDoPeriodo } },
+    async (request): Promise<AtendimentosDoPeriodo> => {
+      const { barbeariaId } = request.user;
+      await garantirRecurso(prisma, barbeariaId, "relatorios", new Date());
+      const periodo = periodoDoRelatorio(request.query.de, request.query.ate);
+      return atendimentosDoPeriodo(prisma, {
+        barbeariaId,
+        periodo,
+        hoje: agoraNaBarbearia().data,
+        somente: agendaVisivel(request).barbeiroId,
+      });
+    }
+  );
+
+  app.get(
+    "/barbearias/me/relatorios/clientes",
+    { onRequest: exigirPapel("dono", "profissional"), schema: { querystring: filtroDoPeriodo } },
+    async (request): Promise<ClientesDoPeriodo> => {
+      const { barbeariaId } = request.user;
+      await garantirRecurso(prisma, barbeariaId, "relatorios", new Date());
+      const periodo = periodoDoRelatorio(request.query.de, request.query.ate);
+      return clientesDoPeriodo(prisma, {
+        barbeariaId,
+        periodo,
+        hoje: agoraNaBarbearia().data,
+        somente: agendaVisivel(request).barbeiroId,
+      });
     }
   );
 }

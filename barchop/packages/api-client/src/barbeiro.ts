@@ -25,6 +25,8 @@ import type {
   OcupacaoDoDia,
   CaixaDoDia,
   DivisaoDoDinheiro,
+  AtendimentosDoPeriodo,
+  ClientesDoPeriodo,
   FaturamentoDoPeriodo,
   HistoricoDoCaixa,
   MembroDoCaixa,
@@ -917,6 +919,17 @@ export function criarApiBarbeiro(requisicao: Requisicao) {
 
     historicoDoCaixa(de: string, ate: string): Promise<HistoricoDoCaixa> {
       return requisicao(`/barbearias/me/relatorios/caixa?de=${de}&ate=${ate}`, { comToken: true });
+    },
+
+    // Os relatórios de agenda e cliente (marco 2), com as mesmas travas:
+    // atendimentos por quem atendeu; clientes novos × recorrentes e quem
+    // sumiu (o profissional, só os clientes de que é dono no caixa).
+    atendimentos(de: string, ate: string): Promise<AtendimentosDoPeriodo> {
+      return requisicao(`/barbearias/me/relatorios/atendimentos?de=${de}&ate=${ate}`, { comToken: true });
+    },
+
+    clientesDoPeriodo(de: string, ate: string): Promise<ClientesDoPeriodo> {
+      return requisicao(`/barbearias/me/relatorios/clientes?de=${de}&ate=${ate}`, { comToken: true });
     },
 
     // Os planos que a barbearia e os barbeiros vendem ao cliente (Onda 2,

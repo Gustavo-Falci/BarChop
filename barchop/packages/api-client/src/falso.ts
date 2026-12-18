@@ -30,8 +30,13 @@ import {
   ordenarCategorias,
   slugReservado,
   temRecurso,
+  contarAtendimentos,
+  contarClientes,
   periodoValido,
+  quemSumiu,
   somarFaturamento,
+  type ClienteDoRelatorio,
+  type StatusDoRelatorio,
   normalizarCpf,
   type AreaDeConfiguracao,
   type RegrasDeDivisao,
@@ -69,6 +74,8 @@ import type {
   CaixaDoDia,
   DivisaoDoDinheiro,
   DiaDoHistorico,
+  AtendimentosDoPeriodo,
+  ClientesDoPeriodo,
   FaturamentoDoPeriodo,
   HistoricoDoCaixa,
   MembroDoCaixa,
@@ -1587,6 +1594,49 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
     return { de, ate, dias };
   }
 
+  // O GET /barbearias/me/relatorios/atendimentos: a mesma conta
+  // (contarAtendimentos), por quem atendeu, na ordem de cada dia.
+  function atendimentosFalso(de: string, ate: string): AtendimentosDoPeriodo {
+    const somente = estado.papel === "profissional" ? "bb1" : undefined;
+    const doPeriodo = estado.agendamentos
+      .filter((a) => a.data >= de && a.data <= ate)
+      .sort((a, b) => a.data.localeCompare(b.data) || a.horaInicio.localeCompare(b.horaInicio));
+    const conta = contarAtendimentos(
+      doPeriodo.map((a) => ({ profissional: a.barbeiro.id, data: a.data, status: a.status as StatusDoRelatorio })),
+      estado.hoje,
+      somente
+    );
+    return { de, ate, ...conta, pessoas: conta.pessoas.map((l) => ({ ...l, pessoa: membroDoCaixa(l.pessoa) })) };
+  }
+
+  // O GET /barbearias/me/relatorios/clientes: visita = concluído; o
+  // profissional vê só os clientes de que é dono no caixa.
+  function clientesFalso(de: string, ate: string): ClientesDoPeriodo {
+    const somente = estado.papel === "profissional" ? "bb1" : undefined;
+    const clientes: ClienteDoRelatorio[] = estado.clientes
+      .filter((c) => somente === undefined || estado.donosDosClientes![c.id] === somente)
+      .flatMap((c) => {
+        const dele = estado.agendamentos.filter((a) => a.clienteId === c.id);
+        const visitas = dele.filter((a) => a.status === "concluido").map((a) => a.data).sort();
+        if (visitas.length === 0) return [];
+        return [
+          {
+            id: c.id,
+            nome: c.nome,
+            telefone: c.telefone.replace(/\D/g, ""),
+            primeiraVisita: visitas[0],
+            ultimaVisita: visitas[visitas.length - 1],
+            visitas: visitas.length,
+            visitasNoPeriodo: visitas.filter((data) => data >= de && data <= ate).length,
+            temFuturo: dele.some(
+              (a) => (a.status === "pendente" || a.status === "confirmado") && a.data >= estado.hoje
+            ),
+          },
+        ];
+      });
+    return { de, ate, ...contarClientes(clientes, { de, ate }), ...quemSumiu(clientes, estado.hoje) };
+  }
+
   // Quem fechou cada dia e quando. Dia fechado pela semente sem registro
   // aqui: fechado pelo dono, no fim do dia.
   const fechamentos = new Map<string, { fechadoEm: string; fechadoPor: MembroDoCaixa }>();
@@ -2883,6 +2933,14 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
       async historicoDoCaixa(de: string, ate: string) {
         exigirRelatorios(de, ate);
         return historicoFalso(de, ate);
+      },
+      async atendimentos(de: string, ate: string) {
+        exigirRelatorios(de, ate);
+        return atendimentosFalso(de, ate);
+      },
+      async clientesDoPeriodo(de: string, ate: string) {
+        exigirRelatorios(de, ate);
+        return clientesFalso(de, ate);
       },
       async divisao() {
         exigirDono();

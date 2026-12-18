@@ -84,17 +84,28 @@ export {
 } from "./caixa";
 export {
   ATALHOS_DO_PERIODO,
+  DIAS_PARA_SUMIR,
   MAX_DIAS_DO_PERIODO,
+  MAX_QUE_SUMIRAM,
+  contarAtendimentos,
+  contarClientes,
   diasDoPeriodo,
   periodoDoAtalho,
   periodoValido,
+  quemSumiu,
   somarFaturamento,
+  type AgendamentoDoRelatorio,
   type AtalhoDoPeriodo,
+  type Atendimentos,
+  type ClienteDoRelatorio,
+  type ClienteQueSumiu,
   type Faturamento,
+  type LinhaDosAtendimentos,
   type LinhaDoFaturamento,
   type MensalidadeDoRelatorio,
   type PagamentoDoRelatorio,
   type Periodo,
+  type StatusDoRelatorio,
 } from "./relatorios";
 export {
   CICLOS_DO_CLIENTE,

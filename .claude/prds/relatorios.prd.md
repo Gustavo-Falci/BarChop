@@ -69,7 +69,7 @@ Barbearia no teste de 14 dias vê tudo (o teste libera o Completo). Plano sem o 
 | # | Milestone | Outcome | Status | Plan |
 |---|---|---|---|---|
 | 1 | Básicos de dinheiro | Dono vê faturamento do período (forma, profissional, gorjeta, desconto) e histórico do caixa; profissional vê só o dele; Grátis e recepção não veem | complete — API no ar 18/12 (#486); tela no PR 2 | `.claude/plans/relatorios-dinheiro.plan.md` |
-| 2 | Básicos de agenda e cliente | Dono vê atendimentos, cancelamentos e faltas por profissional, clientes novos × recorrentes e quem sumiu | pending | — |
+| 2 | Básicos de agenda e cliente | Dono vê atendimentos, cancelamentos e faltas por profissional, clientes novos × recorrentes e quem sumiu | in-progress | `.claude/plans/relatorios-agenda-e-clientes.plan.md` |
 | 3 | Completos | No Completo: ocupação, serviços mais vendidos, planos de assinatura e comparação de períodos; "(em breve)" sai dos preços | pending | — |
 
 ## Open Questions

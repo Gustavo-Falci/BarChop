@@ -1,0 +1,377 @@
+.pagina {
+  display: grid;
+  gap: var(--espaco-lg);
+  align-content: start;
+}
+
+/* ---------- O período: atalhos e o intervalo escolhido ---------- */
+
+.periodo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--espaco-md);
+}
+
+.atalhos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-sm);
+}
+
+/* Os mesmos pills do Caixa: o atalho atual em amarelo-claro. */
+.atalho {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--espaco-md);
+  border: var(--borda-padrao) solid var(--cor-line);
+  border-radius: var(--raio-pill);
+  font-size: var(--texto-sm);
+  font-weight: 700;
+  color: var(--cor-ink);
+}
+
+.atalho:hover {
+  border-color: var(--cor-ink);
+}
+
+.atalho[aria-current="true"] {
+  border-color: var(--cor-ink);
+  background: var(--cor-pale-yellow);
+}
+
+.escolher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--espaco-sm);
+}
+
+.campo {
+  display: grid;
+  gap: 2px;
+  font-size: var(--texto-xs);
+  font-weight: 700;
+  color: var(--cor-ink-soft);
+}
+
+.campo input {
+  min-height: 40px;
+  padding: 0 var(--espaco-sm);
+  border: var(--borda-padrao) solid var(--cor-line);
+  border-radius: var(--raio-sm);
+  background: var(--cor-paper);
+  color: var(--cor-ink);
+  font: inherit;
+  font-size: var(--texto-sm);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.campo input:focus-visible {
+  border-color: var(--cor-ink);
+}
+
+.avisoDoPeriodo {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--cor-atencao);
+  font-size: var(--texto-sm);
+  font-weight: 700;
+}
+
+/* ---------- O corpo: faturamento (largo) e histórico, um fio entre ---------- */
+
+.corpo {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.grupo {
+  display: grid;
+  gap: var(--espaco-md);
+  align-content: start;
+  padding: 0 var(--espaco-xl);
+}
+
+.grupo:first-child {
+  padding-left: 0;
+}
+
+.grupo + .grupo {
+  padding-right: 0;
+  border-left: var(--borda-hairline) solid var(--cor-line);
+}
+
+.rotulo {
+  margin: 0;
+  font-family: inherit;
+  font-size: var(--texto-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cor-ink-soft);
+  text-align: left;
+}
+
+.vazio {
+  margin: 0;
+  color: var(--cor-ink-soft);
+}
+
+.nota {
+  margin: 0;
+  color: var(--cor-ink-soft);
+  font-size: var(--texto-sm);
+}
+
+.detalhe {
+  margin: 0;
+  font-size: var(--texto-sm);
+  color: var(--cor-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* O total grande e as formas ao lado: o número que se lê primeiro. */
+.topoDoFaturamento {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem);
+  gap: var(--espaco-lg);
+  align-items: start;
+}
+
+.destaque {
+  display: grid;
+  gap: var(--espaco-xs);
+}
+
+.total {
+  margin: 0;
+  font-family: var(--fonte-display), system-ui, sans-serif;
+  font-size: var(--texto-xl);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.formas {
+  display: grid;
+  gap: var(--espaco-xs);
+  margin: 0;
+}
+
+.forma {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--espaco-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.forma dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.forma[data-vazia] {
+  color: var(--cor-ink-soft);
+}
+
+.forma[data-vazia] dd {
+  font-weight: 400;
+}
+
+/* A tabela rola sozinha no celular estreito, sem empurrar a página. */
+.rolagem {
+  overflow-x: auto;
+}
+
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabela caption {
+  padding-bottom: var(--espaco-sm);
+}
+
+.tabela th,
+.tabela td {
+  padding: var(--espaco-sm) var(--espaco-sm);
+  border-bottom: var(--borda-hairline) solid var(--cor-line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tabela th:first-child,
+.tabela td:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.tabela th:last-child,
+.tabela td:last-child {
+  padding-right: 0;
+}
+
+.tabela thead th {
+  font-size: var(--texto-xs);
+  font-weight: 700;
+  color: var(--cor-ink-soft);
+}
+
+.tabela tbody th {
+  font-weight: 700;
+}
+
+.tabela tr[data-casa] {
+  color: var(--cor-ink-soft);
+}
+
+.cabe {
+  font-weight: 700;
+  color: var(--cor-ink);
+}
+
+/* ---------- O histórico: um dia por linha ---------- */
+
+.lista {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista > li {
+  display: grid;
+  gap: var(--espaco-xs);
+  padding: var(--espaco-sm) 0;
+  border-bottom: var(--borda-hairline) solid var(--cor-line);
+}
+
+/* A linha leva ao caixa daquele dia. */
+.dia {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px var(--espaco-sm);
+  color: var(--cor-ink);
+}
+
+.dia:hover .quando {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.quando {
+  font-weight: 700;
+}
+
+.valor {
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.situacao {
+  grid-column: 1 / -1;
+  font-size: var(--texto-sm);
+  color: var(--cor-atencao);
+}
+
+.situacao[data-fechado] {
+  color: var(--cor-ok);
+}
+
+.repasses {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--texto-sm);
+  color: var(--cor-ink-soft);
+}
+
+/* ---------- Convite e botões (os da faixa do detalhe) ---------- */
+
+.principal {
+  composes: principal from "./DetalheDoAgendamento.module.css";
+}
+
+.secundaria {
+  composes: secundaria from "./DetalheDoAgendamento.module.css";
+}
+
+.convite {
+  display: grid;
+  gap: var(--espaco-md);
+  justify-items: start;
+  max-width: 40rem;
+}
+
+.convite p {
+  margin: 0;
+  font-size: var(--texto-lg);
+}
+
+/* ---------- Tela estreita: uma coluna, os fios deitados ---------- */
+
+@media (max-width: 60rem) {
+  .corpo {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--espaco-lg);
+  }
+
+  .grupo,
+  .grupo:first-child,
+  .grupo + .grupo {
+    padding: 0;
+  }
+
+  .grupo + .grupo {
+    padding-top: var(--espaco-lg);
+    border-left: none;
+    border-top: var(--borda-hairline) solid var(--cor-line);
+  }
+}
+
+@media (max-width: 30rem) {
+  .topoDoFaturamento {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* A tabela cabe sem rolar: colunas mais juntas, número menor. */
+  .tabela {
+    font-size: var(--texto-sm);
+  }
+
+  .tabela th,
+  .tabela td {
+    padding-inline: var(--espaco-xs);
+  }
+
+  /* De, Até e Ver numa linha só: os campos dividem o que sobra. */
+  .escolher {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+
+  .campo {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .campo input {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* O "Ver" na altura dos campos de data, na mesma linha. */
+.escolher .secundaria {
+  min-height: 40px;
+  padding-block: 0;
+}

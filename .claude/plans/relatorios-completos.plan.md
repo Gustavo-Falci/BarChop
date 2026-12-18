@@ -47,15 +47,15 @@ Sem migração.
 
 ## Tasks
 ### PR 1 — API de comparação, serviços e planos (deploy só da API)
-### Task 1: contas na `formato`
+### Task 1: contas na `formato` — feito (PR 1)
 - **Action**: `periodoAnterior(de, ate)` (decisão 2), `variacao(atual, anterior)`, `somarServicos(itens, somente?)` (decisão 4), `resumirPlanos(planos, assinaturas, recebimentos, usos, periodo, hoje)` (decisão 5).
 - **Validate**: vitest da `formato` (RED → GREEN).
 
-### Task 2: rotas e tipos
+### Task 2: rotas e tipos — feito (PR 1)
 - **Action**: `GET /relatorios/comparacao` (o resumo dos dois períodos reaproveitando `somarFaturamento`, `contarAtendimentos` e `contarClientes`; ocupação entra no PR 3), `/relatorios/servicos`, `/relatorios/planos`. Recurso `relatoriosCompletos`: Essencial e Grátis → 403 `recurso_do_plano`.
 - **Validate**: `relatorios-completos.test.ts` (RED 404 → GREEN); regressão dos relatórios.
 
-### Task 3: cliente da API
+### Task 3: cliente da API — feito (PR 1)
 - **Action**: `comparacao`, `servicosDoPeriodo`, `planosDoPeriodo`, reais e no dublê.
 - **Validate**: vitest do `api-client`.
 

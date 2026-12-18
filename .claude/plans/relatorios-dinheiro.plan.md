@@ -12,7 +12,7 @@ Nova tela **Relatórios** no painel (`/painel/relatorios`), com o período na UR
 2. **Dias abertos entram.** O faturamento soma tudo o que foi registrado no período. O histórico mostra cada dia com movimento e diz se está "fechado por X às HH:MM" ou "aberto". Dia fechado usa a foto do acerto; dia aberto usa a conta de agora, igual ao Caixa.
 3. **Profissional vê o histórico só com a linha dele** (saldo do dia e repasses em que entra), igual ao Caixa de hoje.
 4. **Profissional, no faturamento**: os atendimentos que ele fez, quanto cabe a ele (partes em que é beneficiário, inclusive o "cliente" de outro atendente e o fixo do plano), as gorjetas dele e as mensalidades que recebeu ou dos planos dele. Nunca o total da casa nem a linha dos colegas.
-5. **Intervalo máximo de 366 dias**; `de > ate` ou intervalo maior é 400 `periodo_invalido`.
+5. **Intervalo máximo de 366 dias**; `de > ate`, intervalo maior ou data que não existe é 422 `periodo_invalido` (regra de negócio, como o `data_invalida` do caixa; 400 fica para o schema).
 6. **Semana = segunda a domingo.**
 
 ## Patterns to Mirror
@@ -44,7 +44,7 @@ Nova tela **Relatórios** no painel (`/painel/relatorios`), com o período na UR
 | `apps/api/src/routers/relatorios.ts` | CREATE | `GET /barbearias/me/relatorios/faturamento?de&ate` e `GET /barbearias/me/relatorios/caixa?de&ate` |
 | `apps/api/src/app.ts` | UPDATE | registrar as rotas nas protegidas |
 | `apps/api/tests/routers/relatorios.test.ts` | CREATE | números, recorte por papel, plano, período inválido |
-| `apps/api/tests/routers/auth-papeis.test.ts` | UPDATE | recepção recebe 403 nas duas rotas |
+| `apps/api/tests/routers/auth-papeis.test.ts` | — | sem mudança: a matriz lá é das rotas só do dono; a recusa da recepção ficou em `relatorios.test.ts` |
 | `packages/api-client/src/barbeiro.ts` | UPDATE | `faturamento(de, ate)` e `historicoDoCaixa(de, ate)` |
 | `packages/api-client/src/falso.ts` | UPDATE | dublê com semente e o 403 do plano |
 | `packages/api-client/tests/relatorios.test.ts` | CREATE | o dublê |

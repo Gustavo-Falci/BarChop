@@ -30,6 +30,8 @@ import {
   ordenarCategorias,
   slugReservado,
   temRecurso,
+  periodoValido,
+  somarFaturamento,
   normalizarCpf,
   type AreaDeConfiguracao,
   type RegrasDeDivisao,
@@ -66,6 +68,9 @@ import type {
   OcupacaoDoDia,
   CaixaDoDia,
   DivisaoDoDinheiro,
+  DiaDoHistorico,
+  FaturamentoDoPeriodo,
+  HistoricoDoCaixa,
   MembroDoCaixa,
   SalvarDivisao,
   AssinaturaDoPainel,
@@ -1504,6 +1509,84 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
     }
   }
 
+  // Os relatórios, como routers/relatorios.ts: o papel, o plano e o
+  // período, nessa ordem.
+  function exigirRelatorios(de: string, ate: string): void {
+    if (estado.papel === "recepcao") {
+      throw new ErroDaApi(403, "sem_permissao", "seu papel na equipe não permite isto");
+    }
+    if (!temRecurso(estado.assinatura!.planoEfetivo, "relatorios")) {
+      throw new ErroDaApi(403, "recurso_do_plano", "o plano não tem este recurso: escolha um plano");
+    }
+    if (!periodoValido(de, ate)) {
+      throw new ErroDaApi(422, "periodo_invalido", "período inválido: o fim vem depois do começo, em até 366 dias");
+    }
+  }
+
+  // O GET /barbearias/me/relatorios/faturamento (lib/relatorios.ts): a
+  // mesma conta (somarFaturamento), com os pagamentos na ordem de cada dia.
+  function faturamentoFalso(de: string, ate: string): FaturamentoDoPeriodo {
+    const somente = estado.papel === "profissional" ? "bb1" : undefined;
+    const noPeriodo = (data: string) => data >= de && data <= ate;
+    const hora = (agendamentoId: string) =>
+      estado.agendamentos.find((a) => a.id === agendamentoId)?.horaInicio ?? "";
+    const pagamentos = estado
+      .pagamentos!.filter((p) => noPeriodo(p.data))
+      .sort((a, b) => a.data.localeCompare(b.data) || hora(a.agendamentoId).localeCompare(hora(b.agendamentoId)));
+    const mensalidades = estado.mensalidades!.filter((m) => noPeriodo(m.data));
+    const faturamento = somarFaturamento(
+      pagamentos.map((p) => ({
+        forma: p.forma,
+        atendente: p.atendente.id,
+        recebidoPor: p.recebidoPor.id,
+        servicosCentavos: p.servicosCentavos,
+        descontoCentavos: p.descontoCentavos,
+        gorjetaCentavos: p.gorjetaCentavos,
+        partes: p.partes.map((parte) => ({
+          beneficiario: parte.beneficiario?.id ?? null,
+          motivo: parte.motivo,
+          valorCentavos: parte.valorCentavos,
+        })),
+      })),
+      mensalidades.map((m) => ({
+        forma: m.forma,
+        recebidoPor: m.recebidoPor?.id ?? null,
+        vendedor: m.plano.vendedor?.id ?? null,
+        valorCentavos: m.valorCentavos,
+        casaCentavos: m.casaCentavos,
+      })),
+      somente
+    );
+    return {
+      de,
+      ate,
+      ...faturamento,
+      pessoas: faturamento.pessoas.map((l) => ({ ...l, pessoa: l.pessoa === null ? null : membroDoCaixa(l.pessoa) })),
+    };
+  }
+
+  // O GET /barbearias/me/relatorios/caixa: cada dia com movimento ou
+  // fechado, do mais recente, com o caixa daquele dia.
+  function historicoFalso(de: string, ate: string): HistoricoDoCaixa {
+    const somente = estado.papel === "profissional";
+    const datas = new Set(
+      [...estado.pagamentos!.map((p) => p.data), ...estado.mensalidades!.map((m) => m.data), ...estado.diasFechados!].filter(
+        (data) => data >= de && data <= ate
+      )
+    );
+    const dias: DiaDoHistorico[] = [...datas]
+      .sort((a, b) => b.localeCompare(a))
+      .map((data) => {
+        const caixa = caixaDoDiaFalso(data);
+        return { data, entrouCentavos: caixa.totais.totalCentavos, fechamento: caixa.fechamento, acerto: caixa.acerto };
+      })
+      .filter(
+        (dia) =>
+          !somente || dia.entrouCentavos > 0 || dia.acerto.pessoas.length > 0 || dia.acerto.repasses.length > 0
+      );
+    return { de, ate, dias };
+  }
+
   // Quem fechou cada dia e quando. Dia fechado pela semente sem registro
   // aqui: fechado pelo dono, no fim do dia.
   const fechamentos = new Map<string, { fechadoEm: string; fechadoPor: MembroDoCaixa }>();
@@ -2792,6 +2875,14 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
         exigirCaixa();
         estado.diasFechados = estado.diasFechados!.filter((d) => d !== data);
         fechamentos.delete(data);
+      },
+      async faturamento(de: string, ate: string) {
+        exigirRelatorios(de, ate);
+        return faturamentoFalso(de, ate);
+      },
+      async historicoDoCaixa(de: string, ate: string) {
+        exigirRelatorios(de, ate);
+        return historicoFalso(de, ate);
       },
       async divisao() {
         exigirDono();

@@ -1,5 +1,10 @@
 import type { MotivoDaParte, MotivoDoPlano, Parte } from "./caixa";
-import { FORMAS_DA_MENSALIDADE, type FormaDaMensalidade, type FormaDoCaixa } from "./planos-do-cliente";
+import {
+  FORMAS_DA_MENSALIDADE,
+  type FormaDaMensalidade,
+  type FormaDoCaixa,
+  type SituacaoDoAssinante,
+} from "./planos-do-cliente";
 
 // Os relatórios (PRD `relatorios`, marco 1, plano `relatorios-dinheiro`):
 // o período que a tela escolhe e a soma do faturamento. A soma usa os
@@ -344,4 +349,163 @@ export function quemSumiu(
     )
     .map(({ id, nome, telefone, ultimaVisita, visitas }) => ({ id, nome, telefone, ultimaVisita, visitas }));
   return { sumiram: todos.slice(0, MAX_QUE_SUMIRAM), maisSumiram: Math.max(0, todos.length - MAX_QUE_SUMIRAM) };
+}
+
+// ---------------------------------------------------------------------
+// Marco 3 (plano relatorios-completos): o período anterior da
+// comparação, a variação, os serviços mais vendidos e os planos de
+// assinatura. Decisões do dono, 18/12/2026.
+
+function somarDiasNaData(data: string, dias: number): string {
+  return paraData(new Date(exigirData(data).getTime() + dias * UM_DIA_MS));
+}
+
+// Mês inteiro compara com o mês anterior inteiro; qualquer outro período,
+// com o mesmo número de dias logo antes (decisão 2).
+export function periodoAnterior(de: string, ate: string): Periodo {
+  const inicio = exigirData(de);
+  const doMesDoInicio = doMes(inicio.getUTCFullYear(), inicio.getUTCMonth());
+  if (doMesDoInicio.de === de && doMesDoInicio.ate === ate) {
+    return doMes(inicio.getUTCFullYear(), inicio.getUTCMonth() - 1);
+  }
+  const dias = diasDoPeriodo(de, ate);
+  return { de: somarDiasNaData(de, -dias), ate: somarDiasNaData(de, -1) };
+}
+
+// "relativa": quanto mudou sobre o anterior (0,2 = +20%), null sem base.
+// "pontos": a diferença entre duas frações (0,05 = +5 pontos).
+export function variacao(
+  atual: number | null,
+  anterior: number | null,
+  tipo: "relativa" | "pontos"
+): number | null {
+  if (atual === null || anterior === null) return null;
+  if (tipo === "pontos") return atual - anterior;
+  return anterior === 0 ? null : (atual - anterior) / anterior;
+}
+
+// Um serviço de um atendimento concluído, pelo preço no agendamento
+// (decisão 4); `peloPlano` = saiu pelo plano de assinatura do cliente.
+export interface ItemDoServico {
+  servico: string;
+  profissional: string;
+  precoCentavos: number;
+  peloPlano: boolean;
+}
+
+export interface LinhaDoServico {
+  servico: string;
+  quantidade: number;
+  valorCentavos: number;
+  peloPlano: number;
+}
+
+export interface Servicos {
+  quantidade: number;
+  valorCentavos: number;
+  // Maior valor primeiro; no mesmo valor, o mais vendido.
+  servicos: LinhaDoServico[];
+}
+
+export function somarServicos(itens: readonly ItemDoServico[], somente?: string): Servicos {
+  const linhas = new Map<string, LinhaDoServico>();
+  let quantidade = 0;
+  let valorCentavos = 0;
+  for (const item of itens) {
+    if (somente !== undefined && item.profissional !== somente) continue;
+    let linha = linhas.get(item.servico);
+    if (!linha) {
+      linha = { servico: item.servico, quantidade: 0, valorCentavos: 0, peloPlano: 0 };
+      linhas.set(item.servico, linha);
+    }
+    linha.quantidade += 1;
+    linha.valorCentavos += item.precoCentavos;
+    if (item.peloPlano) linha.peloPlano += 1;
+    quantidade += 1;
+    valorCentavos += item.precoCentavos;
+  }
+  const servicos = [...linhas.values()].sort(
+    (a, b) => b.valorCentavos - a.valorCentavos || b.quantidade - a.quantidade
+  );
+  return { quantidade, valorCentavos, servicos };
+}
+
+// Os planos e o que aconteceu com eles. Datas no dia da barbearia;
+// `vendedor` nulo = plano da casa.
+export interface PlanoDoRelatorio {
+  id: string;
+  vendedor: string | null;
+  ativo: boolean;
+}
+
+export interface AssinaturaDoRelatorio {
+  plano: string;
+  situacao: SituacaoDoAssinante;
+  criadaEm: string;
+  canceladaEm: string | null;
+}
+
+export interface LinhaDoPlano {
+  plano: string;
+  ativos: number;
+  novos: number;
+  cancelados: number;
+  mensalidades: { quantidade: number; valorCentavos: number };
+  usos: number;
+}
+
+export interface Planos extends Omit<LinhaDoPlano, "plano"> {
+  // Na ordem dos planos; desativado só com movimento.
+  planos: LinhaDoPlano[];
+}
+
+// Ativos = ativa ou teste, hoje; novos = criados no período (pendente,
+// que nunca começou, não conta); cancelados = cancelados no período
+// (decisão 5). `somente` = só os planos que o profissional vende.
+export function resumirPlanos(
+  planos: readonly PlanoDoRelatorio[],
+  assinaturas: readonly AssinaturaDoRelatorio[],
+  recebimentos: readonly { plano: string; data: string; valorCentavos: number }[],
+  usos: readonly { plano: string; data: string }[],
+  periodo: Periodo,
+  somente?: string
+): Planos {
+  const noPeriodo = (data: string | null) => data !== null && data >= periodo.de && data <= periodo.ate;
+  const linhas = planos
+    .filter((plano) => somente === undefined || plano.vendedor === somente)
+    .map((plano) => {
+      const delas = assinaturas.filter((a) => a.plano === plano.id);
+      const recebidas = recebimentos.filter((r) => r.plano === plano.id && noPeriodo(r.data));
+      const linha: LinhaDoPlano = {
+        plano: plano.id,
+        ativos: delas.filter((a) => a.situacao === "ativa" || a.situacao === "teste").length,
+        novos: delas.filter((a) => a.situacao !== "pendente" && noPeriodo(a.criadaEm)).length,
+        cancelados: delas.filter((a) => noPeriodo(a.canceladaEm)).length,
+        mensalidades: {
+          quantidade: recebidas.length,
+          valorCentavos: recebidas.reduce((soma, r) => soma + r.valorCentavos, 0),
+        },
+        usos: usos.filter((u) => u.plano === plano.id && noPeriodo(u.data)).length,
+      };
+      return { plano, linha };
+    })
+    .filter(
+      ({ plano, linha }) =>
+        plano.ativo || linha.ativos + linha.novos + linha.cancelados + linha.mensalidades.quantidade + linha.usos > 0
+    )
+    .map(({ linha }) => linha);
+
+  const somar = (campo: "ativos" | "novos" | "cancelados" | "usos") =>
+    linhas.reduce((soma, l) => soma + l[campo], 0);
+  return {
+    ativos: somar("ativos"),
+    novos: somar("novos"),
+    cancelados: somar("cancelados"),
+    mensalidades: {
+      quantidade: linhas.reduce((soma, l) => soma + l.mensalidades.quantidade, 0),
+      valorCentavos: linhas.reduce((soma, l) => soma + l.mensalidades.valorCentavos, 0),
+    },
+    usos: somar("usos"),
+    planos: linhas,
+  };
 }

@@ -1103,6 +1103,68 @@ export interface ClientesDoPeriodo {
   maisSumiram: number;
 }
 
+// Os relatórios completos (PRD relatorios, marco 3), só no Completo
+// (recurso `relatoriosCompletos`). O profissional recebe só o dele.
+
+// GET /barbearias/me/relatorios/comparacao: o período e o anterior (mês
+// inteiro → mês anterior; senão, os mesmos dias logo antes). Ticket
+// médio = o que entrou nos atendimentos ÷ atendimentos pagos.
+export interface ResumoDoPeriodo {
+  de: string;
+  ate: string;
+  faturamentoCentavos: number;
+  atendidos: number;
+  ticketMedioCentavos: number | null;
+  taxaDeFalta: number | null;
+  clientesNovos: number;
+}
+
+export interface ComparacaoDoPeriodo {
+  atual: ResumoDoPeriodo;
+  anterior: ResumoDoPeriodo;
+}
+
+// GET /barbearias/me/relatorios/servicos: atendimentos concluídos, pelo
+// preço do serviço no agendamento; maior valor primeiro.
+export interface LinhaDoServicoDoPeriodo {
+  servico: { id: string; nome: string };
+  quantidade: number;
+  valorCentavos: number;
+  peloPlano: number;
+}
+
+export interface ServicosDoPeriodo {
+  de: string;
+  ate: string;
+  quantidade: number;
+  valorCentavos: number;
+  servicos: LinhaDoServicoDoPeriodo[];
+}
+
+// GET /barbearias/me/relatorios/planos: ativos hoje (ativa ou teste);
+// novos, cancelados, mensalidades e usos no período. `vendedor` nulo =
+// plano da casa.
+export interface LinhaDoPlanoDoPeriodo {
+  plano: { id: string; nome: string };
+  vendedor: MembroDoCaixa | null;
+  ativos: number;
+  novos: number;
+  cancelados: number;
+  mensalidades: { quantidade: number; valorCentavos: number };
+  usos: number;
+}
+
+export interface PlanosDoPeriodo {
+  de: string;
+  ate: string;
+  ativos: number;
+  novos: number;
+  cancelados: number;
+  mensalidades: { quantidade: number; valorCentavos: number };
+  usos: number;
+  planos: LinhaDoPlanoDoPeriodo[];
+}
+
 // A matriz enviada substitui a dos membros listados; quem não vem em
 // `parteDaCasa` fica como estava.
 export interface SalvarDivisao {

@@ -1011,6 +1011,53 @@ export interface DivisaoDoDinheiro {
   matriz: RegraDaMatriz[];
 }
 
+// Os relatórios (PRD relatorios, marco 1). Dono e profissional; plano sem
+// `relatorios`: 403 `recurso_do_plano`. O profissional recebe só o dele.
+// Período em "YYYY-MM-DD", com as duas pontas, até 366 dias.
+
+export interface LinhaDoFaturamentoDoPeriodo {
+  // `null` = a casa.
+  pessoa: MembroDoCaixa | null;
+  atendimentos: number;
+  // O que os clientes pagaram nos atendimentos dele, com gorjeta.
+  atendeuCentavos: number;
+  gorjetaCentavos: number;
+  // O que a divisão deu a ele no período (com mensalidades dos planos dele).
+  cabeCentavos: number;
+}
+
+// GET /barbearias/me/relatorios/faturamento?de=&ate=. Os totais somam
+// como o caixa: o período é a soma dos caixas dos dias.
+export interface FaturamentoDoPeriodo {
+  de: string;
+  ate: string;
+  totalCentavos: number;
+  porForma: TotalDaForma[];
+  atendimentos: number;
+  descontoCentavos: number;
+  gorjetaCentavos: number;
+  mensalidades: { quantidade: number; valorCentavos: number };
+  // A casa por último; o profissional recebe só a linha dele.
+  pessoas: LinhaDoFaturamentoDoPeriodo[];
+}
+
+// Um dia com movimento (pagamento ou mensalidade) ou fechado. Fechado: o
+// acerto é a foto gravada ao fechar; aberto: a conta de agora.
+export interface DiaDoHistorico {
+  data: string;
+  entrouCentavos: number;
+  fechamento: { fechadoEm: string; fechadoPor: MembroDoCaixa } | null;
+  acerto: { pessoas: LinhaDoAcertoDoCaixa[]; repasses: RepasseDoCaixa[] };
+}
+
+// GET /barbearias/me/relatorios/caixa?de=&ate=. Do dia mais recente pro
+// mais antigo.
+export interface HistoricoDoCaixa {
+  de: string;
+  ate: string;
+  dias: DiaDoHistorico[];
+}
+
 // A matriz enviada substitui a dos membros listados; quem não vem em
 // `parteDaCasa` fica como estava.
 export interface SalvarDivisao {

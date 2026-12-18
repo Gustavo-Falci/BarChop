@@ -83,6 +83,20 @@ export {
   type Repasse,
 } from "./caixa";
 export {
+  ATALHOS_DO_PERIODO,
+  MAX_DIAS_DO_PERIODO,
+  diasDoPeriodo,
+  periodoDoAtalho,
+  periodoValido,
+  somarFaturamento,
+  type AtalhoDoPeriodo,
+  type Faturamento,
+  type LinhaDoFaturamento,
+  type MensalidadeDoRelatorio,
+  type PagamentoDoRelatorio,
+  type Periodo,
+} from "./relatorios";
+export {
   CICLOS_DO_CLIENTE,
   DIAS_PARA_CANCELAR,
   MINIMO_DA_INFINITEPAY_CENTAVOS,

@@ -444,3 +444,15 @@ export function IconeOrdem(props: Props) {
     </Base>
   );
 }
+
+// Três barras sobre a linha de base: os Relatórios.
+export function IconeGrafico(props: Props) {
+  return (
+    <Base {...props}>
+      <path d="M4 20h16" />
+      <path d="M7 16v-4" />
+      <path d="M12 16V6" />
+      <path d="M17 16v-7" />
+    </Base>
+  );
+}

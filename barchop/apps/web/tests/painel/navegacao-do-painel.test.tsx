@@ -28,14 +28,18 @@ function stubMatchMedia(prefereEscuro: boolean): void {
 }
 
 function montar(falso = criarApiClientFalso()) {
-  render(
+  montarComDesmonte(falso);
+  return falso;
+}
+
+function montarComDesmonte(falso = criarApiClientFalso()) {
+  return render(
     <ProvedorDoPainel valor={{ barbeiro: falso.barbeiro, publico: falso.publico }}>
       <SessaoDoPainel>
         <NavegacaoDoPainel />
       </SessaoDoPainel>
     </ProvedorDoPainel>
   );
-  return falso;
 }
 
 describe("navegação do painel", () => {
@@ -118,6 +122,32 @@ describe("navegação do painel", () => {
       .map((link) => link.textContent)
       .filter((nome) => ["Agenda", "Caixa", "Folgas"].includes(nome ?? ""));
     expect(nomes).toEqual(["Agenda", "Caixa", "Folgas"]);
+  });
+
+  it("Relatórios vem depois de Planos, pro dono e pro profissional", async () => {
+    for (const papel of ["dono", "profissional"] as const) {
+      navegacaoFalsa.redefinir({ pathname: "/painel/relatorios" });
+      const { unmount } = montarComDesmonte(criarApiClientFalso({ papel }));
+
+      const relatorios = await screen.findByRole("link", { name: "Relatórios" });
+      expect(relatorios).toHaveAttribute("href", "/painel/relatorios");
+      expect(relatorios).toHaveAttribute("aria-current", "page");
+      const nomes = screen
+        .getAllByRole("link")
+        .map((link) => link.textContent)
+        .filter((nome) => ["Planos", "Relatórios", "Folgas"].includes(nome ?? ""));
+      expect(nomes).toEqual(["Planos", "Relatórios", "Folgas"]);
+      unmount();
+    }
+  });
+
+  it("a recepção não vê Relatórios", async () => {
+    navegacaoFalsa.redefinir({ pathname: "/painel" });
+
+    montar(criarApiClientFalso({ papel: "recepcao" }));
+
+    await screen.findByRole("link", { name: "Planos" });
+    expect(screen.queryByRole("link", { name: "Relatórios" })).toBeNull();
   });
 
   it("tema e Sair não moram mais na barra lateral — foram pra barra de topo", async () => {

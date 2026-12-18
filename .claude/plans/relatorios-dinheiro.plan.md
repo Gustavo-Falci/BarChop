@@ -114,7 +114,7 @@ pnpm turbo run lint --filter=@barchop/formato --filter=@barchop/api --filter=@ba
 | "Esta semana" e "hoje" no fuso errado | Low | `hoje` vem do relógio da barbearia como no Caixa (`hojeIso`); atalho calculado na tela e testado com `agora` fixo |
 
 ## Acceptance
-- [ ] All tasks complete
-- [ ] Validation passes
-- [ ] Patterns mirrored, not reinvented
-- [ ] Decisões 1 a 6 confirmadas pelo dono e registradas no PRD
+- [x] All tasks complete
+- [x] Validation passes
+- [x] Patterns mirrored, not reinvented
+- [x] Decisões 1 a 6 confirmadas pelo dono (18/12)

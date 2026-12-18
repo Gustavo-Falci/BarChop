@@ -15,6 +15,7 @@ import {
   IconeEngrenagem,
   IconeEquipe,
   IconeGrade,
+  IconeGrafico,
   IconeMais,
   IconeRecolher,
   IconeTesoura,
@@ -40,6 +41,8 @@ const SECUNDARIAS = [
   // Pra todos: a recepção vende no balcão, o profissional vê os dele; no
   // Essencial, o convite.
   { href: "/painel/planos", rotulo: "Planos", Icone: IconeCiclo },
+  // Dono e profissional (que vê só o dele); a recepção não vê relatórios.
+  { href: "/painel/relatorios", rotulo: "Relatórios", Icone: IconeGrafico, semRecepcao: true },
   // Pra todos: o profissional bloqueia a própria agenda.
   { href: "/painel/bloqueios", rotulo: "Folgas", Icone: IconeBloqueio },
   { href: "/painel/clientes", rotulo: "Clientes", Icone: IconeCliente },
@@ -65,7 +68,9 @@ function ehAtual(href: string, caminho: string): boolean {
 
 export function NavegacaoDoPainel() {
   const { slug, perfil, marca } = usePainel();
-  const secundarias = SECUNDARIAS.filter((link) => !link.soDoDono || perfil.papel === "dono");
+  const secundarias = SECUNDARIAS.filter(
+    (link) => (!link.soDoDono || perfil.papel === "dono") && (!link.semRecepcao || perfil.papel !== "recepcao")
+  );
   const caminho = usePathname();
   const [recolhida, setRecolhida] = useState(false);
   const [maisAberto, setMaisAberto] = useState(false);

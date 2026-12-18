@@ -102,6 +102,6 @@ npx eslint <arquivos tocados>
 
 ## Acceptance
 - [x] Decisões 1 a 8 confirmadas pelo dono (18/12)
-- [ ] All tasks complete
-- [ ] Validation passes
-- [ ] Patterns mirrored, not reinvented
+- [x] All tasks complete
+- [x] Validation passes
+- [x] Patterns mirrored, not reinvented

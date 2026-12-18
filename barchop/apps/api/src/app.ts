@@ -23,6 +23,7 @@ import { registrarRotaWebhookStripePlanos } from "./routers/webhook-stripe-plano
 import { registrarRotaWebhookStripe } from "./routers/webhook-stripe";
 import { registrarRotasAuthCliente } from "./routers/auth-cliente";
 import { registrarRotasCaixa } from "./routers/caixa";
+import { registrarRotasRelatorios } from "./routers/relatorios";
 import {
   registrarRotasAgendamentos,
   registrarRotasAgendamentosPublicas,
@@ -269,6 +270,7 @@ export function buildApp(
     registrarRotasClientes(protegidas);
     registrarRotasAgendamentos(protegidas);
     registrarRotasCaixa(protegidas);
+    registrarRotasRelatorios(protegidas);
     registrarRotasEquipe(protegidas, limitesDeEquipe);
     registrarRotasPlanos(protegidas);
     registrarRotasAssinantes(protegidas);

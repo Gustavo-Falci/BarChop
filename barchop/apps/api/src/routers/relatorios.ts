@@ -1,0 +1,47 @@
+import { prisma } from "@barchop/database";
+import type { FaturamentoDoPeriodo, HistoricoDoCaixa } from "@barchop/types";
+import { garantirRecurso } from "../lib/assinatura";
+import { PADRAO_DATA } from "../lib/padroes";
+import { faturamentoDoPeriodo, historicoDoCaixa, periodoDoRelatorio } from "../lib/relatorios";
+import { agendaVisivel, exigirPapel } from "../plugins/auth";
+import type { App } from "../tipos";
+
+// Os relatórios de dinheiro (PRD relatorios, marco 1, plano
+// relatorios-dinheiro). Dono vê a barbearia toda; o profissional, só o
+// dele (`agendaVisivel`); a recepção não vê (403 antes de tudo). Plano
+// sem `relatorios` (Grátis) é 403 `recurso_do_plano`; período inválido,
+// 422 `periodo_invalido`.
+
+const filtroDoPeriodo = {
+  type: "object",
+  additionalProperties: false,
+  required: ["de", "ate"],
+  properties: {
+    de: { type: "string", pattern: PADRAO_DATA },
+    ate: { type: "string", pattern: PADRAO_DATA },
+  },
+} as const;
+
+export function registrarRotasRelatorios(app: App): void {
+  app.get(
+    "/barbearias/me/relatorios/faturamento",
+    { onRequest: exigirPapel("dono", "profissional"), schema: { querystring: filtroDoPeriodo } },
+    async (request): Promise<FaturamentoDoPeriodo> => {
+      const { barbeariaId } = request.user;
+      await garantirRecurso(prisma, barbeariaId, "relatorios", new Date());
+      const periodo = periodoDoRelatorio(request.query.de, request.query.ate);
+      return faturamentoDoPeriodo(prisma, { barbeariaId, periodo, somente: agendaVisivel(request).barbeiroId });
+    }
+  );
+
+  app.get(
+    "/barbearias/me/relatorios/caixa",
+    { onRequest: exigirPapel("dono", "profissional"), schema: { querystring: filtroDoPeriodo } },
+    async (request): Promise<HistoricoDoCaixa> => {
+      const { barbeariaId } = request.user;
+      await garantirRecurso(prisma, barbeariaId, "relatorios", new Date());
+      const periodo = periodoDoRelatorio(request.query.de, request.query.ate);
+      return historicoDoCaixa(prisma, { barbeariaId, periodo, somente: agendaVisivel(request).barbeiroId });
+    }
+  );
+}

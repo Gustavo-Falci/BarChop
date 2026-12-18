@@ -353,7 +353,25 @@ function mensalidadesDoDia(db: Prisma.TransactionClient, barbeariaId: string, da
 // parte da casa de hoje, que pode ter mudado: a casa leva a parte dela,
 // e quem vende o resto (no plano da casa, a casa leva tudo). A online
 // foi recebida pelo dono da conta: a casa (`null`) no plano da casa.
-function contarOAcerto(pagamentos: readonly PagamentoDoDia[], mensalidades: readonly MensalidadeDoDia[]): AcertoDoDia {
+//
+// Os tipos pedem só o que a conta lê: os relatórios (lib/relatorios.ts)
+// contam com uma consulta mais enxuta.
+export interface PagamentoParaOAcerto {
+  recebidoPorId: string;
+  partes: readonly { beneficiarioId: string | null; motivo: string; valorCentavos: number }[];
+}
+
+export interface MensalidadeParaOAcerto {
+  recebidoPorId: string | null;
+  valorCentavos: number;
+  casaCentavos: number;
+  assinatura: { plano: { vendedorId: string | null } };
+}
+
+export function contarOAcerto(
+  pagamentos: readonly PagamentoParaOAcerto[],
+  mensalidades: readonly MensalidadeParaOAcerto[]
+): AcertoDoDia {
   const dosPagamentos = pagamentos.flatMap((pagamento) => {
     const partes = naOrdemDaConta(pagamento.partes).map((parte) => ({
       beneficiario: parte.beneficiarioId,
@@ -378,6 +396,26 @@ function contarOAcerto(pagamentos: readonly PagamentoDoDia[], mensalidades: read
     ].filter((parte) => parte.valorCentavos > 0),
   }));
   return acertoDoDia([...dosPagamentos, ...dasMensalidades]);
+}
+
+// O acerto com os nomes, recortado pro profissional (`somente`): a linha
+// dele e os repasses em que entra. O caixa do dia e o histórico dos
+// relatórios mostram com esta mesma função.
+export function acertoNaTela(
+  acerto: AcertoDoDia,
+  membro: (id: string) => MembroDoCaixa,
+  somente?: string
+): CaixaDoDia["acerto"] {
+  const pessoas = somente ? acerto.pessoas.filter((l) => l.pessoa === somente) : acerto.pessoas;
+  const repasses = somente ? acerto.repasses.filter((r) => r.de === somente || r.para === somente) : acerto.repasses;
+  return {
+    pessoas: pessoas.map((l) => ({ ...l, pessoa: l.pessoa === null ? null : membro(l.pessoa) })),
+    repasses: repasses.map((r) => ({
+      de: r.de === null ? null : membro(r.de),
+      para: r.para === null ? null : membro(r.para),
+      valorCentavos: r.valorCentavos,
+    })),
+  };
 }
 
 // O caixa de um dia. `somente` = o profissional logado: ele vê os
@@ -428,8 +466,6 @@ export async function caixaDoDia(
   const pagamentos = somente ? todos.filter(entra) : todos;
   const dele = (m: MensalidadeDoDia) => m.recebidoPorId === somente || m.assinatura.plano.vendedorId === somente;
   const mensalidades = somente ? todasAsMensalidades.filter(dele) : todasAsMensalidades;
-  const pessoas = somente ? acerto.pessoas.filter((l) => l.pessoa === somente) : acerto.pessoas;
-  const repasses = somente ? acerto.repasses.filter((r) => r.de === somente || r.para === somente) : acerto.repasses;
 
   // A mensalidade é dinheiro que entrou: entra nos totais, ou o total do
   // dia não bate com o que cada um segura. A online, numa linha à parte:
@@ -475,14 +511,7 @@ export async function caixaDoDia(
       },
     })),
     totais: { totalCentavos: porForma.reduce((soma, f) => soma + f.valorCentavos, 0), porForma },
-    acerto: {
-      pessoas: pessoas.map((l) => ({ ...l, pessoa: l.pessoa === null ? null : membro(l.pessoa) })),
-      repasses: repasses.map((r) => ({
-        de: r.de === null ? null : membro(r.de),
-        para: r.para === null ? null : membro(r.para),
-        valorCentavos: r.valorCentavos,
-      })),
-    },
+    acerto: acertoNaTela(acerto, membro, somente),
     pendencias: pendentes.map((a) => ({
       agendamentoId: a.id,
       horaInicio: dateParaHora(a.horaInicio),

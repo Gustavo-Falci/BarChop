@@ -269,7 +269,7 @@ describe("quem vê", () => {
 });
 
 describe("o período", () => {
-  it("fim antes do começo, mais de 366 dias ou data que não existe: 400", async () => {
+  it("fim antes do começo, mais de 366 dias ou data que não existe: 422", async () => {
     const c = await cenario();
 
     for (const [de, ate] of [
@@ -278,7 +278,7 @@ describe("o período", () => {
       ["2026-02-30", "2026-03-01"],
     ]) {
       for (const resposta of [await faturamento(c, de, ate), await historico(c, de, ate)]) {
-        expect(resposta.statusCode).toBe(400);
+        expect(resposta.statusCode).toBe(422);
         expect(resposta.json().erro).toBe("periodo_invalido");
       }
     }

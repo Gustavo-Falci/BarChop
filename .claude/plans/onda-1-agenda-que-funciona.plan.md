@@ -4,7 +4,30 @@
 **Selected Milestone**: 1 — Onda 1 — Agenda que funciona (MVP + piloto)
 **Complexity**: Large
 
-## RETOMAR AQUI (2026-12-17 — Google Ads com aviso de cookies e dia por ordem de chegada no ar) — vale mais que as seções abaixo
+## RETOMAR AQUI (2026-12-18 — Relatórios: marcos 1 e 2 prontos, marco 3 começado) — vale mais que as seções abaixo
+
+**Estado:**
+- **`main` = merge deste PR de docs** (antes `4ea44566`, #490). Nenhum PR nosso aberto; os do Dependabot (#469 a #473) seguem sem olhar.
+- **Produção:** API até o #488 e web até o #487, com o deploy feito pelo dono em 18/12. O deploy do web do #489 não foi confirmado.
+- **PEDE DEPLOY: web (#489) + API (#490).** Sem migração. No `docker compose up -d`, deixar o "Recreate" terminar: um Ctrl+C no meio deixou a API em 502 em 18/12 (saída: `docker rm -f <id>` + `docker compose up -d api`).
+- Branch `relatorios-completos-api` (#490, mergeada) ainda no GitHub: apagar só com ok do dono.
+
+**Feito em 18/12 — Relatórios (Onda 2, marco 4).** PRD `.claude/prds/relatorios.prd.md` (#485). Básicos (recurso `relatorios`, Essencial e Completo) e completos (`relatoriosCompletos`, só Completo); dono vê tudo, profissional só o dele, recepção e Grátis não veem. Tela `/painel/relatorios`, com o período (Hoje, Esta semana, Este mês, Mês passado, De/Até; até 366 dias).
+- **Marco 1, dinheiro** (plano `relatorios-dinheiro.plan.md`): #486 API (`/relatorios/faturamento` e `/relatorios/caixa`, mesma conta do Caixa) e #487 tela (faturamento por forma e por profissional, histórico do caixa). NO AR.
+- **Marco 2, agenda e cliente** (plano `relatorios-agenda-e-clientes.plan.md`): #488 API (`/relatorios/atendimentos` e `/relatorios/clientes`) NO AR; #489 tela (atendimentos e faltas com "sem marcar"; clientes novos × recorrentes; quem sumiu há mais de 30 dias, com WhatsApp) mergeada, pede deploy do web.
+- **Marco 3, completos** (plano `relatorios-completos.plan.md`, 4 PRs, decisões 1-8 confirmadas): #490 = PR 1, API de `/relatorios/comparacao` (período × anterior: mês inteiro → mês anterior, senão os mesmos dias antes), `/relatorios/servicos` (concluídos, preço no agendamento, "pelo plano") e `/relatorios/planos` (ativos, novos, cancelados, mensalidades, usos). Mergeado, pede deploy da API.
+
+**Lições:**
+- **Teste com planos de assinatura direto no banco:** plano da casa exige `fixoPorAtendimentoCentavos`; forma da assinatura é `no_balcao` ou `online`; uma assinatura viva por plano e cliente; recebimento no balcão exige `recebidoPorId`.
+- **Prettier não é usado no repo** (arquivos antigos também acusam diferença): validar com tsc e eslint.
+
+**Ao retomar:**
+1. Deploy do web (#489) e da API (#490); conferir `/painel/relatorios` logado como dono.
+2. Marco 3, PR 2 (Task 4 do plano): tela dos completos — comparação no topo (com a variação), faixa Serviços mais vendidos · Planos de assinatura e, no Essencial, a linha "fazem parte do plano Completo" com "Ver os planos" só pro dono.
+3. Marco 3, PR 3 (API da ocupação: jornada de hoje menos pausas e bloqueios, mapa dia × hora; a comparação ganha a ocupação) e PR 4 (tela da ocupação + tirar o "(em breve)" de Relatórios na tabela de preços e nas Faturas; o WhatsApp continua "(em breve)").
+4. Continuam valendo os pendentes de 17/12 e 16/12 abaixo.
+
+## RETOMAR AQUI (2026-12-17 — Google Ads com aviso de cookies e dia por ordem de chegada no ar) — histórico
 
 **Estado:**
 - **`main` = merge deste PR de docs** (antes `197ad045`, #482). **Produção = `f1f2990c`** (#481): o dono fez o deploy da API e do web em 17/12. Conferido por curl (`GET /barbearias/jesus-barber/agenda-cheia` devolve `porChegada`). A migração `20261217120000_dia_por_chegada` já foi aplicada. Nada pede deploy (#482 e este PR são só docs).

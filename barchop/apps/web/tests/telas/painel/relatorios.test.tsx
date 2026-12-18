@@ -210,3 +210,128 @@ describe("tela de Relatórios", () => {
     expect(screen.queryByRole("region", { name: /faturamento/i })).not.toBeInTheDocument();
   });
 });
+
+// Marco 2 (PR 2 do plano relatorios-agenda-e-clientes): a segunda faixa,
+// com os atendimentos e faltas e os clientes. "Hoje" do dublê = o AGORA.
+describe("tela de Relatórios — atendimentos e clientes", () => {
+  type Status = "pendente" | "confirmado" | "concluido" | "cancelado" | "no_show";
+
+  beforeEach(() => {
+    localStorage.clear();
+    navegacaoFalsa.redefinir({ pathname: "/painel/relatorios" });
+  });
+
+  function marcado(id: string, clienteId: string, data: string, status: Status, barbeiro: { id: string; nome: string }) {
+    return { ...agendamento(id, data, "10:00", barbeiro), clienteId, status };
+  }
+
+  const cliente = (id: string, nome: string, telefone: string) => ({ id, nome, telefone, email: null, temConta: false });
+  const RAFA = { id: "bb1", nome: "Rafael" };
+  const GUS = { id: "bb0", nome: "Gustavo" };
+
+  // Setembro: Rafael atende o João (que vem desde março) e deixa um
+  // horário do dia 9 sem marcar; Gustavo atende o Bruno pela 1ª vez e ele
+  // falta no dia seguinte. Davi (do Rafael) e Edu (do Gustavo) sumiram.
+  function semearAgenda(extra: SementeFalsa = {}) {
+    return criarApiClientFalso({
+      hoje: "2026-09-10",
+      clientes: [
+        cliente("c1", "João Silva", "(11) 99999-0001"),
+        cliente("c2", "Bruno Costa", "(11) 99999-0002"),
+        cliente("c3", "Davi Souza", "(11) 99999-0003"),
+        cliente("c4", "Edu Lima", "(11) 99999-0004"),
+      ],
+      equipe: [RAFAEL, GUSTAVO],
+      agendamentos: [
+        marcado("a1", "c1", "2026-03-01", "concluido", RAFA),
+        marcado("a2", "c1", "2026-09-08", "concluido", RAFA),
+        marcado("a3", "c2", "2026-09-08", "concluido", GUS),
+        marcado("a4", "c2", "2026-09-09", "no_show", GUS),
+        marcado("a5", "c1", "2026-09-09", "confirmado", RAFA),
+        marcado("a6", "c3", "2026-07-01", "concluido", RAFA),
+        marcado("a7", "c4", "2026-07-20", "concluido", GUS),
+      ],
+      donosDosClientes: { c1: "bb1", c2: "bb0", c3: "bb1", c4: "bb0" },
+      ...extra,
+    });
+  }
+
+  it("os atendimentos: atendidos, taxa de falta e cada profissional com o que ficou sem marcar", async () => {
+    montarPainel(<Relatorios agora={AGORA} />, semearAgenda());
+
+    const atendimentos = await screen.findByRole("region", { name: /atendimentos e faltas/i });
+    expect(within(atendimentos).getByText(/33%/)).toBeInTheDocument();
+    const tabela = within(atendimentos).getByRole("table", { name: /por profissional/i });
+    const linhas = within(tabela)
+      .getAllByRole("row")
+      .slice(1)
+      .map((linha) => within(linha).getAllByRole("cell").map((celula) => celula.textContent));
+    expect(within(tabela).getAllByRole("rowheader").map((c) => c.textContent)).toEqual(["Rafael", "Gustavo"]);
+    expect(linhas).toEqual([
+      ["1", "0", "0", "1", "0%"],
+      ["1", "1", "0", "0", "50%"],
+    ]);
+    expect(within(atendimentos).getByText(/marque na agenda/i)).toBeInTheDocument();
+  });
+
+  it("os clientes: novos, que voltaram e quem sumiu, com o WhatsApp e o cadastro", async () => {
+    montarPainel(<Relatorios agora={AGORA} />, semearAgenda());
+
+    const clientes = await screen.findByRole("region", { name: /^clientes$/i });
+    expect(within(clientes).getByText("Novos").previousSibling).toHaveTextContent("1");
+    expect(within(clientes).getByText("Voltaram").previousSibling).toHaveTextContent("1");
+
+    const sumiram = within(clientes).getByRole("list", { name: /sumiram/i });
+    const itens = within(sumiram).getAllByRole("listitem");
+    expect(itens.map((item) => within(item).getAllByRole("link")[0].textContent)).toEqual(["Edu Lima", "Davi Souza"]);
+    expect(within(itens[0]).getByRole("link", { name: "Edu Lima" })).toHaveAttribute("href", "/painel/clientes/c4");
+    expect(within(itens[0]).getByRole("link", { name: /whatsapp/i })).toHaveAttribute(
+      "href",
+      "https://wa.me/5511999990004"
+    );
+    expect(itens[0]).toHaveTextContent(/última visita em 20 de julho · 1 visita/i);
+  });
+
+  it("o profissional vê só a linha dele e os clientes dele", async () => {
+    montarPainel(
+      <Relatorios agora={AGORA} />,
+      semearAgenda({ papel: "profissional", equipe: [{ ...RAFAEL, papel: "profissional" }, { ...GUSTAVO, papel: "dono" }] })
+    );
+
+    const atendimentos = await screen.findByRole("region", { name: /atendimentos e faltas/i });
+    expect(within(atendimentos).getAllByRole("rowheader").map((c) => c.textContent)).toEqual(["Rafael"]);
+    const clientes = screen.getByRole("region", { name: /^clientes$/i });
+    const sumiram = within(clientes).getByRole("list", { name: /sumiram/i });
+    expect(within(sumiram).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(sumiram).getByText("Davi Souza")).toBeInTheDocument();
+  });
+
+  it("sem atendimento no período e ninguém sumido, diz isso", async () => {
+    navegacaoFalsa.redefinir({ pathname: "/painel/relatorios", query: { de: "2026-08-01", ate: "2026-08-31" } });
+    montarPainel(
+      <Relatorios agora={AGORA} />,
+      semearAgenda({ agendamentos: [marcado("a1", "c1", "2026-09-08", "concluido", RAFA)] })
+    );
+
+    const atendimentos = await screen.findByRole("region", { name: /atendimentos e faltas/i });
+    expect(within(atendimentos).getByText(/nenhum atendimento neste período/i)).toBeInTheDocument();
+    const clientes = screen.getByRole("region", { name: /^clientes$/i });
+    expect(within(clientes).getByText(/ninguém sumiu/i)).toBeInTheDocument();
+  });
+
+  it("mais de 50 sumidos: mostra 50 e conta o resto", async () => {
+    const muitos = Array.from({ length: 53 }, (_, i) => cliente(`m${i}`, `Cliente ${i}`, "(11) 99999-0009"));
+    montarPainel(
+      <Relatorios agora={AGORA} />,
+      semearAgenda({
+        clientes: muitos,
+        agendamentos: muitos.map((c, i) => marcado(`a${i}`, c.id, "2026-06-01", "concluido", RAFA)),
+        donosDosClientes: {},
+      })
+    );
+
+    const clientes = await screen.findByRole("region", { name: /^clientes$/i });
+    expect(within(within(clientes).getByRole("list", { name: /sumiram/i })).getAllByRole("listitem")).toHaveLength(50);
+    expect(within(clientes).getByText(/e mais 3/i)).toBeInTheDocument();
+  });
+});

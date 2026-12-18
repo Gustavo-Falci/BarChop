@@ -25,6 +25,8 @@ import type {
   OcupacaoDoDia,
   CaixaDoDia,
   DivisaoDoDinheiro,
+  FaturamentoDoPeriodo,
+  HistoricoDoCaixa,
   MembroDoCaixa,
   SalvarDivisao,
   AssinantesDoPainel,
@@ -903,6 +905,18 @@ export function criarApiBarbeiro(requisicao: Requisicao) {
 
     salvarDivisao(divisao: SalvarDivisao): Promise<DivisaoDoDinheiro> {
       return requisicao("/barbearias/me/divisao", { metodo: "PUT", corpo: divisao, comToken: true });
+    },
+
+    // Os relatórios de dinheiro (PRD relatorios, marco 1). Dono e
+    // profissional (que recebe só o dele); recepção: 403 `sem_permissao`;
+    // plano sem relatórios: 403 `recurso_do_plano`; período inválido: 422
+    // `periodo_invalido`. Datas "YYYY-MM-DD", com as duas pontas.
+    faturamento(de: string, ate: string): Promise<FaturamentoDoPeriodo> {
+      return requisicao(`/barbearias/me/relatorios/faturamento?de=${de}&ate=${ate}`, { comToken: true });
+    },
+
+    historicoDoCaixa(de: string, ate: string): Promise<HistoricoDoCaixa> {
+      return requisicao(`/barbearias/me/relatorios/caixa?de=${de}&ate=${ate}`, { comToken: true });
     },
 
     // Os planos que a barbearia e os barbeiros vendem ao cliente (Onda 2,

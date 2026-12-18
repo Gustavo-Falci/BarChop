@@ -126,7 +126,9 @@ function porDia<T extends { data: Date }>(itens: readonly T[]): Map<string, T[]>
   const dias = new Map<string, T[]>();
   for (const item of itens) {
     const data = dateParaData(item.data);
-    dias.set(data, [...(dias.get(data) ?? []), item]);
+    const doDia = dias.get(data);
+    if (doDia) doDia.push(item);
+    else dias.set(data, [item]);
   }
   return dias;
 }

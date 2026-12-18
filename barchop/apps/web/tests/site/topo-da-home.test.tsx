@@ -120,6 +120,13 @@ describe("topo da home", () => {
     );
   });
 
+  // O foco de um clique (num convite, ou no "Pular", que leva o foco pra
+  // promessa) ficava no topo e prendia a interface na tela durante a névoa.
+  it("a interface fica na rolagem só pro foco do teclado, não pro de um clique", () => {
+    expect(css()).toMatch(/\.topo:has\(:focus-visible\) \.base\s*\{[^}]*opacity:\s*1/);
+    expect(css()).not.toMatch(/\.topo:focus-within/);
+  });
+
   it("ocupa a tela inteira, medida pela tela com as barras do navegador", () => {
     expect(css()).toMatch(/\.topo\s*\{[^}]*height:\s*100svh/);
   });

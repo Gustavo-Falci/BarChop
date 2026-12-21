@@ -340,6 +340,10 @@ model Barbeiro {
   email            String?     @unique @db.VarChar(160)
   // Nulo enquanto o membro convidado não define a senha; o login recusa.
   senhaHash        String?     @map("senha_hash")
+  // O `sub` da conta Google ligada (migration 20261221120000). Conta
+  // criada ou convite aceito pelo Google também tem senhaHash (de um
+  // segredo sorteado): senhaHash nulo continua sendo "convite pendente".
+  googleSub        String?     @unique @map("google_sub") @db.VarChar(255)
   telefone         String?     @db.VarChar(20)
   ativo            Boolean     @default(true)
   papel            PapelMembro @default(profissional)

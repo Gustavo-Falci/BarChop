@@ -226,7 +226,7 @@ describe("POST /auth/google", () => {
     // como convite pendente.
     expect(ana.senhaHash).not.toBeNull();
     const equipe = await app.inject({ method: "GET", url: "/equipe", headers: auth(dono.token) });
-    const naEquipe = equipe.json().find((m: { id: string }) => m.id === anaId);
+    const naEquipe = equipe.json().membros.find((m: { id: string }) => m.id === anaId);
     expect(naEquipe.convitePendente).toBe(false);
 
     // O código do convite deixa de valer.

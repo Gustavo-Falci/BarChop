@@ -225,6 +225,23 @@ export function limitesDeAuth(app: App) {
       }),
     ],
 
+    // O login com Google (plano login-com-google). Entrar só confere a
+    // assinatura de um comprovante do Google, que ninguém chuta: o teto
+    // é o do IP. O vincular confere senha, e leva também o por conta —
+    // contado no handler (gastarTentativaDaConta), porque a conta só se
+    // sabe depois de conferido o comprovante.
+    googleDoBarbeiro: [porIpNoLogin],
+
+    // Criar pelo Google cria barbearia como o signup: o mesmo teto por
+    // IP, em chave própria.
+    signupGoogleDoBarbeiro: [
+      contador(app, {
+        max: MAX_SIGNUP_BARBEIRO,
+        janela: JANELA_SIGNUP,
+        chave: (request) => `signup-google:${request.ip}`,
+      }),
+    ],
+
     loginDoCliente: [
       porIpNoLogin,
       contadorDaConta({
@@ -322,6 +339,16 @@ export function limitesDeAuth(app: App) {
 }
 
 export type LimitesDeAuth = ReturnType<typeof limitesDeAuth>;
+
+// O contador por conta de quem só descobre a conta dentro do handler
+// (o vincular do Google: a conta é a do e-mail do comprovante). Mesmo
+// orçamento e mesmo banco do contadorDaConta.
+export async function gastarTentativaDaConta(reply: FastifyReply, chave: string): Promise<void> {
+  const { contagem, ttl } = await contarNaJanela(chave, JANELA_POR_CONTA);
+  if (contagem <= MAX_POR_CONTA) return;
+  reply.header("retry-after", Math.ceil(ttl / 1000));
+  throw excedido(ttl);
+}
 
 // As rotas abertas fora do login (Onda 1, G2), antes de o Resend ir pra
 // produção: a reputação do domínio é uma só, e a rota mais pesada não

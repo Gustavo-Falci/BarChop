@@ -7,6 +7,7 @@ import { armazenamentoPadrao, type Armazenamento } from "./lib/armazenamento";
 import { confiancaNoProxy, origemPermitida, origensPermitidas, proxiesConfiaveis } from "./lib/borda";
 import { conferirAmbienteDaSessao } from "./lib/sessao-por-cookie";
 import { canalDoAmbiente, type CanalDeMensagem } from "./lib/canal";
+import { googleDoAmbiente, type VerificadorDoGoogle } from "./lib/google";
 import { cobrancaDoAmbiente, type Cobranca } from "./lib/cobranca";
 import { avisarDaChaveDoPix, pixDoAmbiente, type ConfigDoPix } from "./lib/pix";
 import { provedoresDoAmbiente, type FabricaDeProvedores } from "./lib/provedores";
@@ -17,6 +18,7 @@ import { registrarTratamentoDeErros } from "./plugins/erros";
 import { autenticar, autenticarCliente, autenticarSuporte, registrarAuth } from "./plugins/auth";
 import { registrarRotasAssinatura } from "./routers/assinatura";
 import { registrarRotasAuth } from "./routers/auth";
+import { registrarRotasAuthGoogle } from "./routers/auth-google";
 import { registrarRotaWebhookAsaas } from "./routers/webhook-asaas";
 import { registrarRotaWebhookInfinitePayPlanos } from "./routers/webhook-infinitepay-planos";
 import { registrarRotaWebhookStripePlanos } from "./routers/webhook-stripe-planos";
@@ -83,6 +85,9 @@ declare module "fastify" {
     // O Pix do BarChop (plano pix-do-barchop): chave, recebedor e o
     // segredo do identificador, do ambiente. Null = desligado.
     pix: ConfigDoPix | null;
+    // A conferência do comprovante do login com Google (lib/google.ts).
+    // Null = desligado (sem GOOGLE_CLIENT_ID): as rotas respondem 503.
+    google: VerificadorDoGoogle | null;
   }
 }
 
@@ -98,6 +103,8 @@ export function buildApp(
     provedores?: FabricaDeProvedores;
     // Ausente, lê do ambiente; null desliga (os testes escolhem).
     pix?: ConfigDoPix | null;
+    // Ausente, lê do ambiente; null desliga. Os testes passam um dublê.
+    google?: VerificadorDoGoogle | null;
     // A borda (proxy de confiança e CORS) lê daqui; o padrão é o
     // process.env. Existe pra o teste montar a API "atrás do Caddy" sem
     // mexer no ambiente do processo.
@@ -197,6 +204,8 @@ export function buildApp(
   // banco recusa. Avisa no log ao subir.
   avisarDaChaveDoPix(app.pix, app.log);
 
+  app.decorate("google", opts.google === undefined ? googleDoAmbiente(ambiente) : opts.google);
+
   // Escopo só pras quatro rotas que recebem senha — as duas de login e
   // as duas de signup. Existe por causa do `await`: os contadores são
   // construídos com `escopo.rateLimit(...)`, que só passa a existir
@@ -211,6 +220,7 @@ export function buildApp(
     await comLimite.register(rateLimit, { global: false });
     const limites = limitesDeAuth(comLimite);
     registrarRotasAuth(comLimite, limites);
+    registrarRotasAuthGoogle(comLimite, limites);
     registrarRotasAuthCliente(comLimite, limites);
     registrarRotasLoginDoSuporte(comLimite, limites);
   });

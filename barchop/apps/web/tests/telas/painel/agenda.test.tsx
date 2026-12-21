@@ -400,3 +400,116 @@ describe("agenda — bloquear", () => {
     expect(screen.queryByRole("button", { name: "Bloquear horário" })).not.toBeInTheDocument();
   });
 });
+
+// Tirar um bloqueio pela agenda (canvas Blq-, aprovado 21/12): o bloqueio
+// era só desenho, e o "Remover" morava só em Folgas.
+describe("agenda — tirar um bloqueio", () => {
+  const MEDICO = {
+    id: "x1",
+    barbeiroId: "bb1",
+    dataInicio: "2026-09-08",
+    dataFim: "2026-09-08",
+    horaInicio: "15:00",
+    horaFim: "16:00",
+    motivo: "Médico",
+  };
+  const FERIAS = {
+    id: "x2",
+    barbeiroId: "bb1",
+    dataInicio: "2026-09-07",
+    dataFim: "2026-09-12",
+    horaInicio: null,
+    horaFim: null,
+    motivo: "Férias",
+  };
+
+  function comBloqueios(bloqueios: (typeof MEDICO | typeof FERIAS)[]) {
+    return criarApiClientFalso({ bloqueios });
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    navegacaoFalsa.redefinir({ pathname: "/painel/agenda", query: { data: "2026-09-08", vista: "dia" } });
+  });
+
+  it("na grade, o bloqueio abre a folha e Remover tira", async () => {
+    const falso = comBloqueios([MEDICO]);
+    const apagar = vi.fn(falso.barbeiro.apagarBloqueio);
+    falso.barbeiro.apagarBloqueio = apagar;
+    montarPainel(<Agenda agora={AGORA} />, falso);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Bloqueio: Médico" }));
+    const folha = await screen.findByRole("dialog", { name: "Médico" });
+    expect(folha).toHaveTextContent("8 de setembro · 15:00 às 16:00");
+    expect(folha).toHaveTextContent("Rafael");
+
+    await userEvent.click(within(folha).getByRole("button", { name: "Remover bloqueio" }));
+
+    await waitFor(() => expect(apagar).toHaveBeenCalledWith("x1"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await screen.findByText("Bloqueio removido. Das 15:00 às 16:00 voltou a ficar livre.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Bloqueio: Médico" })).not.toBeInTheDocument();
+  });
+
+  it("vários dias: a folha avisa que tira o período inteiro", async () => {
+    const falso = comBloqueios([FERIAS]);
+    const apagar = vi.fn(falso.barbeiro.apagarBloqueio);
+    falso.barbeiro.apagarBloqueio = apagar;
+    montarPainel(<Agenda agora={AGORA} />, falso);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Bloqueio: Férias" }));
+    const folha = await screen.findByRole("dialog", { name: "Férias" });
+    expect(folha).toHaveTextContent("7 a 12 de setembro · dia inteiro");
+    expect(folha).toHaveTextContent("Remover tira os 6 dias, de 7 a 12 de setembro, não só o dia que você abriu.");
+
+    await userEvent.click(within(folha).getByRole("button", { name: "Remover os 6 dias" }));
+
+    await waitFor(() => expect(apagar).toHaveBeenCalledWith("x2"));
+    expect(await screen.findByText("Bloqueio removido. De 7 a 12 de setembro voltou pra agenda.")).toBeInTheDocument();
+  });
+
+  it("Voltar fecha sem remover", async () => {
+    const falso = comBloqueios([MEDICO]);
+    const apagar = vi.fn(falso.barbeiro.apagarBloqueio);
+    falso.barbeiro.apagarBloqueio = apagar;
+    montarPainel(<Agenda agora={AGORA} />, falso);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Bloqueio: Médico" }));
+    const folha = await screen.findByRole("dialog", { name: "Médico" });
+    await userEvent.click(within(folha).getByRole("button", { name: "Voltar" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(apagar).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Bloqueio: Médico" })).toBeInTheDocument();
+  });
+
+  it("erro da API fica na folha", async () => {
+    const falso = comBloqueios([MEDICO]);
+    falso.barbeiro.apagarBloqueio = vi.fn().mockRejectedValue(
+      new ErroDaApi(404, "nao_encontrado", "bloqueio não encontrado")
+    );
+    montarPainel(<Agenda agora={AGORA} />, falso);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Bloqueio: Médico" }));
+    const folha = await screen.findByRole("dialog", { name: "Médico" });
+    await userEvent.click(within(folha).getByRole("button", { name: "Remover bloqueio" }));
+
+    expect(await within(folha).findByText("bloqueio não encontrado")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Médico" })).toBeInTheDocument();
+  });
+
+  it("na lista também", async () => {
+    navegacaoFalsa.redefinir({ pathname: "/painel/agenda", query: { data: "2026-09-08", vista: "lista" } });
+    const falso = comBloqueios([MEDICO]);
+    const apagar = vi.fn(falso.barbeiro.apagarBloqueio);
+    falso.barbeiro.apagarBloqueio = apagar;
+    montarPainel(<Agenda agora={AGORA} />, falso);
+
+    await userEvent.click(await screen.findByRole("button", { name: /^Bloqueio: 15:00 – 16:00 · Médico/ }));
+    const folha = await screen.findByRole("dialog", { name: "Médico" });
+    await userEvent.click(within(folha).getByRole("button", { name: "Remover bloqueio" }));
+
+    await waitFor(() => expect(apagar).toHaveBeenCalledWith("x1"));
+    expect(await screen.findByText("Bloqueio removido. Das 15:00 às 16:00 voltou a ficar livre.")).toBeInTheDocument();
+  });
+});

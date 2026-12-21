@@ -88,6 +88,10 @@
 .diaDoCabecalho {
   display: grid;
   justify-items: center;
+  /* Com pílulas de bloqueio num dia (bloqueio na equipe toda, 21/12), o
+     cabeçalho fica mais alto: os outros dias ficam em cima, sem esticar
+     o número. */
+  align-content: start;
   gap: 2px;
   padding: var(--espaco-sm) var(--espaco-xs);
   border: none;
@@ -577,6 +581,37 @@ button.diaDoCabecalho:hover .numeroDoDia {
   pointer-events: none;
 }
 
+/* O bloqueio que abre (tirar um bloqueio pela agenda, 21/12): o mesmo
+   listrado, agora com moldura e cadeado, e recebendo o toque. Fica
+   atrás dos eventos (z-index deles), como antes. */
+.bloqueio[data-abre] {
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  border: var(--borda-hairline) solid var(--cor-line-strong);
+  font: inherit;
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.bloqueio[data-abre]:hover {
+  color: var(--cor-ink);
+  border-color: var(--cor-ink-soft);
+}
+
+.bloqueio[data-abre]:focus-visible {
+  outline: 3px solid var(--cor-foco);
+  outline-offset: -3px;
+}
+
+.cadeado {
+  flex: none;
+  margin-block-start: 2px;
+}
+
 /* Presença confirmada pelo link do lembrete. */
 .selo { font-weight: 700; }
 
@@ -612,4 +647,111 @@ button.diaDoCabecalho:hover .numeroDoDia {
   color: var(--cor-ink-soft);
   font-size: var(--texto-xs);
   pointer-events: none;
+}
+
+/* Bloqueio na equipe toda (21/12): o dia que junta a equipe leva os
+   bloqueios embaixo do número. A célula fica com a divisória que era do
+   dia, e o dia dentro dela não repete. */
+.celulaDoDia {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-block-end: var(--espaco-xs);
+  border-inline-end: var(--borda-hairline) solid var(--cor-line);
+}
+
+.celulaDoDia:last-child {
+  border-inline-end: none;
+}
+
+.celulaDoDia > .diaDoCabecalho {
+  border-inline-end: none;
+}
+
+.pilulas {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding-inline: 4px;
+}
+
+/* As listras e o cadeado da faixa do corpo: a mesma coisa, só que no topo. */
+.pilula {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 var(--espaco-sm);
+  border: var(--borda-hairline) solid var(--cor-line-strong);
+  border-radius: var(--raio-pill);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--cor-line) 0 6px,
+    transparent 6px 12px
+  );
+  color: var(--cor-ink);
+  font: inherit;
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pilula .cadeado {
+  margin-block-start: 0;
+}
+
+.textoDaPilula {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.maisBloqueios {
+  min-height: 28px;
+  margin: 0;
+  padding: 0 var(--espaco-sm);
+  border: none;
+  border-radius: var(--raio-pill);
+  background: transparent;
+  color: var(--cor-ink);
+  font: inherit;
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.pilula:hover,
+.maisBloqueios:hover {
+  border-color: var(--cor-ink-soft);
+  color: var(--cor-ink);
+}
+
+.pilula:focus-visible,
+.maisBloqueios:focus-visible {
+  outline: 3px solid var(--cor-foco);
+  outline-offset: 1px;
+}
+
+/* No celular a pílula é um alvo de toque: mais alta, e o toque vale
+   6px além dela em cima e embaixo (44px), sem crescer o cabeçalho. */
+@media (max-width: 720px) {
+  .pilula,
+  .maisBloqueios {
+    position: relative;
+    min-height: 32px;
+  }
+
+  .pilula::after,
+  .maisBloqueios::after {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
 }

@@ -1,0 +1,103 @@
+/* O que é o bloqueio, em linhas: rótulo à esquerda, valor à direita. */
+.dados {
+  display: grid;
+  margin: 0;
+  border: var(--borda-hairline) solid var(--cor-line);
+  border-radius: var(--raio-md);
+  overflow: hidden;
+}
+
+.linha {
+  display: flex;
+  gap: var(--espaco-sm);
+  padding: var(--espaco-xs) var(--espaco-sm);
+}
+
+.linha + .linha {
+  border-block-start: var(--borda-hairline) solid var(--cor-line);
+}
+
+.linha dt {
+  flex: none;
+  width: 4.5rem;
+  color: var(--cor-ink-soft);
+  font-size: var(--texto-sm);
+}
+
+.linha dd {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.consequencia {
+  margin: 0;
+  color: var(--cor-ink-soft);
+  font-size: var(--texto-sm);
+  text-wrap: pretty;
+}
+
+/* No celular, os dois na largura, o Remover em cima (o canvas Blq-). No
+   computador, no pé à direita, como na janela "Bloquear horário". */
+.acoes {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--espaco-xs);
+  margin-block-start: var(--espaco-xs);
+}
+
+.voltar,
+.remover {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 var(--espaco-md);
+  border: var(--borda-padrao) solid var(--cor-line-strong);
+  border-radius: var(--raio-pill);
+  font: inherit;
+  font-size: var(--texto-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.voltar {
+  background: transparent;
+  color: var(--cor-ink);
+}
+
+.voltar:hover {
+  background: var(--cor-pale-yellow);
+}
+
+/* O peso de perigo do "Cancelar agendamento" do detalhe. */
+.remover {
+  border-color: var(--cor-erro);
+  background: var(--cor-erro);
+  color: var(--cor-surface);
+}
+
+.remover:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.voltar:focus-visible,
+.remover:focus-visible {
+  outline: 3px solid var(--cor-foco);
+  outline-offset: 2px;
+}
+
+@media (min-width: 721px) {
+  .acoes {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+
+  .voltar,
+  .remover {
+    min-height: 44px;
+  }
+}

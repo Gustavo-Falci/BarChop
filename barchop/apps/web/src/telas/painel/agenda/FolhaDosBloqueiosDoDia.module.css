@@ -1,0 +1,62 @@
+/* Uma linha por bloqueio, numa caixa só, como os dados da folha do
+   bloqueio. */
+.lista {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--borda-hairline) solid var(--cor-line);
+  border-radius: var(--raio-md);
+  overflow: hidden;
+}
+
+.lista li + li {
+  border-block-start: var(--borda-hairline) solid var(--cor-line);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-sm);
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: var(--espaco-xs) var(--espaco-sm);
+  border: none;
+  background: transparent;
+  color: var(--cor-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.item:hover {
+  background: var(--cor-paper-soft);
+}
+
+.item:focus-visible {
+  outline: 3px solid var(--cor-foco);
+  outline-offset: -3px;
+}
+
+.icone {
+  flex: none;
+  color: var(--cor-ink-soft);
+}
+
+.texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.motivo {
+  font-weight: 600;
+}
+
+.apoio {
+  color: var(--cor-ink-soft);
+  font-size: var(--texto-sm);
+  font-variant-numeric: tabular-nums;
+}

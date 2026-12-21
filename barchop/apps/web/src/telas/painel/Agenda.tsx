@@ -12,7 +12,7 @@ import { useRequisicao } from "../../api/useRequisicao";
 import { ehPassado, formatarDataLonga, hojeIso, horaJaPassou } from "../../formato/datas";
 import type { DestinoDoArrasto } from "../../painel/arrasto";
 import type { ExpedienteDoDia } from "../../painel/encaixe";
-import { diasDaSemana, gradeDeTempo, gradeDoMes } from "../../painel/grade";
+import { diasDaSemana, gradeDeTempo, gradeDoMes, type BloqueioDoDia } from "../../painel/grade";
 import { useApiDoPainel } from "../../painel/ProvedorDoPainel";
 import { usePainel } from "../../painel/SessaoDoPainel";
 import { useAgora } from "../../painel/useAgora";
@@ -20,6 +20,7 @@ import { CONSULTA_DO_CELULAR, useTelaDeCelular } from "../../painel/useTelaDeCel
 import { BarraDaAgendaNoCelular } from "./agenda/BarraDaAgendaNoCelular";
 import { JanelaDaData } from "./agenda/JanelaDaData";
 import { FolhaDoBloqueio, textoDoRemovido } from "./agenda/FolhaDoBloqueio";
+import { FolhaDosBloqueiosDoDia } from "./agenda/FolhaDosBloqueiosDoDia";
 import { JanelaDeBloqueio } from "./agenda/JanelaDeBloqueio";
 import { JanelaDeMover } from "./agenda/JanelaDeMover";
 import { ListaDaAgenda } from "./agenda/ListaDaAgenda";
@@ -306,6 +307,9 @@ export function Agenda({ agora: agoraFixo }: { agora?: Date }) {
   const [vendoBloqueio, setVendoBloqueio] = useState<BloqueioSerializado | null>(null);
   const [removido, setRemovido] = useState<string | null>(null);
   useEffect(() => setRemovido(null), [vista, data]);
+  // Os bloqueios de um dia que não couberam no cabeçalho (bloqueio na
+  // equipe toda, 21/12).
+  const [bloqueiosDoDia, setBloqueiosDoDia] = useState<{ data: string; bloqueios: BloqueioDoDia[] } | null>(null);
   function abrirBloqueio(bloqueio: BloqueioSerializado) {
     setRemovido(null);
     setVendoBloqueio(bloqueio);
@@ -548,8 +552,21 @@ export function Agenda({ agora: agoraFixo }: { agora?: Date }) {
             setRemovido(textoDoRemovido(bloqueio));
             bloqueios.recarregar();
             ocupacao.recarregar();
+            ocupacaoDaSemana.recarregar();
           }}
           aoFechar={() => setVendoBloqueio(null)}
+        />
+      ) : null}
+
+      {bloqueiosDoDia ? (
+        <FolhaDosBloqueiosDoDia
+          data={bloqueiosDoDia.data}
+          bloqueios={bloqueiosDoDia.bloqueios}
+          aoEscolher={(id) => {
+            const bloqueio = bloqueios.dados?.find((b) => b.id === id);
+            if (bloqueio) abrirBloqueio(bloqueio);
+          }}
+          aoFechar={() => setBloqueiosDoDia(null)}
         />
       ) : null}
 
@@ -604,6 +621,10 @@ export function Agenda({ agora: agoraFixo }: { agora?: Date }) {
             agora,
             profissionais,
             bloqueios: bloqueios.dados ?? [],
+            // O bloqueio de quem divide o dia vai pro cabeçalho, com o
+            // nome; só o de quem está no filtro.
+            nomes: Object.fromEntries(atendentes.map((pessoa) => [pessoa.id, pessoa.nome])),
+            filtro: filtro ? [...filtro] : undefined,
             expediente:
               vista === "dia"
                 ? ocupacao.dados
@@ -616,6 +637,8 @@ export function Agenda({ agora: agoraFixo }: { agora?: Date }) {
             const bloqueio = bloqueios.dados?.find((b) => b.id === id);
             if (bloqueio) abrirBloqueio(bloqueio);
           }}
+          aoAbrirBloqueiosDoDia={(dia, doDia) => setBloqueiosDoDia({ data: dia, bloqueios: doDia })}
+          pilulasPorDia={celular ? 1 : 2}
           // Arrastar pra remarcar: só o que ainda vai acontecer e ainda
           // muda (a API recusa o resto). Soltar abre a confirmação.
           agora={agora}

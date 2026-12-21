@@ -14,8 +14,8 @@ import type { AgendamentoComCliente } from "@barchop/types";
 import { destinoDoArrasto, type DestinoDoArrasto } from "../painel/arrasto";
 // O tipo e o componente têm o mesmo nome de propósito — um descreve o
 // que o outro desenha. O alias existe só para os dois conviverem aqui.
-import type { GradeDeTempo as Grade } from "../painel/grade";
-import { MINUTOS_POR_LINHA } from "../painel/grade";
+import type { BloqueioDoDia, GradeDeTempo as Grade } from "../painel/grade";
+import { MINUTOS_POR_LINHA, nomeDoBloqueioDoDia } from "../painel/grade";
 import { formatarDataLonga, hojeIso, horaJaPassou } from "../formato/datas";
 import estilos from "./GradeDeTempo.module.css";
 
@@ -121,6 +121,62 @@ function rotulosDoEixo(
     }));
 }
 
+// Os bloqueios do dia, no cabeçalho (bloqueio na equipe toda, 21/12).
+// Cabendo, uma pílula por bloqueio; sobrando, as que cabem menos uma e o
+// resto num botão que abre a lista. Com uma só (celular), a pílula diz só
+// o motivo e o nome fica pro leitor de tela; sobrando, o cadeado e o
+// número.
+function PilulasDoDia({
+  bloqueios,
+  cabem,
+  aoAbrir,
+  aoAbrirLista,
+}: {
+  bloqueios: BloqueioDoDia[];
+  cabem: number;
+  aoAbrir: (id: string) => void;
+  aoAbrirLista?: () => void;
+}) {
+  const sobra = bloqueios.length > cabem && aoAbrirLista !== undefined;
+  const mostrados = sobra ? bloqueios.slice(0, cabem - 1) : bloqueios;
+  const resto = bloqueios.length - mostrados.length;
+  return (
+    <div className={estilos.pilulas}>
+      {mostrados.map((bloqueio) => (
+        <button
+          key={bloqueio.id}
+          type="button"
+          className={estilos.pilula}
+          aria-haspopup="dialog"
+          aria-label={nomeDoBloqueioDoDia(bloqueio)}
+          onClick={() => aoAbrir(bloqueio.id)}
+        >
+          <IconeCadeado />
+          <span className={estilos.textoDaPilula}>
+            {cabem > 1 && bloqueio.quem ? `${bloqueio.motivo} · ${bloqueio.quem}` : bloqueio.motivo}
+          </span>
+        </button>
+      ))}
+      {sobra && cabem === 1 ? (
+        <button
+          type="button"
+          className={estilos.pilula}
+          aria-haspopup="dialog"
+          aria-label={`${resto} bloqueios neste dia`}
+          onClick={aoAbrirLista}
+        >
+          <IconeCadeado />
+          {resto}
+        </button>
+      ) : sobra ? (
+        <button type="button" className={estilos.maisBloqueios} aria-haspopup="dialog" onClick={aoAbrirLista}>
+          +{resto} bloqueios
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export function GradeDeTempo({
   grade,
   aoAbrir,
@@ -131,6 +187,8 @@ export function GradeDeTempo({
   podeMover,
   aoSoltar,
   aoAbrirBloqueio,
+  aoAbrirBloqueiosDoDia,
+  pilulasPorDia = 2,
 }: {
   grade: Grade;
   // Arrastar pra remarcar (arrastar e reordenar, PR 7). Sem `aoSoltar`,
@@ -154,6 +212,11 @@ export function GradeDeTempo({
   // Tocar na faixa do bloqueio abre ele (tirar um bloqueio pela agenda,
   // 21/12). Sem ele, a faixa é só desenho.
   aoAbrirBloqueio?: (id: string) => void;
+  // Bloqueio na equipe toda (21/12): o dia que junta a equipe leva os
+  // bloqueios no cabeçalho, até `pilulasPorDia` (2 no computador, 1 no
+  // celular); o resto abre a lista do dia.
+  aoAbrirBloqueiosDoDia?: (data: string, bloqueios: BloqueioDoDia[]) => void;
+  pilulasPorDia?: number;
 }) {
   // O arrasto: o mouse anda 4px antes de pegar (o clique continua
   // abrindo o agendamento) e o toque segura 250ms (rolar a agenda
@@ -231,8 +294,9 @@ export function GradeDeTempo({
           calha nos dois (ver `.cabecalho` e `.rolagem`). */}
       <div className={estilos.cabecalho} data-testid="cabecalho-da-grade">
         <span className={estilos.canto} />
-        {grade.colunas.map((coluna) =>
-          coluna.rotulo ? (
+        {grade.colunas.map((coluna) => {
+          const doDia = !coluna.rotulo && aoAbrirBloqueio ? coluna.bloqueiosDoDia : [];
+          const dia = coluna.rotulo ? (
             // Coluna de profissional: o cabeçalho é o nome; o dia é o
             // mesmo em todas e já está no título da agenda.
             <span key={coluna.chave} className={estilos.diaDoCabecalho}>
@@ -271,8 +335,20 @@ export function GradeDeTempo({
                 {Number(coluna.data.slice(8))}
               </span>
             </span>
-          ),
-        )}
+          );
+          if (doDia.length === 0 || !aoAbrirBloqueio) return dia;
+          return (
+            <div key={coluna.chave} className={estilos.celulaDoDia}>
+              {dia}
+              <PilulasDoDia
+                bloqueios={doDia}
+                cabem={Math.max(1, pilulasPorDia)}
+                aoAbrir={aoAbrirBloqueio}
+                aoAbrirLista={aoAbrirBloqueiosDoDia ? () => aoAbrirBloqueiosDoDia(coluna.data, doDia) : undefined}
+              />
+            </div>
+          );
+        })}
       </div>
 
       <div className={estilos.rolagem} data-testid="rolagem-da-grade">

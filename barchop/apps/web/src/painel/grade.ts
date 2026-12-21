@@ -46,6 +46,23 @@ export interface BloqueioPosicionado {
   rotulo: string;
 }
 
+// O bloqueio de alguém da equipe num dia que junta várias pessoas
+// (semana, 3 dias): no corpo ele fecharia o horário pra todas, então vai
+// pro cabeçalho do dia (bloqueio na equipe toda, 21/12).
+export interface BloqueioDoDia {
+  id: string;
+  motivo: string;
+  // O primeiro nome de quem está bloqueado; sem a equipe, nada.
+  quem?: string;
+  quando: string; // "15:00 – 16:00" ou "Dia inteiro"
+}
+
+// O nome acessível do bloqueio do dia, igual ao da lista da agenda:
+// "Bloqueio: 15:00 – 16:00 · Médico · Ana".
+export function nomeDoBloqueioDoDia(bloqueio: BloqueioDoDia): string {
+  return `Bloqueio: ${bloqueio.quando} · ${bloqueio.motivo}${bloqueio.quem ? ` · ${bloqueio.quem}` : ""}`;
+}
+
 // O que está fechado dentro da janela da grade, numa coluna (painel v2,
 // marco 6): fora do expediente do profissional, ou uma pausa dele.
 export interface FaixaFechada {
@@ -71,6 +88,8 @@ export interface ColunaDeDia {
   eventos: EventoPosicionado[];
   livres: FaixaLivre[];
   bloqueios: BloqueioPosicionado[];
+  // Só na coluna de dia que junta mais de uma pessoa; senão, vazio.
+  bloqueiosDoDia: BloqueioDoDia[];
   fechadas: FaixaFechada[];
 }
 
@@ -185,8 +204,13 @@ export function gradeDeTempo(entrada: {
   // profissional vendo a própria agenda) usa o único que vier. Dia sem
   // expediente segue só o horário da casa, como antes.
   expediente?: Record<string, ExpedienteDoProfissional[]>;
+  // O nome de cada um, pro bloqueio que vai pro cabeçalho do dia.
+  nomes?: Record<string, string>;
+  // Quem está marcado no filtro: o bloqueio de quem ficou de fora não
+  // vai pro cabeçalho. Sem filtro, todos.
+  filtro?: string[];
 }): GradeDeTempo {
-  const { dias, horarios, agendamentos, agora, profissionais, bloqueios = [], expediente } = entrada;
+  const { dias, horarios, agendamentos, agora, profissionais, bloqueios = [], expediente, nomes, filtro } = entrada;
   const janelas = dias
     .flatMap((data) => expediente?.[data] ?? [])
     .flatMap((e) => (e.janela ? [e.janela] : []));
@@ -263,6 +287,24 @@ export function gradeDeTempo(entrada: {
           (emMinutos(b.horaInicio) <= minuto && minuto < emMinutos(b.horaFim))
       );
     return { posicionados, bloqueiaMinuto };
+  }
+
+  // Os bloqueios do dia de quem está no filtro, pro cabeçalho: dia
+  // inteiro antes, depois pela hora.
+  function bloqueiosDoCabecalho(data: string): BloqueioDoDia[] {
+    return bloqueios
+      .filter((b) => b.dataInicio <= data && data <= b.dataFim)
+      .filter((b) => !filtro || filtro.includes(b.barbeiroId))
+      .sort((um, outro) => (um.horaInicio ?? "").localeCompare(outro.horaInicio ?? "") || (um.motivo ?? "").localeCompare(outro.motivo ?? ""))
+      .map((b) => {
+        const nome = nomes?.[b.barbeiroId];
+        return {
+          id: b.id,
+          motivo: b.motivo ?? "Bloqueado",
+          ...(nome ? { quem: nome.split(" ")[0] } : {}),
+          quando: b.horaInicio && b.horaFim ? `${b.horaInicio} – ${b.horaFim}` : "Dia inteiro",
+        };
+      });
   }
 
   // Na equipe, cada coluna é um profissional no mesmo dia; sozinho, cada
@@ -418,6 +460,9 @@ export function gradeDeTempo(entrada: {
       eventos,
       livres,
       bloqueios: posicionados,
+      // A coluna do dia (sem `barbeiroId`) sem dono junta mais de uma
+      // pessoa, ou não sabe quem (a ocupação falhou): o bloqueio sobe.
+      bloqueiosDoDia: barbeiroId || donoDaColuna ? [] : bloqueiosDoCabecalho(data),
       fechadas,
     };
   });

@@ -577,6 +577,37 @@ button.diaDoCabecalho:hover .numeroDoDia {
   pointer-events: none;
 }
 
+/* O bloqueio que abre (tirar um bloqueio pela agenda, 21/12): o mesmo
+   listrado, agora com moldura e cadeado, e recebendo o toque. Fica
+   atrás dos eventos (z-index deles), como antes. */
+.bloqueio[data-abre] {
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  border: var(--borda-hairline) solid var(--cor-line-strong);
+  font: inherit;
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.bloqueio[data-abre]:hover {
+  color: var(--cor-ink);
+  border-color: var(--cor-ink-soft);
+}
+
+.bloqueio[data-abre]:focus-visible {
+  outline: 3px solid var(--cor-foco);
+  outline-offset: -3px;
+}
+
+.cadeado {
+  flex: none;
+  margin-block-start: 2px;
+}
+
 /* Presença confirmada pelo link do lembrete. */
 .selo { font-weight: 700; }
 

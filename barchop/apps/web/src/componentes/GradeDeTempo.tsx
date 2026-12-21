@@ -33,6 +33,27 @@ function emHora(minuto: number): string {
   return `${h}:${m}`;
 }
 
+// O cadeado do "Bloquear": diz que a faixa é um bloqueio, que abre.
+function IconeCadeado() {
+  return (
+    <svg
+      className={estilos.cadeado}
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
+}
+
 // De quanto em quanto tempo o eixo se marca entre as pontas, e de
 // quanto em quanto a grade se divide: uma hora (pedido do dono em
 // 2026-10-08 — a divisão de 15 em 15 virava uma parede de linhas). Os
@@ -109,6 +130,7 @@ export function GradeDeTempo({
   agora,
   podeMover,
   aoSoltar,
+  aoAbrirBloqueio,
 }: {
   grade: Grade;
   // Arrastar pra remarcar (arrastar e reordenar, PR 7). Sem `aoSoltar`,
@@ -129,6 +151,9 @@ export function GradeDeTempo({
   aoCriar: (data: string, hora: string, barbeiroId?: string, profissionais?: string[]) => void;
   // Só a vista de semana passa: é o cabeçalho clicável de cada coluna.
   aoAbrirDia?: (data: string) => void;
+  // Tocar na faixa do bloqueio abre ele (tirar um bloqueio pela agenda,
+  // 21/12). Sem ele, a faixa é só desenho.
+  aoAbrirBloqueio?: (id: string) => void;
 }) {
   // O arrasto: o mouse anda 4px antes de pegar (o clique continua
   // abrindo o agendamento) e o toque segura 250ms (rolar a agenda
@@ -363,20 +388,33 @@ export function GradeDeTempo({
                     {faixa.rotulo}
                   </div>
                 ))}
-                {coluna.bloqueios.map((bloqueio, indice) => (
-                  <span
-                    key={`bloqueio-${indice}`}
-                    className={estilos.bloqueio}
-                    style={
-                      {
-                        "--linha": bloqueio.linha,
-                        "--linhas": bloqueio.linhas,
-                      } as CSSProperties
-                    }
-                  >
-                    {bloqueio.rotulo}
-                  </span>
-                ))}
+                {coluna.bloqueios.map((bloqueio, indice) => {
+                  const posicao = {
+                    "--linha": bloqueio.linha,
+                    "--linhas": bloqueio.linhas,
+                  } as CSSProperties;
+                  // A faixa inteira é o alvo: um bloqueio de 15 min fica
+                  // baixo, e o rótulo corta antes do toque sumir.
+                  return aoAbrirBloqueio ? (
+                    <button
+                      key={`bloqueio-${bloqueio.id}-${indice}`}
+                      type="button"
+                      className={estilos.bloqueio}
+                      data-abre="true"
+                      aria-haspopup="dialog"
+                      style={posicao}
+                      onClick={() => aoAbrirBloqueio(bloqueio.id)}
+                    >
+                      <span className={estilos.somenteLeitor}>Bloqueio:</span>{" "}
+                      <IconeCadeado />
+                      {bloqueio.rotulo}
+                    </button>
+                  ) : (
+                    <span key={`bloqueio-${indice}`} className={estilos.bloqueio} style={posicao}>
+                      {bloqueio.rotulo}
+                    </span>
+                  );
+                })}
 
                 {coluna.eventos.map((evento) => (
                   <BlocoDoEvento

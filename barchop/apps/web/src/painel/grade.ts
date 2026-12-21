@@ -38,6 +38,9 @@ export interface FaixaLivre {
 
 // Folga, almoço ou horário fechado de um profissional, já na grade.
 export interface BloqueioPosicionado {
+  // O do bloqueio: tocar na faixa abre ele na agenda (tirar um bloqueio
+  // pela agenda, 21/12).
+  id: string;
   linha: number;
   linhas: number;
   rotulo: string;
@@ -238,13 +241,18 @@ export function gradeDeTempo(entrada: {
     for (const bloqueio of doDia) {
       const rotulo = bloqueio.motivo ?? "Bloqueado";
       if (!bloqueio.horaInicio || !bloqueio.horaFim) {
-        posicionados.push({ linha: 1, linhas: totalLinhas, rotulo });
+        posicionados.push({ id: bloqueio.id, linha: 1, linhas: totalLinhas, rotulo });
         continue;
       }
       const inicio = Math.max(emMinutos(bloqueio.horaInicio), minutoInicial);
       const fim = Math.min(emMinutos(bloqueio.horaFim), fimDaJanela);
       if (fim > inicio) {
-        posicionados.push({ linha: linhaDe(inicio), linhas: (fim - inicio) / MINUTOS_POR_LINHA, rotulo });
+        posicionados.push({
+          id: bloqueio.id,
+          linha: linhaDe(inicio),
+          linhas: (fim - inicio) / MINUTOS_POR_LINHA,
+          rotulo,
+        });
       }
     }
     const bloqueiaMinuto = (minuto: number) =>

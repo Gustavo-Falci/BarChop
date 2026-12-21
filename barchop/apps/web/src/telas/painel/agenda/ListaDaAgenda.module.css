@@ -206,6 +206,43 @@
   font-size: var(--texto-sm);
 }
 
+/* O bloqueio que abre (21/12): o mesmo listrado, com moldura, cadeado e
+   seta, na altura de toque dos cartões. */
+.bloqueioQueAbre {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-sm);
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding-inline-end: var(--espaco-xs);
+  border: var(--borda-hairline) solid var(--cor-line-strong);
+  font: inherit;
+  font-size: var(--texto-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.bloqueioQueAbre:hover {
+  border-color: var(--cor-ink-soft);
+  color: var(--cor-ink);
+}
+
+.bloqueioQueAbre:focus-visible {
+  outline: 3px solid var(--cor-foco);
+  outline-offset: 2px;
+}
+
+.textoDoBloqueio {
+  flex: 1;
+  min-width: 0;
+}
+
+.cadeado,
+.seta {
+  flex: none;
+}
+
 /* O buraco entre dois atendimentos (o encaixe, 08/11/2026): tracejado,
    sem fundo, pra não parecer um cartão marcado. */
 .livre {

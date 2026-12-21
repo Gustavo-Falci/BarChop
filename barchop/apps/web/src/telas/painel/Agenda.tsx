@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import type { AgendamentoComCliente } from "@barchop/types";
+import type { AgendamentoComCliente, BloqueioSerializado } from "@barchop/types";
 import { Aviso } from "../../componentes/Aviso";
 import { GradeDeTempo } from "../../componentes/GradeDeTempo";
 import { GradeDoMes } from "../../componentes/GradeDoMes";
@@ -19,6 +19,7 @@ import { useAgora } from "../../painel/useAgora";
 import { CONSULTA_DO_CELULAR, useTelaDeCelular } from "../../painel/useTelaDeCelular";
 import { BarraDaAgendaNoCelular } from "./agenda/BarraDaAgendaNoCelular";
 import { JanelaDaData } from "./agenda/JanelaDaData";
+import { FolhaDoBloqueio, textoDoRemovido } from "./agenda/FolhaDoBloqueio";
 import { JanelaDeBloqueio } from "./agenda/JanelaDeBloqueio";
 import { JanelaDeMover } from "./agenda/JanelaDeMover";
 import { ListaDaAgenda } from "./agenda/ListaDaAgenda";
@@ -299,6 +300,16 @@ export function Agenda({ agora: agoraFixo }: { agora?: Date }) {
   const hoje = hojeIso(agora);
   const [rolarQuandoCarregar, setRolarQuandoCarregar] = useState(false);
   const [bloqueando, setBloqueando] = useState(false);
+  // O bloqueio tocado na grade ou na lista, e o aviso depois de remover
+  // (tirar um bloqueio pela agenda, 21/12). O aviso é do que está à
+  // vista: trocar de data ou de vista o tira.
+  const [vendoBloqueio, setVendoBloqueio] = useState<BloqueioSerializado | null>(null);
+  const [removido, setRemovido] = useState<string | null>(null);
+  useEffect(() => setRemovido(null), [vista, data]);
+  function abrirBloqueio(bloqueio: BloqueioSerializado) {
+    setRemovido(null);
+    setVendoBloqueio(bloqueio);
+  }
   // O agendamento solto na grade, esperando a confirmação (arrastar e
   // reordenar, PR 7).
   const [movendo, setMovendo] = useState<{ agendamento: AgendamentoComCliente; destino: DestinoDoArrasto } | null>(
@@ -521,6 +532,25 @@ export function Agenda({ agora: agoraFixo }: { agora?: Date }) {
         />
       ) : null}
 
+      {vendoBloqueio ? (
+        <FolhaDoBloqueio
+          bloqueio={vendoBloqueio}
+          nomeDeQuem={
+            daEquipe
+              ? atendentes.find((pessoa) => pessoa.id === vendoBloqueio.barbeiroId)?.nome
+              : perfil.nome
+          }
+          aoRemover={(bloqueio) => {
+            setRemovido(textoDoRemovido(bloqueio));
+            bloqueios.recarregar();
+            ocupacao.recarregar();
+          }}
+          aoFechar={() => setVendoBloqueio(null)}
+        />
+      ) : null}
+
+      {removido ? <Aviso tom="sucesso">{removido}</Aviso> : null}
+
       {vista === "mes" ? (
         <GradeDoMes
           celulas={gradeDoMes({
@@ -560,6 +590,7 @@ export function Agenda({ agora: agoraFixo }: { agora?: Date }) {
             )
           }
           aoMostrarMais={() => setMaisDias({ de: data, dias: extras + DIAS_DA_LISTA })}
+          aoAbrirBloqueio={abrirBloqueio}
         />
       ) : (
         <GradeDeTempo
@@ -578,6 +609,10 @@ export function Agenda({ agora: agoraFixo }: { agora?: Date }) {
                 : expedienteDaSemana,
           })}
           aoAbrir={(id) => router.push(`/painel/agendamentos/${id}`)}
+          aoAbrirBloqueio={(id) => {
+            const bloqueio = bloqueios.dados?.find((b) => b.id === id);
+            if (bloqueio) abrirBloqueio(bloqueio);
+          }}
           // Arrastar pra remarcar: só o que ainda vai acontecer e ainda
           // muda (a API recusa o resto). Soltar abre a confirmação.
           agora={agora}

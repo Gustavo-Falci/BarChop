@@ -97,6 +97,7 @@ export function ListaDaAgenda({
   expediente,
   aoEncaixar,
   aoMostrarMais,
+  aoAbrirBloqueio,
 }: {
   dias: string[];
   // Já com o filtro de profissionais aplicado.
@@ -116,6 +117,8 @@ export function ListaDaAgenda({
   // O "Encaixar"/"Marcar" da linha Livre.
   aoEncaixar?: (data: string, buraco: Buraco) => void;
   aoMostrarMais: () => void;
+  // Tocar no bloqueio abre ele (tirar um bloqueio pela agenda, 21/12).
+  aoAbrirBloqueio?: (bloqueio: BloqueioSerializado) => void;
 }) {
   const [verMaisCedo, setVerMaisCedo] = useState(false);
   const hoje = hojeIso(agora);
@@ -166,11 +169,38 @@ export function ListaDaAgenda({
       const quem = daPessoa(bloqueio.barbeiroId);
       const motivo = bloqueio.motivo ?? "Bloqueado";
       const quando = bloqueio.horaInicio && bloqueio.horaFim ? `${bloqueio.horaInicio} – ${bloqueio.horaFim}` : "Dia inteiro";
+      // "Almoço · Ana", e não "do/da Ana": o nome não diz o gênero.
+      const texto = `${quando} · ${motivo}${comEtiqueta && quem ? ` · ${curto(quem)}` : ""}`;
+      if (!aoAbrirBloqueio) {
+        return (
+          <li key={`b-${bloqueio.id}`} className={estilos.bloqueio} data-tom={quem?.tom}>
+            {texto}
+          </li>
+        );
+      }
+      // Botão, com cadeado e seta: o barbeiro não achava como tirar um
+      // bloqueio (21/12). A pausa da jornada continua sem toque.
       return (
-        <li key={`b-${bloqueio.id}`} className={estilos.bloqueio} data-tom={quem?.tom}>
-          {/* "Almoço · Ana", e não "do/da Ana": o nome não diz o gênero. */}
-          {quando} · {motivo}
-          {comEtiqueta && quem ? ` · ${curto(quem)}` : ""}
+        <li key={`b-${bloqueio.id}`}>
+          <button
+            type="button"
+            className={`${estilos.bloqueio} ${estilos.bloqueioQueAbre}`}
+            data-tom={quem?.tom}
+            aria-haspopup="dialog"
+            onClick={() => aoAbrirBloqueio(bloqueio)}
+          >
+            <svg className={estilos.cadeado} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="5" y="11" width="14" height="10" rx="2" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+            <span className={estilos.textoDoBloqueio}>
+              <span className={estilos.somenteLeitor}>Bloqueio:</span>{" "}
+              {texto}
+            </span>
+            <svg className={estilos.seta} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
         </li>
       );
     }

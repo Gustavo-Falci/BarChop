@@ -96,7 +96,7 @@ export function DashboardDoDia({ agora = new Date() }: { agora?: Date }) {
         <Aviso tom="sucesso">
           {avisoDoGoogle.tipo === "convite_aceito" ? (
             <>
-              Pronto, você entrou na equipe da {avisoDoGoogle.barbearia}. Da próxima vez, é só tocar em Continuar
+              Pronto, você entrou na equipe da <strong>{avisoDoGoogle.barbearia}</strong>. Da próxima vez, é só tocar em Continuar
               com o Google.
             </>
           ) : (

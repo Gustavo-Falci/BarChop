@@ -9,7 +9,7 @@ import { Aviso } from "../../componentes/Aviso";
 import { Botao } from "../../componentes/Botao";
 import { Campo } from "../../componentes/Campo";
 import { TelaDeEntrada } from "../../componentes/TelaDeEntrada";
-import { BotaoDoGoogle } from "../../painel/google/BotaoDoGoogle";
+import { BotaoDoGoogle, clienteDoGoogle } from "../../painel/google/BotaoDoGoogle";
 import { ConfirmarVinculo } from "../../painel/google/ConfirmarVinculo";
 import { useEntradaPeloGoogle } from "../../painel/google/useEntradaPeloGoogle";
 import { IconeSeta } from "../../painel/icones";
@@ -172,7 +172,8 @@ export function AceitarConvite() {
         {aviso ? <Aviso>{aviso}</Aviso> : null}
 
         <div className={estilos.acoes}>
-          <Botao type="submit" carregando={enviando}>
+          {/* Com o Google em cima, vira contorno, como o Entrar. */}
+          <Botao type="submit" carregando={enviando} variante={clienteDoGoogle() ? "contorno" : "primario"}>
             Entrar no painel
           </Botao>
         </div>

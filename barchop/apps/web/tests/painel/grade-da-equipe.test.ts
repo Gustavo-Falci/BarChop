@@ -82,7 +82,7 @@ describe("gradeDeTempo por profissional", () => {
     expect(ana.livres.map((f) => f.hora)).not.toContain("12:45");
     expect(ana.livres.map((f) => f.hora)).toContain("13:00");
     expect(ana.bloqueios).toEqual([
-      { linha: (12 * 60 - 9 * 60) / MINUTOS_POR_LINHA + 1, linhas: 60 / MINUTOS_POR_LINHA, rotulo: "Almoço" },
+      { id: "x1", linha: (12 * 60 - 9 * 60) / MINUTOS_POR_LINHA + 1, linhas: 60 / MINUTOS_POR_LINHA, rotulo: "Almoço" },
     ]);
     expect(grade.colunas[0].bloqueios).toEqual([]);
   });
@@ -99,7 +99,7 @@ describe("gradeDeTempo por profissional", () => {
 
     const ana = grade.colunas[1];
     expect(ana.livres).toEqual([]);
-    expect(ana.bloqueios).toEqual([{ linha: 1, linhas: grade.totalLinhas, rotulo: "Bloqueado" }]);
+    expect(ana.bloqueios).toEqual([{ id: "x1", linha: 1, linhas: grade.totalLinhas, rotulo: "Bloqueado" }]);
   });
 
   it("sem profissionais, as colunas continuam sendo os dias", () => {

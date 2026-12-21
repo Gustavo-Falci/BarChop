@@ -43,6 +43,7 @@ function montar(entrada: {
   aoAbrir?: (id: string) => void;
   aoMarcar?: (data: string) => void;
   aoMostrarMais?: () => void;
+  aoAbrirBloqueio?: (bloqueio: BloqueioSerializado) => void;
 }) {
   render(
     <ListaDaAgenda
@@ -55,6 +56,7 @@ function montar(entrada: {
       aoAbrir={entrada.aoAbrir ?? (() => {})}
       aoMarcar={entrada.aoMarcar ?? (() => {})}
       aoMostrarMais={entrada.aoMostrarMais ?? (() => {})}
+      aoAbrirBloqueio={entrada.aoAbrirBloqueio}
     />
   );
 }
@@ -160,6 +162,26 @@ describe("ListaDaAgenda", () => {
     const itens = within(quarta).getAllByRole("listitem");
     expect(itens[0]).toHaveTextContent("12:00 – 13:00 · Almoço · Ana");
     expect(itens[1]).toHaveTextContent("João Silva");
+  });
+
+  // Tirar um bloqueio pela agenda (canvas Blq-, 21/12): o bloqueio era só
+  // desenho e o barbeiro não achava como tirar.
+  it("tocar no bloqueio abre o bloqueio", async () => {
+    const aoAbrirBloqueio = vi.fn();
+    const medico: BloqueioSerializado = {
+      id: "x1",
+      barbeiroId: "bb1",
+      dataInicio: "2026-09-09",
+      dataFim: "2026-09-09",
+      horaInicio: "15:00",
+      horaFim: "16:00",
+      motivo: "Médico",
+    };
+    montar({ dias: ["2026-09-09"], bloqueios: [medico], aoAbrirBloqueio });
+
+    await userEvent.click(screen.getByRole("button", { name: "Bloqueio: 15:00 – 16:00 · Médico" }));
+
+    expect(aoAbrirBloqueio).toHaveBeenCalledWith(medico);
   });
 
   it("com dois ou mais profissionais, o cartão diz com quem", () => {

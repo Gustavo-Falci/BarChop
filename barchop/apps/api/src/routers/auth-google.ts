@@ -85,7 +85,8 @@ type BarbeiroComBarbearia = Prisma.BarbeiroGetPayload<{ include: { barbearia: tr
 type Desfecho =
   | { tipo: "entrou"; barbeiro: BarbeiroComBarbearia; aviso?: "convite_aceito" | "ja_tinha_conta" }
   | { tipo: "sem_conta"; email: string; nome: string | null }
-  | { tipo: "confirmar"; email: string }
+  // `comSenha`: a tela oferece a senha ou só o código (convite pendente).
+  | { tipo: "confirmar"; email: string; comSenha: boolean }
   | { tipo: "recusado" };
 
 function exigirGoogle(app: App): VerificadorDoGoogle {
@@ -165,14 +166,21 @@ async function entrarPeloGoogle({ identidade, email }: Prova): Promise<Desfecho>
   if (!porEmail.ativo) return { tipo: "recusado" };
   if (porEmail.googleSub !== null) throw outraContaGoogle();
 
+  // Fora do Gmail e do Workspace, o Google não prova a posse do e-mail
+  // de hoje: um endereço reaproveitado (o da ex-funcionária) deixaria
+  // quem guardou a conta Google antiga entrar. Confirma uma vez — com a
+  // senha, ou com o código do e-mail quando é convite (decisão do dono,
+  // 21/12).
+  const convite = porEmail.senhaHash === null;
+  if (!emailConfiavel(identidade, email)) return { tipo: "confirmar", email, comSenha: !convite };
+
   // O convidado: o Google prova a posse do e-mail do convite, como o
   // código provaria. Não há senha a confirmar.
-  if (porEmail.senhaHash === null) {
+  if (convite) {
     if (!(await ligar(porEmail, identidade.sub))) throw outraContaGoogle();
     return { tipo: "entrou", barbeiro: porEmail, aviso: "convite_aceito" };
   }
 
-  if (!emailConfiavel(identidade, email)) return { tipo: "confirmar", email };
   if (!(await ligar(porEmail, identidade.sub))) throw outraContaGoogle();
   return { tipo: "entrou", barbeiro: porEmail };
 }
@@ -192,7 +200,7 @@ function responder(
     case "sem_conta":
       return reply.code(404).send({ erro: "sem_conta", email: desfecho.email, nome: desfecho.nome });
     case "confirmar":
-      return reply.code(403).send({ erro: "confirmar_vinculo", email: desfecho.email });
+      return reply.code(403).send({ erro: "confirmar_vinculo", email: desfecho.email, comSenha: desfecho.comSenha });
     case "entrou": {
       const { barbeiro, aviso } = desfecho;
       const token = assinarSessao(app, {
@@ -272,8 +280,13 @@ export function registrarRotasAuthGoogle(app: App, limites: LimitesDeAuth): void
         select: { id: true },
       });
       if (dona) throw outraContaGoogle();
+      const convite = barbeiro.senhaHash === null;
       if (!(await ligar(barbeiro, prova.identidade.sub))) throw outraContaGoogle();
-      return responder(app, request, reply, { tipo: "entrou", barbeiro });
+      return responder(app, request, reply, {
+        tipo: "entrou",
+        barbeiro,
+        ...(convite ? { aviso: "convite_aceito" as const } : {}),
+      });
     }
   );
 

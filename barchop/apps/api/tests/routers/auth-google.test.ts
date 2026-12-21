@@ -160,7 +160,7 @@ describe("POST /auth/google", () => {
     const resposta = await entrar(app, google.emitir({ email: "gu@grbarber.com.br" }));
 
     expect(resposta.statusCode).toBe(403);
-    expect(resposta.json()).toEqual({ erro: "confirmar_vinculo", email: "gu@grbarber.com.br" });
+    expect(resposta.json()).toEqual({ erro: "confirmar_vinculo", email: "gu@grbarber.com.br", comSenha: true });
     expect(resposta.headers["set-cookie"]).toBeUndefined();
     const gravado = await prisma.barbeiro.findUniqueOrThrow({ where: { id: conta.barbeiroId } });
     expect(gravado.googleSub).toBeNull();
@@ -199,20 +199,24 @@ describe("POST /auth/google", () => {
     await app.close();
   });
 
-  it("convidado sem senha: aceita o convite e entra, com aviso", async () => {
-    const { app, google } = montar();
+  async function convidarAna(app: App, email: string) {
     const dono = await criarBarbeariaComToken(app);
     const convite = await app.inject({
       method: "POST",
       url: "/equipe",
       headers: auth(dono.token),
-      payload: { nome: "Ana Souza", email: "ana@hotmail.com", papel: "profissional" },
+      payload: { nome: "Ana Souza", email, papel: "profissional" },
     });
-    const anaId = convite.json().id as string;
+    return { dono, anaId: convite.json().id as string };
+  }
 
-    // hotmail: o Google é a prova de posse do e-mail do convite, como o
-    // código seria. Não há senha a confirmar.
-    const resposta = await entrar(app, google.emitir({ email: "ana@hotmail.com", sub: "sub-ana" }));
+  it("convidado no Gmail: aceita o convite e entra, com aviso", async () => {
+    const { app, google } = montar();
+    const { dono, anaId } = await convidarAna(app, "ana@gmail.com");
+
+    // Gmail: o Google prova a posse do e-mail do convite, como o código
+    // provaria. Não há senha a confirmar.
+    const resposta = await entrar(app, google.emitir({ email: "ana@gmail.com", sub: "sub-ana" }));
 
     expect(resposta.statusCode).toBe(200);
     expect(resposta.json()).toMatchObject({
@@ -233,9 +237,54 @@ describe("POST /auth/google", () => {
     const aceitar = await app.inject({
       method: "POST",
       url: "/auth/convite/aceitar",
-      payload: { email: "ana@hotmail.com", codigo: codigoEnviadoPara(app, "ana@hotmail.com"), senha: "senha-forte-123" },
+      payload: { email: "ana@gmail.com", codigo: codigoEnviadoPara(app, "ana@gmail.com"), senha: "senha-forte-123" },
     });
     expect(aceitar.statusCode).toBe(422);
+    await app.close();
+  });
+
+  // Decisão do dono (21/12): fora do Gmail e do Workspace, um e-mail
+  // reaproveitado (o da ex-funcionária) deixaria quem tem a conta Google
+  // antiga entrar na equipe. Pede o código do e-mail uma vez.
+  it("convidado fora do Gmail: 403 confirmar_vinculo sem senha, e o código do e-mail aceita", async () => {
+    const { app, google } = montar();
+    const { anaId } = await convidarAna(app, "ana@barbeariax.com.br");
+
+    const primeira = await entrar(app, google.emitir({ email: "ana@barbeariax.com.br", sub: "sub-ana" }));
+
+    expect(primeira.statusCode).toBe(403);
+    expect(primeira.json()).toEqual({ erro: "confirmar_vinculo", email: "ana@barbeariax.com.br", comSenha: false });
+    const antes = await prisma.barbeiro.findUniqueOrThrow({ where: { id: anaId } });
+    expect(antes.googleSub).toBeNull();
+    expect(antes.senhaHash).toBeNull();
+
+    await app.inject({ method: "POST", url: "/auth/codigo", payload: { email: "ana@barbeariax.com.br" } });
+    const resposta = await vincular(app, {
+      credencial: google.emitir({ email: "ana@barbeariax.com.br", sub: "sub-ana" }),
+      codigo: codigoEnviadoPara(app, "ana@barbeariax.com.br"),
+    });
+
+    expect(resposta.statusCode).toBe(200);
+    expect(resposta.json()).toMatchObject({ aviso: "convite_aceito", barbeiro: { id: anaId } });
+    const depois = await prisma.barbeiro.findUniqueOrThrow({ where: { id: anaId } });
+    expect(depois.googleSub).toBe("sub-ana");
+    expect(depois.senhaHash).not.toBeNull();
+
+    // Da próxima vez, o botão basta.
+    const outra = await entrar(app, google.emitir({ email: "ana@barbeariax.com.br", sub: "sub-ana" }));
+    expect(outra.statusCode).toBe(200);
+    expect(outra.json()).not.toHaveProperty("aviso");
+    await app.close();
+  });
+
+  it("convidado fora do Gmail não aceita pela senha (não tem)", async () => {
+    const { app, google } = montar();
+    await convidarAna(app, "ana@barbeariax.com.br");
+    const resposta = await vincular(app, {
+      credencial: google.emitir({ email: "ana@barbeariax.com.br" }),
+      senha: "qualquer-senha-1",
+    });
+    expect(resposta.statusCode).toBe(401);
     await app.close();
   });
 

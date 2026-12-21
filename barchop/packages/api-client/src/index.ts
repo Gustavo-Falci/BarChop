@@ -25,6 +25,7 @@ export type {
   AceiteDoConvite,
   AvisoDoGoogle,
   BarbeariaPeloGoogle,
+  MotivoDoCodigo,
   SessaoPeloGoogle,
   VinculoDoGoogle,
   ClienteComHistorico,

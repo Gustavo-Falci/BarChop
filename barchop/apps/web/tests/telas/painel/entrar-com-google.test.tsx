@@ -214,7 +214,7 @@ describe("confirmar uma vez (e-mail fora do Gmail e do Workspace)", () => {
     await tocarNoGoogle();
 
     await userEvent.click(await screen.findByRole("button", { name: "Receber um código por e-mail" }));
-    expect(pedir).toHaveBeenCalledWith("gu@grbarber.com.br");
+    expect(pedir).toHaveBeenCalledWith("gu@grbarber.com.br", "google");
     await userEvent.type(await screen.findByLabelText(/^código/i), "123456");
     await userEvent.click(screen.getByRole("button", { name: "Confirmar e entrar" }));
 
@@ -237,7 +237,7 @@ describe("confirmar uma vez (e-mail fora do Gmail e do Workspace)", () => {
     montar(falso);
     await tocarNoGoogle();
 
-    await waitFor(() => expect(pedir).toHaveBeenCalledWith("ana@barbeariax.com.br"));
+    await waitFor(() => expect(pedir).toHaveBeenCalledWith("ana@barbeariax.com.br", "google"));
     expect(screen.queryByLabelText(/senha do barchop/i)).toBeNull();
     await userEvent.type(await screen.findByLabelText(/^código/i), "123456");
     await userEvent.click(screen.getByRole("button", { name: "Confirmar e entrar" }));

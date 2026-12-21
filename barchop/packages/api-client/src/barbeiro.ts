@@ -103,6 +103,9 @@ export interface NovaBarbearia {
 // O login com Google do painel (plano login-com-google).
 // `aviso`: o que a tela conta uma vez no Hoje — o convite foi aceito, ou
 // o "criar" achou a conta que já existia e entrou nela.
+// Por que o código do painel foi pedido: só muda o texto do e-mail.
+export type MotivoDoCodigo = "senha" | "google";
+
 export type AvisoDoGoogle = "convite_aceito" | "ja_tinha_conta";
 export type SessaoPeloGoogle = SessaoBarbeiro & {
   barbeiro: SessaoBarbeiro["barbeiro"] & { papel?: string };
@@ -277,9 +280,14 @@ export function criarApiBarbeiro(requisicao: Requisicao) {
     },
 
     // Sem token, como o login. Responde igual tendo ou não conta: não há
-    // nada a devolver.
-    async pedirCodigo(email: string): Promise<void> {
-      await requisicao("/auth/codigo", { metodo: "POST", corpo: { email } });
+    // nada a devolver. `motivo` só muda o texto do e-mail: "google" é pra
+    // quem liga o Google ou aceita convite com ele e pode nunca ter tido
+    // senha; sem ele, o e-mail fala em redefinir a senha.
+    async pedirCodigo(email: string, motivo?: MotivoDoCodigo): Promise<void> {
+      await requisicao("/auth/codigo", {
+        metodo: "POST",
+        corpo: motivo ? { email, motivo } : { email },
+      });
     },
 
     // Mesmo formato de sessão do login: quem redefine já sai logado.

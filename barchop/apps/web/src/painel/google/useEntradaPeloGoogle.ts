@@ -76,7 +76,7 @@ export function useEntradaPeloGoogle() {
         // StrictMode, e seriam dois e-mails e o dobro do orçamento.
         if (!comSenha) {
           try {
-            await api.barbeiro.pedirCodigo(email);
+            await api.barbeiro.pedirCodigo(email, "google");
           } catch (causaDoCodigo) {
             avisoInicial = mensagemDoErroDoGoogle(causaDoCodigo as ErroDaApi);
           }

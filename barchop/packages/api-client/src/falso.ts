@@ -139,6 +139,7 @@ import type {
   PedidoDeAssinatura,
   RedefinicaoDeSenha,
   BarbeariaPeloGoogle,
+  MotivoDoCodigo,
   SessaoPeloGoogle,
   VinculoDoGoogle,
 } from "./barbeiro";
@@ -2031,7 +2032,7 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
       async login() {
         return sessaoDoBarbeiro;
       },
-      async pedirCodigo(_email: string) {},
+      async pedirCodigo(_email: string, _motivo?: MotivoDoCodigo) {},
       // Mesmo erro da API pra código errado — é o que deixa o ramo de
       // "código inválido" da tela testável.
       async redefinirSenha(redefinicao: RedefinicaoDeSenha) {

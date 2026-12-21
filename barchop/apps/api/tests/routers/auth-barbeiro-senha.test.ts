@@ -58,6 +58,71 @@ describe("POST /auth/codigo", () => {
     await app.close();
   });
 
+  it("sem motivo, o e-mail fala em redefinir a senha", async () => {
+    const app = buildApp();
+    await criarBarbeariaComToken(app, "um");
+
+    await pedirCodigo(app, EMAIL);
+
+    const mensagem = enviadasPara(app, EMAIL)[0];
+    expect(mensagem.assunto).toBe("Seu código para redefinir a senha do BarChop");
+    expect(mensagem.texto).toMatch(/redefinir a senha/);
+
+    await app.close();
+  });
+
+  it("com motivo google, o e-mail fala em entrar com o Google, não em senha", async () => {
+    // Quem liga o Google (ou aceita convite com ele) pode nunca ter tido
+    // senha: um e-mail de "redefinir a senha" parece golpe.
+    const app = buildApp();
+    await criarBarbeariaComToken(app, "um");
+
+    const resposta = await app.inject({
+      method: "POST",
+      url: "/auth/codigo",
+      payload: { email: EMAIL, motivo: "google" },
+    });
+
+    expect(resposta.statusCode).toBe(202);
+    const mensagem = enviadasPara(app, EMAIL)[0];
+    expect(mensagem.assunto).toBe("Seu código para entrar com o Google no BarChop");
+    expect(mensagem.texto).toMatch(/Google/);
+    expect(mensagem.texto).not.toMatch(/senha/i);
+    expect(mensagem.texto).toMatch(/\b\d{6}\b/);
+
+    await app.close();
+  });
+
+  it("com motivo google, e-mail sem conta também não recebe nada", async () => {
+    const app = buildApp();
+
+    const resposta = await app.inject({
+      method: "POST",
+      url: "/auth/codigo",
+      payload: { email: "ninguem@exemplo.com", motivo: "google" },
+    });
+
+    expect(resposta.statusCode).toBe(202);
+    expect(resposta.json()).toEqual({ enviado: true });
+    expect(enviadasPara(app, "ninguem@exemplo.com")).toHaveLength(0);
+
+    await app.close();
+  });
+
+  it("recusa motivo desconhecido com 400", async () => {
+    const app = buildApp();
+
+    const resposta = await app.inject({
+      method: "POST",
+      url: "/auth/codigo",
+      payload: { email: EMAIL, motivo: "outro" },
+    });
+
+    expect(resposta.statusCode).toBe(400);
+
+    await app.close();
+  });
+
   it("responde igual pra e-mail sem conta, e não manda nada", async () => {
     const app = buildApp();
 

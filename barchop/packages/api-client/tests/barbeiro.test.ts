@@ -53,6 +53,20 @@ describe("api do barbeiro", () => {
     expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
   });
 
+  it("pede o código pra entrar com o Google com motivo google", async () => {
+    const fetchFalso = vi.fn(async (_url: string, _init?: RequestInit) =>
+      respostaJson({ enviado: true }, 202)
+    );
+
+    await clientAutenticado(fetchFalso).barbeiro.pedirCodigo("rafael@gr.com", "google");
+
+    const { init } = urlEInit(fetchFalso);
+    expect(JSON.parse(init.body as string)).toEqual({
+      email: "rafael@gr.com",
+      motivo: "google",
+    });
+  });
+
   it("redefine a senha com o código e devolve a sessão", async () => {
     const fetchFalso = vi.fn(async (_url: string, _init?: RequestInit) =>
       respostaJson({

@@ -279,6 +279,10 @@ export function registrarRotasAuth(app: App, limites: LimitesDeAuth): void {
     additionalProperties: false,
     properties: {
       email: { type: "string", pattern: PADRAO_EMAIL, maxLength: 160 },
+      // Só muda o texto do e-mail: o código é o mesmo (senha_barbeiro) e
+      // vale pras mesmas rotas. Quem liga o Google ou aceita convite com
+      // ele pode nunca ter tido senha.
+      motivo: { type: "string", enum: ["senha", "google"] },
     },
   } as const;
 
@@ -380,12 +384,17 @@ export function registrarRotasAuth(app: App, limites: LimitesDeAuth): void {
       });
 
       if (barbeiro?.ativo) {
+        const pelaContaGoogle = request.body.motivo === "google";
         void app.canal
           .enviar({
             para: email,
-            assunto: "Seu código para redefinir a senha do BarChop",
+            assunto: pelaContaGoogle
+              ? "Seu código para entrar com o Google no BarChop"
+              : "Seu código para redefinir a senha do BarChop",
             texto:
-              `BarChop: seu código pra redefinir a senha do painel é ${codigo}. ` +
+              (pelaContaGoogle
+                ? `BarChop: seu código pra entrar no painel com o Google é ${codigo}. `
+                : `BarChop: seu código pra redefinir a senha do painel é ${codigo}. `) +
               "Vale 10 minutos. Se não foi você que pediu, ignore este e-mail.",
           })
           .catch((erro: unknown) =>

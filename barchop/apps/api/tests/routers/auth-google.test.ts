@@ -258,7 +258,7 @@ describe("POST /auth/google", () => {
     expect(antes.googleSub).toBeNull();
     expect(antes.senhaHash).toBeNull();
 
-    await app.inject({ method: "POST", url: "/auth/codigo", payload: { email: "ana@barbeariax.com.br" } });
+    await app.inject({ method: "POST", url: "/auth/codigo", payload: { email: "ana@barbeariax.com.br", motivo: "google" } });
     const resposta = await vincular(app, {
       credencial: google.emitir({ email: "ana@barbeariax.com.br", sub: "sub-ana" }),
       codigo: codigoEnviadoPara(app, "ana@barbeariax.com.br"),
@@ -332,10 +332,10 @@ describe("POST /auth/google/vincular", () => {
     await app.close();
   });
 
-  it("com o código do e-mail (o do esqueci a senha): liga e entra", async () => {
+  it("com o código do e-mail (pedido com motivo google): liga e entra", async () => {
     const { app, google } = montar();
     await contaComSenha(app, "gu@grbarber.com.br");
-    await app.inject({ method: "POST", url: "/auth/codigo", payload: { email: "gu@grbarber.com.br" } });
+    await app.inject({ method: "POST", url: "/auth/codigo", payload: { email: "gu@grbarber.com.br", motivo: "google" } });
 
     const resposta = await vincular(app, {
       credencial: google.emitir({ email: "gu@grbarber.com.br" }),

@@ -4,7 +4,32 @@
 **Selected Milestone**: 1 — Onda 1 — Agenda que funciona (MVP + piloto)
 **Complexity**: Large
 
-## RETOMAR AQUI (2026-12-18 — Relatórios: marcos 1 e 2 prontos, marco 3 começado) — vale mais que as seções abaixo
+## RETOMAR AQUI (2026-12-21 — tirar um bloqueio pela agenda, e o da equipe toda, no ar) — vale mais que as seções abaixo
+
+**Estado:**
+- **`main` = merge deste PR de docs** (antes `feac8198`, #494). Nenhum PR nosso aberto; os do Dependabot (#469, #472, #492, #493) seguem sem olhar.
+- **Produção:** web até o #494 (deploy feito pelo dono em 21/12; como sai da `main`, leva junto o #489 de Relatórios, que estava pendente). API: o deploy do #490 de 18/12 não foi confirmado.
+- **PEDE DEPLOY: API (#490)**, se ainda não foi. Sem migração. Deixar o "Recreate" terminar (ver 18/12).
+- Branch `tirar-bloqueio-pela-agenda` apagado (remoto e local) com ok do dono.
+
+**Feito em 21/12 — tirar um bloqueio pela agenda (#494, só web).** Queixa do dono: o barbeiro bloqueava um horário pela Agenda e não conseguia mais tirar — o bloqueio era só desenho, e o único "Remover" ficava em Mais › Folgas. Canvas aprovado (página "bloqueios", celular e computador; plano `tirar-bloqueio-pela-agenda.plan.md`, que cobre a primeira parte).
+- **Parte 1:** na grade e na lista, o bloqueio vira botão e abre a `FolhaDoBloqueio` (quando, quem, "Remover bloqueio"; vários dias → aviso e "Remover os N dias"; sobe de baixo no celular, janela no meio no computador). Depois de remover, aviso verde no topo e a agenda recarrega. A API (`DELETE /bloqueios/:id`) já funcionava.
+- **Parte 2, bloqueio na equipe toda:** na semana e nos 3 dias, quando a coluna do dia junta mais de uma pessoa (Todos, ou 2 de 3 marcados), o bloqueio de cada uma não aparecia. Agora sobe pro cabeçalho do dia como pílula (`BloqueioDoDia` em `grade.ts`, `PilulasDoDia` na `GradeDeTempo`): 2 no computador, 1 no celular; o resto abre a `FolhaDosBloqueiosDoDia`. Filtro numa pessoa só: segue no corpo, sem repetir.
+
+**Lições:**
+- **A grade não espera a ocupação** (7 pedidos na semana, chega depois dos bloqueios). Sem o expediente a coluna não tem dono; por isso a `Agenda` passa `soDe` (= `sozinhoNaLista`), senão o bloqueio de agenda de uma pessoa nascia no cabeçalho e descia pro corpo.
+- **A página da Agenda é uma grade de duas linhas** (topo e agenda): um aviso como terceiro filho fica espremido e some. Ele vai dentro do topo.
+- **Cabeçalho mais alto estica o dia vizinho:** `align-content: start` no `.diaDoCabecalho`.
+- **Chrome do devtools não desce de 500px com `resize_page`:** usar `emulate` com `390x844x2,mobile,touch`.
+- **`node_modules` velho depois do Prisma 7:** `pnpm install --frozen-lockfile`, `pnpm --filter @barchop/database generate` e um teste da API pra migrar o banco de teste antes do `conferencia-visual.ts`.
+
+**Ao retomar:**
+1. Conferir em produção, logado como dono: tocar num bloqueio na Agenda e remover; semana com Todos mostra o bloqueio de cada um no cabeçalho.
+2. Deploy da API (#490), se não foi; conferir `/painel/relatorios`.
+3. Não visto do #494: semana no celular (7 colunas estreitas: a pílula mostra só o cadeado e reticências) e o tema claro no computador. A vista Mês continua sem bloqueio (nem busca): fica pra depois, se pedirem.
+4. Continuam valendo os passos de 18/12 (Relatórios, marco 3, PRs 2 a 4) e os pendentes de 17/12 e 16/12 abaixo.
+
+## RETOMAR AQUI (2026-12-18 — Relatórios: marcos 1 e 2 prontos, marco 3 começado) — histórico
 
 **Estado:**
 - **`main` = merge deste PR de docs** (antes `4ea44566`, #490). Nenhum PR nosso aberto; os do Dependabot (#469 a #473) seguem sem olhar.

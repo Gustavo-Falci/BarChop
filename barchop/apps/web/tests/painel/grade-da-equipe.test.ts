@@ -625,6 +625,25 @@ describe("gradeDeTempo: o bloqueio de quem divide o dia vai pro cabeçalho", () 
     expect(grade.colunas[0].bloqueiosDoDia.map((b) => b.motivo)).toEqual(["Médico"]);
   });
 
+  it("sem expediente, mas sabendo que a agenda é de uma pessoa só: o bloqueio fica no corpo", () => {
+    // A ocupação ainda não chegou (ou falhou) e a agenda é só da Ana: o
+    // filtro nela, o profissional logado, a barbearia de uma pessoa. Sem
+    // isto a faixa nasceria no cabeçalho e desceria pro corpo depois.
+    const grade = gradeDeTempo({
+      dias: [TERCA],
+      horarios: HORARIOS,
+      agendamentos: [],
+      agora: AGORA,
+      nomes: NOMES,
+      soDe: "m2",
+      bloqueios: [bloqueio({ barbeiroId: "m2", horaInicio: "15:00", horaFim: "16:00", motivo: "Médico" })],
+    });
+
+    expect(grade.colunas[0].bloqueios.map((b) => b.rotulo)).toEqual(["Médico"]);
+    expect(grade.colunas[0].bloqueiosDoDia).toEqual([]);
+    expect(grade.colunas[0].livres.map((l) => l.hora)).not.toContain("15:00");
+  });
+
   it("dia de outra data não leva o bloqueio", () => {
     const grade = gradeDeTempo({
       dias: [TERCA],

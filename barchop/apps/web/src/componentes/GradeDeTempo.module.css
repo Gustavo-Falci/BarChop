@@ -739,10 +739,19 @@ button.diaDoCabecalho:hover .numeroDoDia {
   outline-offset: 1px;
 }
 
-/* No celular a pílula é um alvo de toque: mais alta. */
+/* No celular a pílula é um alvo de toque: mais alta, e o toque vale
+   6px além dela em cima e embaixo (44px), sem crescer o cabeçalho. */
 @media (max-width: 720px) {
   .pilula,
   .maisBloqueios {
+    position: relative;
     min-height: 32px;
+  }
+
+  .pilula::after,
+  .maisBloqueios::after {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
   }
 }

@@ -625,6 +625,7 @@ export function Agenda({ agora: agoraFixo }: { agora?: Date }) {
             // nome; só o de quem está no filtro.
             nomes: Object.fromEntries(atendentes.map((pessoa) => [pessoa.id, pessoa.nome])),
             filtro: filtro ? [...filtro] : undefined,
+            soDe: sozinhoNaLista,
             expediente:
               vista === "dia"
                 ? ocupacao.dados

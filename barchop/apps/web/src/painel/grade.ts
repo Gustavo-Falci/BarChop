@@ -209,8 +209,13 @@ export function gradeDeTempo(entrada: {
   // Quem está marcado no filtro: o bloqueio de quem ficou de fora não
   // vai pro cabeçalho. Sem filtro, todos.
   filtro?: string[];
+  // Quando quem chama já sabe que a agenda é de uma pessoa só (o filtro
+  // nela, o profissional logado, a barbearia de uma pessoa): a coluna é
+  // dela mesmo antes do expediente chegar, e o bloqueio nasce no corpo
+  // em vez de passar pelo cabeçalho.
+  soDe?: string;
 }): GradeDeTempo {
-  const { dias, horarios, agendamentos, agora, profissionais, bloqueios = [], expediente, nomes, filtro } = entrada;
+  const { dias, horarios, agendamentos, agora, profissionais, bloqueios = [], expediente, nomes, filtro, soDe } = entrada;
   const janelas = dias
     .flatMap((data) => expediente?.[data] ?? [])
     .flatMap((e) => (e.janela ? [e.janela] : []));
@@ -328,7 +333,8 @@ export function gradeDeTempo(entrada: {
         : expedienteDoDia;
     // A coluna de um profissional só (quem trabalha sozinho) é dele: os
     // bloqueios dele entram nela como entram nas colunas da equipe.
-    const donoDaColuna = barbeiroId ?? (daColuna.length === 1 ? daColuna[0].id : undefined);
+    const donoDaColuna =
+      barbeiroId ?? (daColuna.length === 1 ? daColuna[0].id : daColuna.length === 0 ? soDe : undefined);
     const { posicionados, bloqueiaMinuto } = donoDaColuna
       ? bloqueiosNaColuna(data, donoDaColuna)
       : { posicionados: [], bloqueiaMinuto: () => false };

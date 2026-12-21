@@ -134,6 +134,17 @@ describe("agenda — bloqueio na equipe toda, no computador", () => {
     expect(within(cabecalho).queryByRole("button", { name: /^Bloqueio:/ })).not.toBeInTheDocument();
   });
 
+  it("filtrado só na Ana, antes da ocupação chegar, o bloqueio já nasce no corpo", async () => {
+    irPara({ vista: "semana", profissionais: "m2" });
+    const falso = semear([MEDICO_DA_ANA]);
+    falso.barbeiro.ocupacaoDoDia = () => new Promise(() => {});
+    montarPainel(<Agenda agora={AGORA} />, falso);
+
+    expect(await screen.findByRole("button", { name: "Bloqueio: Médico" })).toBeInTheDocument();
+    const cabecalho = screen.getByTestId("cabecalho-da-grade");
+    expect(within(cabecalho).queryByRole("button", { name: /^Bloqueio:/ })).not.toBeInTheDocument();
+  });
+
   it("com o Rafael e a Lia marcados, o bloqueio da Ana não aparece", async () => {
     irPara({ vista: "semana", profissionais: "bb1,m3" });
     montarPainel(<Agenda agora={AGORA} />, semear([MEDICO_DA_ANA, CURSO_DA_LIA]));

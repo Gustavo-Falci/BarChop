@@ -477,6 +477,10 @@ export function Agenda({ agora: agoraFixo }: { agora?: Date }) {
             soDoProfissional={!daEquipe}
           />
         )}
+
+        {/* Dentro do topo: a página é uma grade de duas linhas, e um
+            terceiro filho ficaria espremido. */}
+        {removido ? <Aviso tom="sucesso">{removido}</Aviso> : null}
       </div>
 
       {movendo ? (
@@ -549,7 +553,6 @@ export function Agenda({ agora: agoraFixo }: { agora?: Date }) {
         />
       ) : null}
 
-      {removido ? <Aviso tom="sucesso">{removido}</Aviso> : null}
 
       {vista === "mes" ? (
         <GradeDoMes

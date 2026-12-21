@@ -149,6 +149,8 @@ function PilulasDoDia({
           className={estilos.pilula}
           aria-haspopup="dialog"
           aria-label={nomeDoBloqueioDoDia(bloqueio)}
+          // O texto corta na coluna estreita: o mouse mostra inteiro.
+          title={nomeDoBloqueioDoDia(bloqueio)}
           onClick={() => aoAbrir(bloqueio.id)}
         >
           <IconeCadeado />

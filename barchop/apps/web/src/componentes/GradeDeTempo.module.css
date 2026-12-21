@@ -88,6 +88,10 @@
 .diaDoCabecalho {
   display: grid;
   justify-items: center;
+  /* Com pílulas de bloqueio num dia (bloqueio na equipe toda, 21/12), o
+     cabeçalho fica mais alto: os outros dias ficam em cima, sem esticar
+     o número. */
+  align-content: start;
   gap: 2px;
   padding: var(--espaco-sm) var(--espaco-xs);
   border: none;

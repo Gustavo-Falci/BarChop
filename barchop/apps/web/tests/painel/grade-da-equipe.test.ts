@@ -517,3 +517,138 @@ describe("gradeDeTempo na semana: quem pode atender em cada horário livre", () 
     expect(livre(daEquipe.colunas[1], "11:00")?.profissionais).toBeUndefined();
   });
 });
+
+// Bloqueio na equipe toda (21/12): na semana e nos 3 dias, a coluna do
+// dia junta várias pessoas. O bloqueio de uma não pode ir pro corpo, que
+// fecharia o horário pra todas: ele vai pro cabeçalho do dia.
+describe("gradeDeTempo: o bloqueio de quem divide o dia vai pro cabeçalho", () => {
+  const aberto = { abre: "09:00", fecha: "18:00" };
+  const dosDois = { [TERCA]: [
+    { id: "bb1", janela: aberto, pausas: [] },
+    { id: "m2", janela: aberto, pausas: [] },
+  ] };
+  const NOMES = { bb1: "Rafael Souza", m2: "Ana Lima" };
+
+  it("coluna com duas pessoas: o bloqueio da Ana sobe pro cabeçalho, e o corpo fica limpo", () => {
+    const grade = gradeDeTempo({
+      dias: [TERCA],
+      horarios: HORARIOS,
+      agendamentos: [],
+      agora: AGORA,
+      expediente: dosDois,
+      nomes: NOMES,
+      bloqueios: [bloqueio({ barbeiroId: "m2", horaInicio: "15:00", horaFim: "16:00", motivo: "Médico" })],
+    });
+
+    expect(grade.colunas[0].bloqueiosDoDia).toEqual([
+      { id: "x1", motivo: "Médico", quem: "Ana", quando: "15:00 – 16:00" },
+    ]);
+    expect(grade.colunas[0].bloqueios).toEqual([]);
+    // O Rafael segue atendendo: o horário continua livre, só pra ele.
+    expect(grade.colunas[0].livres.find((l) => l.hora === "15:00")?.profissionais).toEqual(["bb1"]);
+  });
+
+  it("dia inteiro, de um período que cobre o dia, sem motivo", () => {
+    const grade = gradeDeTempo({
+      dias: [TERCA],
+      horarios: HORARIOS,
+      agendamentos: [],
+      agora: AGORA,
+      expediente: dosDois,
+      nomes: NOMES,
+      bloqueios: [bloqueio({ barbeiroId: "bb1", dataInicio: "2026-09-07", dataFim: "2026-09-12" })],
+    });
+
+    expect(grade.colunas[0].bloqueiosDoDia).toEqual([
+      { id: "x1", motivo: "Bloqueado", quem: "Rafael", quando: "Dia inteiro" },
+    ]);
+  });
+
+  it("vários no dia: dia inteiro antes, depois pela hora", () => {
+    const grade = gradeDeTempo({
+      dias: [TERCA],
+      horarios: HORARIOS,
+      agendamentos: [],
+      agora: AGORA,
+      expediente: dosDois,
+      nomes: NOMES,
+      bloqueios: [
+        bloqueio({ id: "x1", barbeiroId: "m2", horaInicio: "15:00", horaFim: "16:00", motivo: "Médico" }),
+        bloqueio({ id: "x2", barbeiroId: "bb1", horaInicio: "09:00", horaFim: "10:00", motivo: "Banco" }),
+        bloqueio({ id: "x3", barbeiroId: "bb1", motivo: "Curso" }),
+      ],
+    });
+
+    expect(grade.colunas[0].bloqueiosDoDia.map((b) => b.id)).toEqual(["x3", "x2", "x1"]);
+  });
+
+  it("coluna de uma pessoa só: o bloqueio fica no corpo e não se repete no cabeçalho", () => {
+    const grade = gradeDeTempo({
+      dias: [TERCA],
+      horarios: HORARIOS,
+      agendamentos: [],
+      agora: AGORA,
+      expediente: { [TERCA]: [{ id: "m2", janela: aberto, pausas: [] }] },
+      nomes: NOMES,
+      bloqueios: [bloqueio({ barbeiroId: "m2", horaInicio: "15:00", horaFim: "16:00", motivo: "Médico" })],
+    });
+
+    expect(grade.colunas[0].bloqueios.map((b) => b.rotulo)).toEqual(["Médico"]);
+    expect(grade.colunas[0].bloqueiosDoDia).toEqual([]);
+  });
+
+  it("o filtro deixa de fora o bloqueio de quem não está marcado", () => {
+    const grade = gradeDeTempo({
+      dias: [TERCA],
+      horarios: HORARIOS,
+      agendamentos: [],
+      agora: AGORA,
+      expediente: dosDois,
+      nomes: NOMES,
+      filtro: ["bb1", "m3"],
+      bloqueios: [bloqueio({ barbeiroId: "m2", motivo: "Médico" })],
+    });
+
+    expect(grade.colunas[0].bloqueiosDoDia).toEqual([]);
+  });
+
+  it("sem expediente (a ocupação falhou), o bloqueio não some: vai pro cabeçalho", () => {
+    const grade = gradeDeTempo({
+      dias: [TERCA],
+      horarios: HORARIOS,
+      agendamentos: [],
+      agora: AGORA,
+      nomes: NOMES,
+      bloqueios: [bloqueio({ barbeiroId: "m2", motivo: "Médico" })],
+    });
+
+    expect(grade.colunas[0].bloqueiosDoDia.map((b) => b.motivo)).toEqual(["Médico"]);
+  });
+
+  it("dia de outra data não leva o bloqueio", () => {
+    const grade = gradeDeTempo({
+      dias: [TERCA],
+      horarios: HORARIOS,
+      agendamentos: [],
+      agora: AGORA,
+      expediente: dosDois,
+      bloqueios: [bloqueio({ barbeiroId: "m2", dataInicio: "2026-09-09", dataFim: "2026-09-09" })],
+    });
+
+    expect(grade.colunas[0].bloqueiosDoDia).toEqual([]);
+  });
+
+  it("na vista de dia (uma coluna por profissional), nada vai pro cabeçalho", () => {
+    const grade = gradeDeTempo({
+      dias: [TERCA],
+      horarios: HORARIOS,
+      agendamentos: [],
+      agora: AGORA,
+      profissionais: EQUIPE,
+      nomes: NOMES,
+      bloqueios: [bloqueio({ barbeiroId: "m2", motivo: "Médico" })],
+    });
+
+    expect(grade.colunas.every((c) => c.bloqueiosDoDia.length === 0)).toBe(true);
+  });
+});

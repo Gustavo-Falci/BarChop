@@ -1,4 +1,6 @@
-import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
+import type { FastifyBaseLogger } from "fastify";
+import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from "jose";
+import { ErroHttp } from "./erro-http";
 
 // O login com Google do painel (plano login-com-google). O botão do
 // Google, na tela, devolve um comprovante (um ID token: JWT assinado
@@ -24,7 +26,20 @@ export interface IdentidadeDoGoogle {
 export interface VerificadorDoGoogle {
   // Null pra todo comprovante que não confere: assinatura, destino,
   // emissor, prazo ou formato. Quem chama responde igual a todos.
+  // Lança 503 quando quem falhou foi o caminho até o Google (as chaves
+  // não vieram), e não o comprovante.
   conferir(credencial: string): Promise<IdentidadeDoGoogle | null>;
+}
+
+// O comprovante é que não confere? Os erros do jose são do token, menos
+// os de buscar as chaves: o Google não respondeu a tempo, ou respondeu
+// torto. Erro que não é do jose (o fetch sem rede) também é do caminho.
+function recusaDoComprovante(erro: unknown): boolean {
+  return (
+    erro instanceof errors.JOSEError &&
+    !(erro instanceof errors.JWKSTimeout) &&
+    !(erro instanceof errors.JWKSInvalid)
+  );
 }
 
 const EMISSORES = ["accounts.google.com", "https://accounts.google.com"];
@@ -33,7 +48,8 @@ const CHAVES_DO_GOOGLE = "https://www.googleapis.com/oauth2/v3/certs";
 export function verificadorDoGoogle(
   clienteId: string,
   // Só os testes passam: as chaves de um par gerado na hora.
-  chaves: JWTVerifyGetKey = createRemoteJWKSet(new URL(CHAVES_DO_GOOGLE))
+  chaves: JWTVerifyGetKey = createRemoteJWKSet(new URL(CHAVES_DO_GOOGLE)),
+  log?: Pick<FastifyBaseLogger, "error">
 ): VerificadorDoGoogle {
   return {
     async conferir(credencial) {
@@ -47,8 +63,16 @@ export function verificadorDoGoogle(
           // barbearia, e o Google já o emite com 1 hora de prazo.
           clockTolerance: 30,
         }));
-      } catch {
-        return null;
+      } catch (erro) {
+        if (recusaDoComprovante(erro)) return null;
+        // Sem isto, a VM sem saída pro Google faria todo login com Google
+        // parecer "credencial errada", sem uma linha no log.
+        log?.error({ erro }, "falha ao buscar as chaves do Google");
+        throw new ErroHttp(
+          503,
+          "google_indisponivel",
+          "Não foi possível falar com o Google agora. Tente de novo, ou entre com e-mail e senha."
+        );
       }
       const { sub, email, email_verified, name, hd } = payload;
       if (typeof sub !== "string" || !sub || typeof email !== "string" || !email) return null;
@@ -68,10 +92,11 @@ export function verificadorDoGoogle(
 // respondem 503 e a tela não mostra o botão (ela lê a variável dela).
 // Não impede a API de subir: o resto do login segue igual.
 export function googleDoAmbiente(
-  ambiente: Record<string, string | undefined>
+  ambiente: Record<string, string | undefined>,
+  log?: Pick<FastifyBaseLogger, "error">
 ): VerificadorDoGoogle | null {
   const clienteId = ambiente.GOOGLE_CLIENT_ID?.trim();
-  return clienteId ? verificadorDoGoogle(clienteId) : null;
+  return clienteId ? verificadorDoGoogle(clienteId, undefined, log) : null;
 }
 
 // O Google só responde de verdade pela posse do e-mail no Gmail e nas

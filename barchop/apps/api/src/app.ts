@@ -204,7 +204,7 @@ export function buildApp(
   // banco recusa. Avisa no log ao subir.
   avisarDaChaveDoPix(app.pix, app.log);
 
-  app.decorate("google", opts.google === undefined ? googleDoAmbiente(ambiente) : opts.google);
+  app.decorate("google", opts.google === undefined ? googleDoAmbiente(ambiente, app.log) : opts.google);
 
   // Escopo só pras quatro rotas que recebem senha — as duas de login e
   // as duas de signup. Existe por causa do `await`: os contadores são

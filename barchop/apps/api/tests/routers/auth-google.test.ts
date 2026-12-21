@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@barchop/database";
 import { buildApp } from "../../src/app";
 import type { CanalDeMemoria } from "../../src/lib/canal";
@@ -466,6 +466,90 @@ describe("POST /auth/signup/google", () => {
     await criar(app, { credencial: google.emitir({ email: "novo@gmail.com" }), origem: "home" });
     const linhas = await prisma.contagemDoSite.findMany();
     expect(Object.fromEntries(linhas.map((l) => [l.evento, l.total]))).toEqual({ cadastro: 1, cadastro_da_home: 1 });
+    await app.close();
+  });
+});
+
+// O motivo do desenho (o botão devolve o comprovante pra tela, que faz
+// o POST): o pedido sai do painel com Origin, e a sessão vai no cookie
+// httpOnly, como no login por senha (sessao-por-cookie.test.ts).
+describe("login com Google: a sessão vai no cookie do painel", () => {
+  const PAINEL = "https://painel.barchop.com.br";
+
+  beforeEach(() => {
+    vi.stubEnv("URL_DO_PAINEL", PAINEL);
+    vi.stubEnv("URL_DAS_BARBEARIAS", "https://{slug}.barchop.com.br");
+    vi.stubEnv("ORIGENS_PERMITIDAS", `${PAINEL},https://barchop.com.br,https://*.barchop.com.br`);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  function cookieDoPainel(resposta: { headers: Record<string, unknown> }): string | undefined {
+    const bruto = resposta.headers["set-cookie"];
+    const lista = bruto === undefined ? [] : Array.isArray(bruto) ? bruto.map(String) : [String(bruto)];
+    return lista.find((c) => c.startsWith("__Host-barchop_painel="));
+  }
+
+  function doPainel(app: App, url: string, payload: object) {
+    return app.inject({ method: "POST", url, headers: { origin: PAINEL }, payload });
+  }
+
+  it("entrar põe o cookie httpOnly", async () => {
+    const { app, google } = montar();
+    await contaComSenha(app, "gu@gmail.com");
+    const resposta = await doPainel(app, "/auth/google", { credencial: google.emitir({ email: "gu@gmail.com" }) });
+    expect(resposta.statusCode).toBe(200);
+    expect(cookieDoPainel(resposta)).toMatch(/HttpOnly/);
+    await app.close();
+  });
+
+  it("criar a barbearia põe o cookie httpOnly", async () => {
+    const { app, google } = montar();
+    const resposta = await doPainel(app, "/auth/signup/google", {
+      credencial: google.emitir({ email: "novo@gmail.com" }),
+      barbearia: { nome: "GR Barber", slug: "gr-barber" },
+    });
+    expect(resposta.statusCode).toBe(201);
+    expect(cookieDoPainel(resposta)).toMatch(/HttpOnly/);
+    await app.close();
+  });
+
+  it("vincular põe o cookie httpOnly", async () => {
+    const { app, google } = montar();
+    await contaComSenha(app, "gu@grbarber.com.br");
+    const resposta = await doPainel(app, "/auth/google/vincular", {
+      credencial: google.emitir({ email: "gu@grbarber.com.br" }),
+      senha: "senha-forte-123",
+    });
+    expect(resposta.statusCode).toBe(200);
+    expect(cookieDoPainel(resposta)).toMatch(/HttpOnly/);
+    await app.close();
+  });
+
+  it("confirmar_vinculo e sem_conta não põem cookie", async () => {
+    const { app, google } = montar();
+    await contaComSenha(app, "gu@grbarber.com.br");
+    const confirmar = await doPainel(app, "/auth/google", { credencial: google.emitir({ email: "gu@grbarber.com.br" }) });
+    const semConta = await doPainel(app, "/auth/google", { credencial: google.emitir({ email: "novo@gmail.com" }) });
+    expect(confirmar.statusCode).toBe(403);
+    expect(semConta.statusCode).toBe(404);
+    expect(confirmar.headers["set-cookie"]).toBeUndefined();
+    expect(semConta.headers["set-cookie"]).toBeUndefined();
+    await app.close();
+  });
+});
+
+describe("vincular: o orçamento por conta é o mesmo do login", () => {
+  it("senhas chutadas no login gastam o vincular da mesma conta", async () => {
+    const { app, google } = montar();
+    await contaComSenha(app, "gu@grbarber.com.br");
+    for (let i = 0; i < 10; i++) {
+      await app.inject({ method: "POST", url: "/auth/login", payload: { email: "gu@grbarber.com.br", senha: `chute-${i}-abc` } });
+    }
+    const resposta = await vincular(app, { credencial: google.emitir({ email: "gu@grbarber.com.br" }), senha: "senha-forte-123" });
+    expect(resposta.statusCode).toBe(429);
     await app.close();
   });
 });

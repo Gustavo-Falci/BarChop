@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
+import { describe, expect, it, vi } from "vitest";
+import { createLocalJWKSet, errors, exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
 import { emailConfiavel, googleDoAmbiente, verificadorDoGoogle } from "../../src/lib/google";
 
 const CLIENTE = "barchop-teste.apps.googleusercontent.com";
@@ -95,6 +95,43 @@ describe("verificadorDoGoogle", () => {
     const verificador = verificadorDoGoogle(CLIENTE, google.chaves);
     const identidade = await verificador.conferir(await google.assinar({ email_verified: false }));
     expect(identidade?.emailVerificado).toBe(false);
+  });
+});
+
+describe("verificadorDoGoogle sem caminho até o Google", () => {
+  // A VM sem saída pro Google não pode parecer "credencial errada": vira
+  // 503 e uma linha de erro no log.
+  for (const [caso, falha] of [
+    ["fetch sem rede", () => new TypeError("fetch failed")],
+    ["tempo esgotado", () => new errors.JWKSTimeout()],
+  ] as const) {
+    it(`${caso} → 503 google_indisponivel, com log`, async () => {
+      const google = await googleFalso();
+      const log = { error: vi.fn() };
+      const verificador = verificadorDoGoogle(
+        CLIENTE,
+        async () => {
+          throw falha();
+        },
+        log
+      );
+      await expect(verificador.conferir(await google.assinar({}))).rejects.toMatchObject({
+        status: 503,
+        codigo: "google_indisponivel",
+      });
+      expect(log.error).toHaveBeenCalledOnce();
+    });
+  }
+
+  it("chave que não está no conjunto (kid desconhecido) é recusa do comprovante, não 503", async () => {
+    const google = await googleFalso();
+    const outro = await googleFalso();
+    const log = { error: vi.fn() };
+    const verificador = verificadorDoGoogle(CLIENTE, outro.chaves, log);
+    const token = await google.assinar({});
+    // Mesmo kid, chave diferente: assinatura não confere.
+    expect(await verificador.conferir(token)).toBeNull();
+    expect(log.error).not.toHaveBeenCalled();
   });
 });
 

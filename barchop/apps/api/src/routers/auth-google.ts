@@ -116,7 +116,10 @@ async function hashSorteado(): Promise<string> {
 
 // Grava o `sub` na conta. Convite pendente vira conta, e o código do
 // convite deixa de valer. O `googleSub: null` no where: duas ligações
-// ao mesmo tempo, com contas Google diferentes, não ficam as duas.
+// ao mesmo tempo, com contas Google diferentes, não ficam as duas. E o
+// `senhaHash: null` no convite: um /auth/convite/aceitar que entrou
+// entre a leitura e esta escrita já definiu a senha, e o hash sorteado
+// a apagaria.
 async function ligar(barbeiro: BarbeiroComBarbearia, sub: string): Promise<boolean> {
   const convite = barbeiro.senhaHash === null;
   const dados = convite
@@ -124,7 +127,7 @@ async function ligar(barbeiro: BarbeiroComBarbearia, sub: string): Promise<boole
     : { googleSub: sub };
   return prisma.$transaction(async (tx) => {
     const ligado = await tx.barbeiro.updateMany({
-      where: { id: barbeiro.id, googleSub: null },
+      where: convite ? { id: barbeiro.id, googleSub: null, senhaHash: null } : { id: barbeiro.id, googleSub: null },
       data: dados,
     });
     if (ligado.count !== 1) return false;
@@ -230,11 +233,14 @@ export function registrarRotasAuthGoogle(app: App, limites: LimitesDeAuth): void
     async (request, reply) => {
       const prova = await provar(app, request.body.credencial);
       if (!prova) return responder(app, request, reply, { tipo: "recusado" });
-      await gastarTentativaDaConta(reply, `vincular-google:${prova.email}`);
 
+      // O mesmo orçamento por conta do login e do "Esqueci a senha", e
+      // não um próprio: chave nova daria a quem chuta mais 10 senhas da
+      // mesma conta a cada janela (SEC-002).
       const { senha, codigo } = request.body;
       let barbeiro: BarbeiroComBarbearia | null = null;
       if (senha !== undefined) {
+        await gastarTentativaDaConta(reply, `login-barbeiro:${prova.email}`);
         const achado = await prisma.barbeiro.findUnique({
           where: { email: prova.email },
           include: { barbearia: true },
@@ -243,6 +249,7 @@ export function registrarRotasAuthGoogle(app: App, limites: LimitesDeAuth): void
         const confere = await conferirSenha(senha, autorizado?.senhaHash ?? (await obterHashDescartavel()));
         barbeiro = autorizado && confere ? autorizado : null;
       } else if (codigo !== undefined) {
+        await gastarTentativaDaConta(reply, `senha-barbeiro:${prova.email}`);
         const provado = await consumirCodigo(
           { finalidade: "senha_barbeiro", destino: prova.email, barbeariaId: null },
           codigo

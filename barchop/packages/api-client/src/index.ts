@@ -23,6 +23,10 @@ export type {
 } from "./requisicao";
 export type {
   AceiteDoConvite,
+  AvisoDoGoogle,
+  BarbeariaPeloGoogle,
+  SessaoPeloGoogle,
+  VinculoDoGoogle,
   ClienteComHistorico,
   EdicaoDoMembro,
   NovoBloqueio,

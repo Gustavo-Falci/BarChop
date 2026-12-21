@@ -96,6 +96,10 @@ describe("política de conteúdo em modo relatório", () => {
     "https://www.google.com",
   ];
 
+  // O botão "Continuar com o Google" do painel (login com Google, 12/2026):
+  // o script, o estilo, o iframe do botão e o fetch dele, todos sob /gsi/.
+  const DO_LOGIN_COM_GOOGLE = "https://accounts.google.com/gsi/";
+
   it("script só da própria origem e da tag do Google Ads; nada de eval", () => {
     const politica = relatorio(PRODUCAO) ?? "";
 
@@ -109,8 +113,17 @@ describe("política de conteúdo em modo relatório", () => {
       "'unsafe-inline'",
       "'wasm-unsafe-eval'",
       ...DO_GOOGLE_ADS,
+      "https://accounts.google.com/gsi/client",
     ]);
     expect(diretiva(politica, "script-src")).not.toContain("'unsafe-eval'");
+  });
+
+  it("estilo da própria origem e o do botão do Google", () => {
+    expect(diretiva(relatorio(PRODUCAO) ?? "", "style-src")).toEqual([
+      "'self'",
+      "'unsafe-inline'",
+      "https://accounts.google.com/gsi/style",
+    ]);
   });
 
   it("a página só fala com a própria origem, com a API e com o Google Ads", () => {
@@ -123,6 +136,7 @@ describe("política de conteúdo em modo relatório", () => {
       "https://api.barchop.com.br",
       ...DO_GOOGLE_ADS,
       "https://ad.doubleclick.net",
+      DO_LOGIN_COM_GOOGLE,
     ]);
   });
 
@@ -132,6 +146,7 @@ describe("política de conteúdo em modo relatório", () => {
       "https://*.barchop.com.br",
       "https://td.doubleclick.net",
       "https://www.googletagmanager.com",
+      DO_LOGIN_COM_GOOGLE,
     ]);
   });
 

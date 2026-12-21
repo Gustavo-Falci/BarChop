@@ -138,6 +138,9 @@ import type {
   NovoServico,
   PedidoDeAssinatura,
   RedefinicaoDeSenha,
+  BarbeariaPeloGoogle,
+  SessaoPeloGoogle,
+  VinculoDoGoogle,
 } from "./barbeiro";
 import type { EdicaoDoMeuCadastro, Remarcacao } from "./cliente";
 import { ErroDaApi } from "./erro";
@@ -2007,6 +2010,23 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
         };
       },
       async sair(): Promise<void> {},
+
+      // O login com Google: o dublê entra sempre na conta do Rafael; os
+      // ramos de erro (sem_conta, confirmar_vinculo) a tela testa
+      // trocando o método, com o corpo que a API manda.
+      async entrarComGoogle(_credencial: string): Promise<SessaoPeloGoogle> {
+        return sessaoDoBarbeiro;
+      },
+      async vincularGoogle(_vinculo: VinculoDoGoogle): Promise<SessaoPeloGoogle> {
+        return sessaoDoBarbeiro;
+      },
+      async criarComGoogle(nova: BarbeariaPeloGoogle): Promise<SessaoPeloGoogle> {
+        return {
+          token: "jwt-falso-barbeiro",
+          barbeiro: { id: "bb1", nome: "Rafael", email: "rafael@gmail.com" },
+          barbearia: { id: estado.perfil.id, nome: nova.barbearia.nome, slug: nova.barbearia.slug },
+        };
+      },
 
       async login() {
         return sessaoDoBarbeiro;

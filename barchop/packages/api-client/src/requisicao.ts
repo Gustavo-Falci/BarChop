@@ -111,7 +111,8 @@ export function criarRequisicao(opcoes: OpcoesDoClient): Requisicao {
         resposta.status,
         corpo?.erro ??
           (resposta.status >= 500 ? "erro_interno" : "requisicao_invalida"),
-        corpo?.mensagem ?? ""
+        corpo?.mensagem ?? "",
+        corpo && typeof corpo === "object" && !Array.isArray(corpo) ? corpo : {}
       );
     }
 

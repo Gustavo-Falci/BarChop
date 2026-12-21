@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Aviso } from "../../componentes/Aviso";
 import { Botao } from "../../componentes/Botao";
 import { CabecalhoDaPagina } from "../../componentes/CabecalhoDaPagina";
@@ -11,6 +11,7 @@ import { formatarPreco } from "../../componentes/ItemDeServico";
 import { useRequisicao } from "../../api/useRequisicao";
 import { formatarDataLonga, hojeIso } from "../../formato/datas";
 import { linkDaBarbearia } from "../../painel/compartilhar";
+import { apagarAvisoDoGoogle, lerAvisoDoGoogle, type AvisoGuardado } from "../../painel/google/passagem";
 import { previstoDoDia, proximos } from "../../painel/metricas";
 import { useApiDoPainel } from "../../painel/ProvedorDoPainel";
 import { usePainel } from "../../painel/SessaoDoPainel";
@@ -43,6 +44,19 @@ export function DashboardDoDia({ agora = new Date() }: { agora?: Date }) {
   const barbearia = useRequisicao(() => api.barbeiro.minhaBarbearia(), []);
   const [compartilhando, setCompartilhando] = useState(false);
   const [linkCompartilhado, setLinkCompartilhado] = useState(false);
+  // O aviso do login com Google (21/12): aparece uma vez, no topo, e
+  // some da aba. Lido num efeito (no servidor não há sessionStorage) e
+  // antes dos returns abaixo, que a ordem dos hooks não pode mudar. Com
+  // o efeito rodando duas vezes (StrictMode), a segunda leitura vem vazia
+  // e não apaga o que a primeira pôs.
+  const [avisoDoGoogle, setAvisoDoGoogle] = useState<AvisoGuardado | null>(null);
+  useEffect(() => {
+    const lido = lerAvisoDoGoogle();
+    if (lido) {
+      setAvisoDoGoogle(lido);
+      apagarAvisoDoGoogle();
+    }
+  }, []);
 
   // O passo "Seu link" da trilha: marcar é ajuda, não o que o dono veio
   // fazer — se a API falhar, o link já foi compartilhado e a janela
@@ -77,6 +91,22 @@ export function DashboardDoDia({ agora = new Date() }: { agora?: Date }) {
           </Botao>
         }
       />
+
+      {avisoDoGoogle ? (
+        <Aviso tom="sucesso">
+          {avisoDoGoogle.tipo === "convite_aceito" ? (
+            <>
+              Pronto, você entrou na equipe da <strong>{avisoDoGoogle.barbearia}</strong>. Da próxima vez, é só tocar em Continuar
+              com o Google.
+            </>
+          ) : (
+            <>
+              Você já tinha conta no BarChop com <strong>{avisoDoGoogle.email}</strong>. Entramos nela, sem criar
+              outra barbearia.
+            </>
+          )}
+        </Aviso>
+      ) : null}
 
       <ProximoEmDestaque
         doDia={doDia}

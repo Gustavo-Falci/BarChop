@@ -94,6 +94,8 @@ services:
         NEXT_PUBLIC_VENDEDOR_CPF: ${NEXT_PUBLIC_VENDEDOR_CPF:?defina em infra/.env}
         NEXT_PUBLIC_VENDEDOR_EMAIL: ${NEXT_PUBLIC_VENDEDOR_EMAIL:?defina em infra/.env}
         NEXT_PUBLIC_VENDEDOR_FORO: ${NEXT_PUBLIC_VENDEDOR_FORO:?defina em infra/.env}
+        # Opcional: vazio, o painel fica sem o botão do Google.
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
     restart: unless-stopped
     logging: *log
 

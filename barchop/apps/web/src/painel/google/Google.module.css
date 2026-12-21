@@ -8,6 +8,12 @@
 /* A altura do botão do Google (40 px) reservada antes de ele chegar:
    sem isto, o formulário pula quando o iframe aparece. */
 .lugarDoBotao {
+  /* O iframe do Google é uma página clara. Com o painel escuro
+     (color-scheme: dark), esquemas diferentes fazem o navegador pintar o
+     fundo do iframe opaco: um retângulo branco em volta da pílula.
+     Claro só aqui, o iframe volta a ser transparente; o botão segue
+     preto, que é o tema que o Google desenhou dentro dele. */
+  color-scheme: light;
   display: flex;
   justify-content: center;
   min-height: 44px;

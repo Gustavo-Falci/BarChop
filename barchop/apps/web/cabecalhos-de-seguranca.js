@@ -49,6 +49,10 @@ const HOSTS_DO_GOOGLE_ADS = [
 // primeiro relatório de produção, em 17/12/2026.
 const FETCH_DO_GOOGLE_ADS = ["https://ad.doubleclick.net"];
 const IFRAMES_DO_GOOGLE_ADS = ["https://td.doubleclick.net", "https://www.googletagmanager.com"];
+// O botão "Continuar com o Google" do painel (login com Google, 12/2026):
+// o script, o estilo, o iframe do botão e o fetch dele, todos sob /gsi/
+// (developers.google.com/identity/gsi/web/guides/get-google-api-clientid).
+const LOGIN_COM_GOOGLE = "https://accounts.google.com/gsi/";
 
 function politicaEmRelatorio(urlDoSite, { urlDaApi, producao } = {}) {
   if (!producao || !urlDoSite || !urlDaApi) return null;
@@ -59,15 +63,15 @@ function politicaEmRelatorio(urlDoSite, { urlDaApi, producao } = {}) {
     // 'wasm-unsafe-eval': o decodificador Meshopt da cadeira 3D da home
     // (src/site/cena/cadeira.ts) compila WebAssembly. Libera só isso;
     // eval de JavaScript segue bloqueado. Apareceu em 17/12/2026.
-    ["script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'", ...HOSTS_DO_GOOGLE_ADS].join(" "),
-    "style-src 'self' 'unsafe-inline'",
+    ["script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'", ...HOSTS_DO_GOOGLE_ADS, `${LOGIN_COM_GOOGLE}client`].join(" "),
+    `style-src 'self' 'unsafe-inline' ${LOGIN_COM_GOOGLE}style`,
     // As imagens vêm do bucket, de outro host. `https:` inteiro por
     // enquanto: fechar no host do bucket pede uma variável nova no build.
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    [`connect-src 'self' ${api}`, ...HOSTS_DO_GOOGLE_ADS, ...FETCH_DO_GOOGLE_ADS].join(" "),
+    [`connect-src 'self' ${api}`, ...HOSTS_DO_GOOGLE_ADS, ...FETCH_DO_GOOGLE_ADS, LOGIN_COM_GOOGLE].join(" "),
     // A prévia do painel mostra a página da barbearia, que é outro host.
-    [`frame-src 'self' ${site.protocol}//*.${site.host}`, ...IFRAMES_DO_GOOGLE_ADS].join(" "),
+    [`frame-src 'self' ${site.protocol}//*.${site.host}`, ...IFRAMES_DO_GOOGLE_ADS, LOGIN_COM_GOOGLE].join(" "),
     "worker-src 'self' blob:",
     "manifest-src 'self'",
     `report-uri ${api}/relatorios/csp`,

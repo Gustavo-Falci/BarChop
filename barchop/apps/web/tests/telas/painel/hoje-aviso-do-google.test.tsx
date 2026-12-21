@@ -35,7 +35,7 @@ describe("o aviso do Google no Hoje", () => {
 
   it("sem aviso guardado, nada", async () => {
     montarPainel(<DashboardDoDia agora={AGORA} />);
-    await screen.findByText(/agendados/i);
+    await screen.findByRole("heading", { name: /hoje,/i });
     expect(screen.queryByText(/você entrou na equipe/i)).toBeNull();
     expect(screen.queryByText(/você já tinha conta/i)).toBeNull();
   });

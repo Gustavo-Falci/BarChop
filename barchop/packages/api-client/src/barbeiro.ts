@@ -100,6 +100,25 @@ export interface NovaBarbearia {
   origem?: "home";
 }
 
+// O login com Google do painel (plano login-com-google).
+// `aviso`: o que a tela conta uma vez no Hoje — o convite foi aceito, ou
+// o "criar" achou a conta que já existia e entrou nela.
+export type AvisoDoGoogle = "convite_aceito" | "ja_tinha_conta";
+export type SessaoPeloGoogle = SessaoBarbeiro & {
+  barbeiro: SessaoBarbeiro["barbeiro"] & { papel?: string };
+  aviso?: AvisoDoGoogle;
+};
+// A confirmação de uma vez (e-mail fora do Gmail/Workspace): a senha da
+// conta, ou o código do "Esqueci a senha" (pedirCodigo).
+export type VinculoDoGoogle =
+  | { credencial: string; senha: string }
+  | { credencial: string; codigo: string };
+export interface BarbeariaPeloGoogle {
+  credencial: string;
+  barbearia: { nome: string; slug: string };
+  origem?: "home";
+}
+
 export interface EdicaoDoPerfil {
   nome?: string;
   telefone?: string | null;
@@ -235,6 +254,21 @@ export function criarApiBarbeiro(requisicao: Requisicao) {
 
     login(credenciais: CredenciaisDoBarbeiro): Promise<SessaoBarbeiro> {
       return requisicao("/auth/login", { metodo: "POST", corpo: credenciais, abreSessao: true });
+    },
+
+    // O login com Google (#496): sem token, abrindo a sessão como o
+    // login. 404 sem_conta e 403 confirmar_vinculo trazem o e-mail (e
+    // o nome, ou comSenha) em `ErroDaApi.dados`.
+    entrarComGoogle(credencial: string): Promise<SessaoPeloGoogle> {
+      return requisicao("/auth/google", { metodo: "POST", corpo: { credencial }, abreSessao: true });
+    },
+
+    vincularGoogle(vinculo: VinculoDoGoogle): Promise<SessaoPeloGoogle> {
+      return requisicao("/auth/google/vincular", { metodo: "POST", corpo: vinculo, abreSessao: true });
+    },
+
+    criarComGoogle(nova: BarbeariaPeloGoogle): Promise<SessaoPeloGoogle> {
+      return requisicao("/auth/signup/google", { metodo: "POST", corpo: nova, abreSessao: true });
     },
 
     // O "Sair": só a API apaga o cookie httpOnly da sessão (SEC-003).

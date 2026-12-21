@@ -9,6 +9,11 @@ import { Aviso } from "../../componentes/Aviso";
 import { Botao } from "../../componentes/Botao";
 import { Campo } from "../../componentes/Campo";
 import { TelaDeEntrada } from "../../componentes/TelaDeEntrada";
+import { BotaoDoGoogle, clienteDoGoogle } from "../../painel/google/BotaoDoGoogle";
+import { ConfirmarVinculo } from "../../painel/google/ConfirmarVinculo";
+import { guardarCredencialPendente } from "../../painel/google/passagem";
+import estilosDoGoogle from "../../painel/google/Google.module.css";
+import { useEntradaPeloGoogle } from "../../painel/google/useEntradaPeloGoogle";
 import { useApiDoPainel } from "../../painel/ProvedorDoPainel";
 import {
   sessaoDaBarbearia,
@@ -41,6 +46,10 @@ export function EntrarNoPainel() {
   const [erroSenha, setErroSenha] = useState<string | undefined>();
   const [aviso, setAviso] = useState<string | undefined>();
   const [enviando, setEnviando] = useState(false);
+  // O login com Google (21/12): o botão do Google em cima, o e-mail e a
+  // senha embaixo. Sem o client id no build, a tela fica como era.
+  const google = useEntradaPeloGoogle();
+  const comGoogle = Boolean(clienteDoGoogle());
 
   async function submeter() {
     setAviso(undefined);
@@ -110,11 +119,59 @@ export function EntrarNoPainel() {
     );
   }
 
+  if (google.estado.fase === "confirmar") {
+    return (
+      <ConfirmarVinculo
+        credencial={google.estado.credencial}
+        email={google.estado.email}
+        comSenha={google.estado.comSenha}
+        avisoInicial={google.estado.avisoInicial}
+        aoVoltar={google.voltar}
+        aoEntrar={google.entrar}
+      />
+    );
+  }
+
+  if (google.estado.fase === "semConta") {
+    const { credencial, email: doGoogle } = google.estado;
+    return (
+      <TelaDeEntrada
+        titulo="Entrar no painel"
+        apoio="A agenda, os clientes e o caixa da sua barbearia."
+      >
+        {/* Não cria sozinho (decisão do dono): quem errou de conta Google
+            não ganha uma barbearia vazia. */}
+        <div className={estilos.formulario}>
+          <Aviso tom="atencao">
+            Não achamos conta no BarChop com <strong>{doGoogle}</strong>.
+          </Aviso>
+          <Botao
+            onClick={() => {
+              guardarCredencialPendente(credencial);
+              router.push("/painel/cadastro");
+            }}
+          >
+            Criar barbearia com esta conta
+          </Botao>
+          <button type="button" className={estilosDoGoogle.acaoDeTexto} onClick={google.voltar}>
+            Usar outra conta Google
+          </button>
+        </div>
+        <p className={estilos.pergunta}>
+          Foi convidado pra equipe com outro e-mail? Entre com a conta Google desse e-mail, ou use o código do
+          convite.
+        </p>
+      </TelaDeEntrada>
+    );
+  }
+
   return (
     <TelaDeEntrada
       titulo="Entrar no painel"
       apoio="A agenda, os clientes e o caixa da sua barbearia."
     >
+      <BotaoDoGoogle aoEntrar={(credencial) => void google.aoCredencial(credencial)} separador="ou com e-mail e senha" />
+      {google.aviso ? <Aviso>{google.aviso}</Aviso> : null}
 
       {/* <form> e não um <div> com onClick no botão: sem ele o Enter não
           envia — num formulário de dois campos, é como quase todo mundo
@@ -182,7 +239,9 @@ export function EntrarNoPainel() {
         {aviso ? <Aviso>{aviso}</Aviso> : null}
 
         <div className={estilos.acoes}>
-          <Botao type="submit" carregando={enviando}>
+          {/* Com o Google em cima, o Entrar com senha vira contorno: um
+              destaque só por tela (canvas aprovado em 21/12). */}
+          <Botao type="submit" carregando={enviando} variante={comGoogle ? "contorno" : "primario"}>
             Entrar
           </Botao>
         </div>

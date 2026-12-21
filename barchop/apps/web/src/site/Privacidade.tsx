@@ -43,7 +43,11 @@ export function Privacidade() {
 
       <SecaoLegal id="dados-coletados" titulo="Que dados coletamos">
         <ul>
-          <li>Da conta: nome, e-mail, telefone, senha (guardada só como hash) e o papel na equipe.</li>
+          <li>
+            Da conta: nome, e-mail, telefone, senha (guardada só como hash) e o papel na equipe. De quem entra no painel
+            com o Google, o nome e o e-mail vêm da conta Google, e guardamos também o identificador dela, para
+            reconhecer a conta nas próximas entradas.
+          </li>
           <li>
             Da barbearia: nome, endereço, contatos, horários, serviços, preços, fotos e as configurações
             do painel. As fotos são guardadas sem os dados escondidos no arquivo, como o local e o aparelho em que
@@ -136,7 +140,11 @@ export function Privacidade() {
           <li>Stripe: cobrança da assinatura do BarChop e os dados do cartão de quem assina um plano pago do BarChop.</li>
           <li>Oracle Cloud: hospedagem do sistema, do banco de dados, das fotos e das cópias de segurança.</li>
           <li>Cloudflare: endereço (DNS) do site.</li>
-          <li>Google: os anúncios do BarChop (Google Ads), com os cookies que você aceitar no aviso de cookies.</li>
+          <li>
+            Google: o login com Google do painel, para quem escolhe entrar assim (o Google confirma quem é e nos passa o
+            nome e o e-mail), e os anúncios do BarChop (Google Ads), com os cookies que você aceitar no aviso de
+            cookies.
+          </li>
         </ul>
         <p>Eles tratam os dados só para prestar esse serviço ao BarChop.</p>
         <p>
@@ -158,7 +166,8 @@ export function Privacidade() {
           cumprir o contrato (art. 33, IX, da LGPD) e seguem as garantias de proteção de dados que essas empresas
           oferecem. Se você aceitar os cookies do Google Ads, o Google, também dos Estados Unidos, recebe o que a
           tag dele lê no navegador (a página visitada, o clique no anúncio e se a barbearia foi criada), com base no
-          seu consentimento (art. 33, VIII). A Cloudflare só responde pelo endereço do
+          seu consentimento (art. 33, VIII). Quem entra no painel com o Google fala com o Google na janela dele, e o
+          BarChop só recebe de volta o nome, o e-mail e o identificador da conta. A Cloudflare só responde pelo endereço do
           site e não recebe o que você digita.
         </p>
       </SecaoLegal>

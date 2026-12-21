@@ -9,6 +9,9 @@ import { Aviso } from "../../componentes/Aviso";
 import { Botao } from "../../componentes/Botao";
 import { Campo } from "../../componentes/Campo";
 import { TelaDeEntrada } from "../../componentes/TelaDeEntrada";
+import { BotaoDoGoogle } from "../../painel/google/BotaoDoGoogle";
+import { ConfirmarVinculo } from "../../painel/google/ConfirmarVinculo";
+import { useEntradaPeloGoogle } from "../../painel/google/useEntradaPeloGoogle";
 import { IconeSeta } from "../../painel/icones";
 import { useApiDoPainel } from "../../painel/ProvedorDoPainel";
 import { sessaoDaBarbearia, sessaoDoBarbeiro } from "../../sessao/armazenamento";
@@ -34,6 +37,9 @@ export function AceitarConvite() {
   const [erro, setErro] = useState<Record<string, string | undefined>>({});
   const [aviso, setAviso] = useState<string | undefined>();
   const [enviando, setEnviando] = useState(false);
+  // O convidado também entra pelo Google, no e-mail do convite (21/12):
+  // a API aceita o convite e ele entra, sem criar senha.
+  const google = useEntradaPeloGoogle();
 
   async function aceitar() {
     setAviso(undefined);
@@ -74,6 +80,19 @@ export function AceitarConvite() {
     }
   }
 
+  if (google.estado.fase === "confirmar") {
+    return (
+      <ConfirmarVinculo
+        credencial={google.estado.credencial}
+        email={google.estado.email}
+        comSenha={google.estado.comSenha}
+        avisoInicial={google.estado.avisoInicial}
+        aoVoltar={google.voltar}
+        aoEntrar={google.entrar}
+      />
+    );
+  }
+
   return (
     <TelaDeEntrada
       titulo="Aceitar convite"
@@ -86,6 +105,19 @@ export function AceitarConvite() {
         </Link>
       }
     >
+      <BotaoDoGoogle
+        aoEntrar={(credencial) => void google.aoCredencial(credencial)}
+        separador="ou com o código do convite"
+      />
+      {/* Aqui o "sem conta" não oferece criar barbearia: quem chegou pelo
+          convite errou a conta Google, não quer uma barbearia nova. */}
+      {google.estado.fase === "semConta" ? (
+        <Aviso tom="atencao">
+          Não achamos convite nem conta com <strong>{google.estado.email}</strong>. Entre com a conta Google do
+          e-mail que recebeu o convite, ou use o código abaixo.
+        </Aviso>
+      ) : null}
+      {google.aviso ? <Aviso>{google.aviso}</Aviso> : null}
 
       <form
         className={estilos.formulario}

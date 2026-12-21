@@ -1,0 +1,122 @@
+/* O login com Google do painel (canvas "Entrar com Google", 21/12). */
+
+.google {
+  display: grid;
+  gap: var(--espaco-md);
+}
+
+/* A altura do botão do Google (40 px) reservada antes de ele chegar:
+   sem isto, o formulário pula quando o iframe aparece. */
+.lugarDoBotao {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+  align-items: center;
+}
+
+.falhou {
+  margin: 0;
+  color: var(--cor-ink-soft);
+  font-size: var(--texto-sm);
+}
+
+/* "ou com e-mail e senha", entre duas linhas. */
+.separador {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--cor-ink-soft);
+  font-size: var(--texto-sm);
+}
+.separador::before,
+.separador::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--cor-line);
+}
+
+/* Quem o Google disse que é: inicial, nome, e-mail. */
+.identidade {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--cor-line);
+  border-radius: var(--raio-lg);
+  background: var(--cor-surface);
+}
+
+.inicial {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--cor-accent);
+  color: var(--cor-on-accent);
+  font-family: var(--fonte-display), system-ui, sans-serif;
+  font-weight: 700;
+}
+
+.quem {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.nome {
+  font-weight: 600;
+}
+
+.detalhe {
+  color: var(--cor-ink-soft);
+  font-size: var(--texto-sm);
+  overflow-wrap: anywhere;
+}
+
+.contaGoogle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--cor-ink-soft);
+  font-size: var(--texto-sm);
+}
+
+/* As ações de texto da tela ("Trocar", "Usar outra conta Google",
+   "Receber um código por e-mail"): 44 px de alvo, como o voltar. */
+.acaoDeTexto {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cor-ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.acaoDeTexto:hover {
+  color: var(--cor-ink-soft);
+}
+.acaoDeTexto:focus-visible {
+  outline: 3px solid var(--cor-foco);
+  outline-offset: 2px;
+  border-radius: var(--raio-sm);
+}
+
+.pe {
+  margin: 0;
+  color: var(--cor-ink-soft);
+  font-size: var(--texto-sm);
+}
+
+.enviado {
+  margin: 0;
+  color: var(--cor-ink-soft);
+}

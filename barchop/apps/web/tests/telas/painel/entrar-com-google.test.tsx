@@ -26,6 +26,9 @@ async function tocarNoGoogle() {
 }
 
 beforeEach(() => {
+  // Um .env da máquina com o client id não pode ligar o botão nos
+  // testes que contam com ele desligado.
+  vi.stubEnv("NEXT_PUBLIC_GOOGLE_CLIENT_ID", "");
   localStorage.clear();
   sessionStorage.clear();
   document.documentElement.removeAttribute("data-theme");
@@ -110,7 +113,8 @@ describe("entrar com o Google", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Usar outra conta Google" }));
 
-    expect(await screen.findByRole("heading", { name: "Entrar no painel" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Continuar com o Google" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Criar barbearia com esta conta" })).toBeNull();
   });
 
   it("comprovante recusado: aviso, sem sair da tela", async () => {
@@ -225,6 +229,7 @@ describe("confirmar uma vez (e-mail fora do Gmail e do Workspace)", () => {
     await tocarNoGoogle();
     await userEvent.click(await screen.findByRole("button", { name: "Entrar de outro jeito" }));
     expect(await screen.findByRole("heading", { name: "Entrar no painel" })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^senha$/i)).toBeInTheDocument();
   });
 });
 
@@ -244,5 +249,38 @@ describe("o botão do Google no convite", () => {
 
     await waitFor(() => expect(navegacaoFalsa.push).toHaveBeenCalledWith("/painel"));
     expect(lerAvisoDoGoogle()).toMatchObject({ tipo: "convite_aceito", barbearia: "GR Barber" });
+  });
+
+  it("convite fora do Gmail: confirma com o código, ali mesmo", async () => {
+    instalarGoogleFalso({ email: "ana@barbeariax.com.br", name: "Ana" });
+    const falso = criarApiClientFalso();
+    falso.barbeiro.entrarComGoogle = async () => {
+      throw new ErroDaApi(403, "confirmar_vinculo", "", { erro: "confirmar_vinculo", email: "ana@barbeariax.com.br", comSenha: false });
+    };
+    const pedir = vi.spyOn(falso.barbeiro, "pedirCodigo");
+    montar(falso, <AceitarConvite />);
+
+    await tocarNoGoogle();
+
+    expect(await screen.findByRole("heading", { name: "Confirme que é você" })).toBeInTheDocument();
+    expect(pedir).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText(/^código/i)).toBeInTheDocument();
+  });
+
+  // Conta Google de outro e-mail: no convite, oferecer criar barbearia
+  // seria o caminho errado.
+  it("conta Google sem convite nem conta: diz pra usar a do e-mail do convite", async () => {
+    instalarGoogleFalso({ email: "outra@gmail.com" });
+    const falso = criarApiClientFalso();
+    falso.barbeiro.entrarComGoogle = async () => {
+      throw new ErroDaApi(404, "sem_conta", "", { erro: "sem_conta", email: "outra@gmail.com" });
+    };
+    montar(falso, <AceitarConvite />);
+
+    await tocarNoGoogle();
+
+    expect(await screen.findByText(/não achamos convite nem conta com/i)).toHaveTextContent("outra@gmail.com");
+    expect(screen.queryByRole("button", { name: "Criar barbearia com esta conta" })).toBeNull();
+    expect(navegacaoFalsa.push).not.toHaveBeenCalled();
   });
 });

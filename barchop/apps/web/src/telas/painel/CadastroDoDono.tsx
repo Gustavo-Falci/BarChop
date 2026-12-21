@@ -1,15 +1,18 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { ErroDaApi } from "@barchop/api-client";
+import type { ErroDaApi, SessaoPeloGoogle } from "@barchop/api-client";
 import { PADRAO_SLUG, slugReservado, sugerirSlug } from "@barchop/formato";
 import type { SessaoBarbeiro } from "@barchop/types";
 import { Aviso } from "../../componentes/Aviso";
 import { Botao } from "../../componentes/Botao";
 import { Campo } from "../../componentes/Campo";
 import { BarraDaEntrada, classeDaTelaDeEntrada } from "../../componentes/TelaDeEntrada";
+import { BotaoDoGoogle, clienteDoGoogle } from "../../painel/google/BotaoDoGoogle";
+import { IdentidadeDoGoogle } from "../../painel/google/ConfirmarVinculo";
+import { guardarSessaoDoGoogle, tomarCredencialPendente } from "../../painel/google/passagem";
 import { IconeCheck, IconeSeta } from "../../painel/icones";
 import { useApiDoPainel } from "../../painel/ProvedorDoPainel";
 import { sessaoDaBarbearia, sessaoDoBarbeiro } from "../../sessao/armazenamento";
@@ -74,7 +77,12 @@ export function CadastroDoDono() {
   // Onda 1 F3): primeiro os dados, depois o código que chegou nele. Na
   // mesma tela, e não em outra rota — numa rota nova a senha digitada
   // se perderia.
-  const [etapa, setEtapa] = useState<"dados" | "codigo">("dados");
+  // "google": depois do Google, só falta a barbearia (21/12).
+  const [etapa, setEtapa] = useState<"dados" | "codigo" | "google">("dados");
+  const [credencialDoGoogle, setCredencialDoGoogle] = useState<string | null>(null);
+  // O 403 do criar com Google: o e-mail já tem conta com senha fora do
+  // Gmail e do Workspace, e a confirmação de uma vez é no Entrar.
+  const [jaTemContaComSenha, setJaTemContaComSenha] = useState(false);
   const [codigo, setCodigo] = useState("");
   const [erroCodigo, setErroCodigo] = useState<string | undefined>();
   // Pra qual e-mail o código já foi pedido. Voltar dos dados sem trocar
@@ -82,6 +90,17 @@ export function CadastroDoDono() {
   // digitado continua valendo, porque o 409 desfez a criação inteira.
   const [emailDoCodigo, setEmailDoCodigo] = useState<string | undefined>();
   const [reenviado, setReenviado] = useState(false);
+
+  // Vindo do Entrar ("Criar barbearia com esta conta"): abre já no passo
+  // do Google. Num efeito, e não no useState: no servidor não há
+  // sessionStorage, e a primeira pintura tem que ser a mesma dos dois lados.
+  useEffect(() => {
+    const pendente = tomarCredencialPendente();
+    if (pendente) {
+      setCredencialDoGoogle(pendente);
+      setEtapa("google");
+    }
+  }, []);
 
   function mudarNomeDaBarbearia(proximo: string) {
     setNomeDaBarbearia(proximo);
@@ -99,6 +118,7 @@ export function CadastroDoDono() {
     setErroConfirmacao(undefined);
     setErroCodigo(undefined);
     setReenviado(false);
+    setJaTemContaComSenha(false);
   }
 
   function avisarErro(erro: ErroDaApi, padrao: string) {
@@ -121,17 +141,22 @@ export function CadastroDoDono() {
     }
   }
 
-  async function submeterDados() {
-    limparErros();
-
+  function slugValido(): boolean {
     if (!FORMATO_DO_SLUG.test(slug)) {
       setErroSlug("Use letras minúsculas, números e hífen, de 3 a 80 caracteres");
-      return;
+      return false;
     }
     if (slugReservado(slug)) {
       setErroSlug("Esse link é reservado pelo BarChop. Escolha outro");
-      return;
+      return false;
     }
+    return true;
+  }
+
+  async function submeterDados() {
+    limparErros();
+
+    if (!slugValido()) return;
     if (!email.trim()) {
       setErroEmail("Informe seu e-mail");
       return;
@@ -214,7 +239,116 @@ export function CadastroDoDono() {
     }
   }
 
+  // Criar com o Google: sem senha e sem código. A API confere o
+  // comprovante; se o e-mail já tinha conta, entra nela (aviso no Hoje).
+  async function submeterGoogle() {
+    limparErros();
+    if (!credencialDoGoogle || !slugValido()) return;
+
+    setEnviando(true);
+    let sessao: SessaoPeloGoogle | undefined;
+    try {
+      sessao = await api.barbeiro.criarComGoogle({
+        credencial: credencialDoGoogle,
+        barbearia: { nome: nomeDaBarbearia.trim(), slug },
+        ...origemDoCadastro(),
+      });
+    } catch (causa) {
+      const erro = causa as ErroDaApi;
+      if (erro.codigo === "conflito") {
+        setErroSlug("Esse endereço já está em uso. Escolha outro");
+      } else if (erro.codigo === "confirmar_vinculo") {
+        setJaTemContaComSenha(true);
+      } else if (erro.codigo === "credenciais_invalidas") {
+        // O comprovante do Google vale uma hora. Volta pro começo, onde
+        // está o botão do Google.
+        setCredencialDoGoogle(null);
+        setEtapa("dados");
+        setAviso("A conexão com o Google venceu. Toque em Continuar com o Google de novo.");
+      } else {
+        avisarErro(erro, "Não foi possível criar a barbearia agora.");
+      }
+    }
+    setEnviando(false);
+
+    if (sessao) {
+      guardarSessaoDoGoogle(sessao);
+      // A conversão é a barbearia criada; entrar na que já existia não é.
+      if (sessao.aviso !== "ja_tinha_conta") registrarCadastroNoGoogleAds();
+      router.push("/painel");
+    }
+  }
+
+  function voltarAosDados() {
+    limparErros();
+    setCredencialDoGoogle(null);
+    setEtapa("dados");
+  }
+
   const noCodigo = etapa === "codigo";
+  const noGoogle = etapa === "google" && credencialDoGoogle !== null;
+  const comGoogle = Boolean(clienteDoGoogle());
+
+  // Os campos da barbearia e o aceite: os mesmos no formulário inteiro e
+  // no passo do Google.
+  const camposDaBarbearia = (
+    <>
+      <h2 className={estilos.grupo}>A barbearia</h2>
+      <Campo
+        rotulo="Nome da barbearia"
+        name="nomeDaBarbearia"
+        autoComplete="organization"
+        maxLength={NOME_MAX}
+        // A tela existe pra uma coisa só: quem chegou já quer digitar.
+        autoFocus
+        valor={nomeDaBarbearia}
+        onChange={mudarNomeDaBarbearia}
+      />
+      {/* A prévia no `apoio`: pertence ao campo e o leitor de tela a
+          anuncia junto do rótulo. É este endereço que vai no WhatsApp;
+          escrito sem o "https://", que não ajuda a ler. */}
+      <Campo
+        rotulo="Endereço do link"
+        apoio={`O link dos seus clientes: ${enderecoSemProtocolo(enderecoDaBarbearia(slug || "sua-barbearia", process.env.NEXT_PUBLIC_URL_DO_SITE))}. Escolha com calma: depois de criado, ele só muda com um pedido ao suporte.`}
+        name="slug"
+        autoComplete="off"
+        maxLength={SLUG_MAX}
+        valor={slug}
+        onChange={(proximo) => {
+          setSlug(proximo);
+          setSlugEditado(proximo !== "");
+          setErroSlug(undefined);
+        }}
+        erro={erroSlug}
+      />
+    </>
+  );
+
+  // O aceite (onda 1s-b): os documentos moram no site, e abrem em outra
+  // aba pra voltar aqui não apagar o que foi digitado.
+  const aceite = (
+    <p className={estilos.aceite}>
+      Ao criar a barbearia, você concorda com os{" "}
+      <a
+        href={enderecoNoSite("/termos", process.env.NEXT_PUBLIC_URL_DO_SITE)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={estilos.link}
+      >
+        Termos de uso
+      </a>{" "}
+      e com a{" "}
+      <a
+        href={enderecoNoSite("/privacidade", process.env.NEXT_PUBLIC_URL_DO_SITE)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={estilos.link}
+      >
+        Política de privacidade
+      </a>
+      .
+    </p>
+  );
 
   return (
     <div className={classeDaTelaDeEntrada}>
@@ -229,7 +363,7 @@ export function CadastroDoDono() {
           <p className={estilos.marca}>BarChop</p>
           {/* Um h1 por tela: no código o título é "Confirme seu e-mail", e
               o da promessa vira texto com a mesma cara. */}
-          {noCodigo ? (
+          {noCodigo || noGoogle ? (
             <p className={estilos.titulo}>Crie sua barbearia</p>
           ) : (
             <h1 className={estilos.titulo}>Crie sua barbearia</h1>
@@ -249,6 +383,34 @@ export function CadastroDoDono() {
         </section>
 
         <section className={estilos.cadastro} aria-label="Seus dados">
+          {noGoogle ? (
+            <>
+              <button type="button" className={estilos.voltar} onClick={voltarAosDados}>
+                <IconeSeta width="16" height="16" className={estilos.setaDeVolta} />
+                Preencher com e-mail e senha
+              </button>
+              <div className={estilos.cabecalho}>
+                <h1>Crie sua barbearia</h1>
+                <p className={estilos.enviado}>
+                  Falta só a barbearia. Seu nome e e-mail vieram do Google: sem senha e sem código.
+                </p>
+              </div>
+              <h2 className={estilos.grupo}>Você</h2>
+              <IdentidadeDoGoogle credencial={credencialDoGoogle} aoTrocar={voltarAosDados} />
+            </>
+          ) : null}
+
+          {etapa === "dados" ? (
+            <BotaoDoGoogle
+              aoEntrar={(credencial) => {
+                limparErros();
+                setCredencialDoGoogle(credencial);
+                setEtapa("google");
+              }}
+              separador="ou preencha com e-mail e senha"
+            />
+          ) : null}
+
           {noCodigo ? (
             <>
               {/* No topo, como o voltar das outras entradas. */}
@@ -279,13 +441,31 @@ export function CadastroDoDono() {
             noValidate
             onSubmit={(evento) => {
               evento.preventDefault();
-              void (noCodigo ? submeterCodigo() : submeterDados());
+              void (noGoogle ? submeterGoogle() : noCodigo ? submeterCodigo() : submeterDados());
             }}
           >
             {/* Uma key por passo: sem ela o React reaproveita o input do link
                 como o do código, e o autoFocus (que só vale na montagem) não
                 leva o foco pra lá. */}
-            {noCodigo ? (
+            {noGoogle ? (
+              <Fragment key="google">
+                {camposDaBarbearia}
+                {jaTemContaComSenha ? (
+                  <Aviso tom="atencao">
+                    Esse e-mail já tem conta no BarChop.{" "}
+                    <Link href="/painel/entrar" className={estilos.link}>
+                      Entrar
+                    </Link>{" "}
+                    com o Google e confirmar uma vez liga as duas.
+                  </Aviso>
+                ) : null}
+                {aviso ? <Aviso>{aviso}</Aviso> : null}
+                {aceite}
+                <Botao type="submit" carregando={enviando}>
+                  Criar barbearia
+                </Botao>
+              </Fragment>
+            ) : noCodigo ? (
               <Fragment key="codigo">
                 {/* "one-time-code": o celular oferece o código que chegou,
                     sem a pessoa trocar de app pra copiar. */}
@@ -315,34 +495,7 @@ export function CadastroDoDono() {
               </Fragment>
             ) : (
               <Fragment key="dados">
-                <h2 className={estilos.grupo}>A barbearia</h2>
-                <Campo
-                  rotulo="Nome da barbearia"
-                  name="nomeDaBarbearia"
-                  autoComplete="organization"
-                  maxLength={NOME_MAX}
-                  // A tela existe pra uma coisa só: quem chegou já quer digitar.
-                  autoFocus
-                  valor={nomeDaBarbearia}
-                  onChange={mudarNomeDaBarbearia}
-                />
-                {/* A prévia no `apoio`: pertence ao campo e o leitor de tela a
-                    anuncia junto do rótulo. É este endereço que vai no WhatsApp;
-                    escrito sem o "https://", que não ajuda a ler. */}
-                <Campo
-                  rotulo="Endereço do link"
-                  apoio={`O link dos seus clientes: ${enderecoSemProtocolo(enderecoDaBarbearia(slug || "sua-barbearia", process.env.NEXT_PUBLIC_URL_DO_SITE))}. Escolha com calma: depois de criado, ele só muda com um pedido ao suporte.`}
-                  name="slug"
-                  autoComplete="off"
-                  maxLength={SLUG_MAX}
-                  valor={slug}
-                  onChange={(proximo) => {
-                    setSlug(proximo);
-                    setSlugEditado(proximo !== "");
-                    setErroSlug(undefined);
-                  }}
-                  erro={erroSlug}
-                />
+                {camposDaBarbearia}
                 <h2 className={estilos.grupo}>Você</h2>
                 <Campo
                   rotulo="Seu nome"
@@ -399,31 +552,11 @@ export function CadastroDoDono() {
 
                 {aviso ? <Aviso>{aviso}</Aviso> : null}
 
-                {/* O aceite (onda 1s-b): os documentos moram no site, e abrem
-                    em outra aba pra voltar aqui não apagar o que foi digitado. */}
-                <p className={estilos.aceite}>
-                  Ao criar a barbearia, você concorda com os{" "}
-                  <a
-                    href={enderecoNoSite("/termos", process.env.NEXT_PUBLIC_URL_DO_SITE)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={estilos.link}
-                  >
-                    Termos de uso
-                  </a>{" "}
-                  e com a{" "}
-                  <a
-                    href={enderecoNoSite("/privacidade", process.env.NEXT_PUBLIC_URL_DO_SITE)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={estilos.link}
-                  >
-                    Política de privacidade
-                  </a>
-                  .
-                </p>
+                {aceite}
 
-                <Botao type="submit" carregando={enviando}>
+                {/* Com o Google em cima, o Continuar vira contorno: um destaque
+                    só por tela (canvas aprovado em 21/12). */}
+                <Botao type="submit" carregando={enviando} variante={comGoogle ? "contorno" : "primario"}>
                   Continuar
                 </Botao>
               </Fragment>

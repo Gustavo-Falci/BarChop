@@ -25,6 +25,7 @@ function montar(falso = criarApiClientFalso()) {
 }
 
 beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_GOOGLE_CLIENT_ID", "");
   localStorage.clear();
   sessionStorage.clear();
   vi.mocked(registrarCadastroNoGoogleAds).mockClear();

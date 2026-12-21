@@ -34,7 +34,8 @@
 /* No código, o celular mostra só o código: a promessa já foi lida e
    empurraria o campo pra baixo da dobra. */
 @media (max-width: 899px) {
-  .pagina[data-etapa="codigo"] .promessa {
+  .pagina[data-etapa="codigo"] .promessa,
+  .pagina[data-etapa="google"] .promessa {
     display: none;
   }
 }

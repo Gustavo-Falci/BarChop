@@ -334,6 +334,19 @@ describe("política de privacidade", () => {
     expect(screen.getByRole("region", { name: "Dados fora do Brasil" })).toHaveTextContent(/Google/);
   });
 
+  // Login com Google do painel (12/2026): o Google passa o nome e o e-mail,
+  // e o BarChop guarda o identificador da conta.
+  it("login com Google: o que vem do Google, quem ajuda e o que sai do Brasil", () => {
+    render(<Privacidade />);
+    expect(screen.getByRole("region", { name: "Que dados coletamos" })).toHaveTextContent(
+      /entra no painel com o Google, o nome e o e-mail vêm da conta Google/
+    );
+    expect(screen.getByRole("region", { name: "Quem nos ajuda a operar" })).toHaveTextContent(/login com Google/);
+    expect(screen.getByRole("region", { name: "Dados fora do Brasil" })).toHaveTextContent(
+      /só recebe de volta o nome, o e-mail e o identificador/
+    );
+  });
+
   it("diz quanto tempo fica cada coisa: trilha de auditoria, cópias de segurança, códigos", () => {
     render(<Privacidade />);
     const prazo = screen.getByRole("region", { name: /por quanto tempo/i });

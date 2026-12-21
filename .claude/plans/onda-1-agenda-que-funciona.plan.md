@@ -4,7 +4,42 @@
 **Selected Milestone**: 1 — Onda 1 — Agenda que funciona (MVP + piloto)
 **Complexity**: Large
 
-## RETOMAR AQUI (2026-12-21 — tirar um bloqueio pela agenda, e o da equipe toda, no ar) — vale mais que as seções abaixo
+## RETOMAR AQUI (2026-12-21 noite — login com Google no painel, no ar) — vale mais que as seções abaixo
+
+> Atualizado só no disco, sem PR de docs (pedido do dono). Fazer commit num próximo PR de docs, se quiser.
+
+**Estado:**
+- **`main` = `76cce88f`** (#500). Nenhum PR nosso aberto; os do Dependabot (#469, #472, #492, #497) seguem sem olhar.
+- **Produção:** API e web até o #499 (o dono fez o deploy da API com o #496 e do web com o #498 e o #499). Como a API saiu da `main`, levou junto o #490 de Relatórios, que estava sem deploy confirmado.
+- **PEDE DEPLOY: #500, API ANTES do web.** O schema recusa campo desconhecido (`removeAdditional: false`): web novo com API velha dá 400 no pedido do código do Google. Sem migração.
+- **#500 mergeado sem esperar o CI**, a pedido do dono. "Tipos, lint e testes" ainda não tinha terminado; conferir em `gh pr checks 500`.
+- **CI "Dependências com falha conhecida" VERMELHO** em todo PR desde 21/12: `mysql2@3.24.4` (GHSA-f763-mv98-7rv9, alto, corrigido em >=3.25.0), vem por `prisma@7.10.1`. O BarChop é Postgres, risco real quase zero. Conserto proposto: `pnpm.overrides` `"mysql2": ">=3.25.0"` no `package.json` da raiz, ou subir o `prisma`. Esperando o ok do dono. Também avisa `plist@3.1.1` no `apps/mobile` (não derruba).
+- Branches `login-com-google-api`, `login-com-google-web` e `login-com-google-fundo-do-botao` apagados com ok. **`assunto-do-codigo-do-google` (#500, mergeado) ainda existe**, remoto e local: apagar só com ok.
+- `.claude/plans/login-com-google.plan.md` está no disco, fora do git.
+
+**Feito em 21/12 — login com Google no painel** (dono, profissional e recepção; o cliente fica pra depois). Canvas aprovado (`a07a62dc`, página `google`). Decisões em `memory/login-com-google.md`.
+- **#496 API:** coluna `barbeiro.google_sub` (migração à mão), `lib/google.ts` (`jose`, `aud` = `GOOGLE_CLIENT_ID`), `POST /auth/google`, `/auth/google/vincular` (senha ou código do e-mail) e `/auth/signup/google`. Vínculo automático só com Gmail ou Workspace (`hd` = domínio do e-mail); outros domínios confirmam uma vez. Convite pendente é aceito pelo Google (fora do Gmail, com o código). "Criar com Google" num e-mail que já tem conta entra nela (`aviso: "ja_tinha_conta"`). Sem `GOOGLE_CLIENT_ID`: 503 `google_indisponivel`.
+- **#498 web:** botão do Google (GIS em popup, nunca redirect, porque o cookie só nasce com `Origin` do painel) em Entrar, Cadastro e Convite; "Não achamos conta" oferece criar a barbearia; tela "Confirme que é você"; aviso único no Hoje; política de privacidade; CSP report-only com os endereços do Google. Sem `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, nada aparece.
+- **#499:** retângulo branco em volta do botão "Continuar como…" no escuro. Conserto: `color-scheme: light` no `.lugarDoBotao`.
+- **#500:** `POST /auth/codigo` aceita `motivo: "google"`; o e-mail diz "Seu código para entrar com o Google no BarChop", e não "redefinir a senha".
+- **Google Cloud configurado pelo dono:** cliente OAuth "Aplicativo da Web", origens `https://painel.barchop.com.br`, `http://localhost:3000` e `http://localhost`, sem URI de redirecionamento. O mesmo Client ID em `GOOGLE_CLIENT_ID` (`infra/api.env`) e `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (`infra/.env`, vai embutido no build do web). Funcionou em produção.
+
+**Lições:**
+- **`gh pr merge --auto` mergeia na hora:** o repo não exige checks. Esperar o CI com `gh pr checks N --watch` e mergear com `gh pr merge N --merge`.
+- **Campo novo no corpo de uma rota pede a API no ar antes do web** (`removeAdditional: false`).
+- **iframe claro em página escura ganha fundo opaco:** o `color-scheme` do pai (dark) diferente do da página do iframe (light) pinta o fundo. Pôr `color-scheme: light` em volta.
+- **O botão personalizado do Google ("Continuar como…") só aparece com o Client ID real e uma sessão Google aberta.** Com ID falso não dá pra ver.
+- **`NEXT_PUBLIC_*` entra no build:** ler `process.env.NEXT_PUBLIC_...` por extenso, dentro do render; mudar o valor pede `docker compose build web`.
+
+**Ao retomar:**
+1. Deploy do #500: API primeiro (`docker compose up -d --force-recreate api`), depois `docker compose build web && docker compose up -d web`. Conferir: conta fora do Gmail pede o código e o e-mail chega com o assunto novo.
+2. Conferir o resultado do "Tipos, lint e testes" do #500 (mergeado sem CI).
+3. PR do `mysql2` (override ou `prisma`), se o dono der ok: destrava o CI de dependências.
+4. Conferir no escuro, logado no Gmail, que o botão "Continuar como…" ficou sem o retângulo branco (#499 no ar, ainda não conferido pelo dono).
+5. Depois, se pedirem: login com Google do cliente (conta por barbearia, telefone obrigatório) e "Google ligado" em Configurações › Perfil.
+6. Continuam valendo os passos de 21/12 (bloqueios), 18/12 (Relatórios, marco 3, PRs 2 a 4) e os pendentes de 17/12 e 16/12 abaixo.
+
+## RETOMAR AQUI (2026-12-21 — tirar um bloqueio pela agenda, e o da equipe toda, no ar) — histórico
 
 **Estado:**
 - **`main` = merge deste PR de docs** (antes `feac8198`, #494). Nenhum PR nosso aberto; os do Dependabot (#469, #472, #492, #493) seguem sem olhar.

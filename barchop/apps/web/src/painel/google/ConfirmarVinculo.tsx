@@ -96,7 +96,7 @@ export function ConfirmarVinculo({ credencial, email, comSenha, avisoInicial, ao
 
   async function pedirCodigo(): Promise<boolean> {
     try {
-      await api.barbeiro.pedirCodigo(email);
+      await api.barbeiro.pedirCodigo(email, "google");
       return true;
     } catch (causa) {
       setAviso(mensagemDoErroDoGoogle(causa as ErroDaApi));

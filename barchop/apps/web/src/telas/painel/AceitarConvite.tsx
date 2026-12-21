@@ -11,6 +11,7 @@ import { Campo } from "../../componentes/Campo";
 import { TelaDeEntrada } from "../../componentes/TelaDeEntrada";
 import { BotaoDoGoogle, clienteDoGoogle } from "../../painel/google/BotaoDoGoogle";
 import { ConfirmarVinculo } from "../../painel/google/ConfirmarVinculo";
+import estilosDoGoogle from "../../painel/google/Google.module.css";
 import { useEntradaPeloGoogle } from "../../painel/google/useEntradaPeloGoogle";
 import { IconeSeta } from "../../painel/icones";
 import { useApiDoPainel } from "../../painel/ProvedorDoPainel";
@@ -116,6 +117,11 @@ export function AceitarConvite() {
           Não achamos convite nem conta com <strong>{google.estado.email}</strong>. Entre com a conta Google do
           e-mail que recebeu o convite, ou use o código abaixo.
         </Aviso>
+      ) : null}
+      {google.entrando ? (
+        <p className={estilosDoGoogle.pe} role="status">
+          Entrando com o Google…
+        </p>
       ) : null}
       {google.aviso ? <Aviso>{google.aviso}</Aviso> : null}
 

@@ -117,6 +117,31 @@ describe("entrar com o Google", () => {
     expect(screen.queryByRole("button", { name: "Criar barbearia com esta conta" })).toBeNull();
   });
 
+  // Tocar de novo enquanto a API responde não dispara outra entrada: no
+  // convite fora do Gmail seriam dois e-mails e o dobro do orçamento.
+  it("dois toques seguidos: uma entrada só, e diz que está entrando", async () => {
+    instalarGoogleFalso();
+    const falso = criarApiClientFalso();
+    let responder: (sessao: Awaited<ReturnType<typeof falso.barbeiro.entrarComGoogle>>) => void = () => {};
+    const entrar = vi.fn(
+      () => new Promise<Awaited<ReturnType<typeof falso.barbeiro.entrarComGoogle>>>((resolver) => (responder = resolver))
+    );
+    falso.barbeiro.entrarComGoogle = entrar;
+    montar(falso);
+
+    await tocarNoGoogle();
+    await tocarNoGoogle();
+
+    expect(screen.getByText("Entrando com o Google…")).toBeInTheDocument();
+    responder({
+      token: "jwt",
+      barbeiro: { id: "b1", nome: "Rafael", email: "rafael@gmail.com" },
+      barbearia: { id: "ba1", nome: "GR Barber", slug: "gr-barber" },
+    });
+    await waitFor(() => expect(navegacaoFalsa.push).toHaveBeenCalledWith("/painel"));
+    expect(entrar).toHaveBeenCalledOnce();
+  });
+
   it("comprovante recusado: aviso, sem sair da tela", async () => {
     instalarGoogleFalso();
     const falso = criarApiClientFalso();

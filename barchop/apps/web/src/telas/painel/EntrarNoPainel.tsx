@@ -171,6 +171,11 @@ export function EntrarNoPainel() {
       apoio="A agenda, os clientes e o caixa da sua barbearia."
     >
       <BotaoDoGoogle aoEntrar={(credencial) => void google.aoCredencial(credencial)} separador="ou com e-mail e senha" />
+      {google.entrando ? (
+        <p className={estilosDoGoogle.pe} role="status">
+          Entrando com o Google…
+        </p>
+      ) : null}
       {google.aviso ? <Aviso>{google.aviso}</Aviso> : null}
 
       {/* <form> e não um <div> com onClick no botão: sem ele o Enter não

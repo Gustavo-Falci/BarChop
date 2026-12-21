@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ErroDaApi, SessaoPeloGoogle } from "@barchop/api-client";
 import { useApiDoPainel } from "../ProvedorDoPainel";
@@ -45,6 +45,10 @@ export function useEntradaPeloGoogle() {
   const [estado, setEstado] = useState<EstadoDoGoogle>({ fase: "inicio" });
   const [aviso, setAviso] = useState<string | undefined>();
   const [entrando, setEntrando] = useState(false);
+  // Por ref, e não pelo estado: dois toques no mesmo instante leem o
+  // mesmo estado velho. Um segundo toque com a API ainda respondendo
+  // seria outra entrada (no convite, outro e-mail com código).
+  const ocupado = useRef(false);
 
   function entrar(sessao: SessaoPeloGoogle) {
     guardarSessaoDoGoogle(sessao);
@@ -52,6 +56,8 @@ export function useEntradaPeloGoogle() {
   }
 
   async function aoCredencial(credencial: string) {
+    if (ocupado.current) return;
+    ocupado.current = true;
     setAviso(undefined);
     setEntrando(true);
     let sessao: SessaoPeloGoogle | undefined;
@@ -80,6 +86,7 @@ export function useEntradaPeloGoogle() {
         setAviso(mensagemDoErroDoGoogle(erro));
       }
     }
+    ocupado.current = false;
     setEntrando(false);
     // Fora do try: falha ao guardar não é recusa da API.
     if (sessao) entrar(sessao);

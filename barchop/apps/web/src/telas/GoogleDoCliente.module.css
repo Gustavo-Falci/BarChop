@@ -1,0 +1,76 @@
+/* O Google na página da barbearia (canvas "Cliente: entrar ao agendar",
+   22/12). As cores do botão são as que o Google permite, clara e escura,
+   e não as da barbearia. */
+.bloco {
+  display: grid;
+  gap: var(--espaco-md);
+}
+
+.botao {
+  --google-fundo: #ffffff;
+  --google-texto: #1f1f1f;
+  --google-linha: #747775;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--google-linha);
+  border-radius: var(--raio-md);
+  background: var(--google-fundo);
+  color: var(--google-texto);
+  font-family: Roboto, Arial, sans-serif;
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.botao:focus-visible {
+  outline: 3px solid var(--cor-foco);
+  outline-offset: 2px;
+}
+
+:global([data-theme="dark"]) .botao {
+  --google-fundo: #131314;
+  --google-texto: #e3e3e3;
+  --google-linha: #8e918f;
+}
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .botao {
+    --google-fundo: #131314;
+    --google-texto: #e3e3e3;
+    --google-linha: #8e918f;
+  }
+}
+
+.separador {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--cor-ink-soft);
+  font-size: var(--texto-sm);
+}
+.separador::before,
+.separador::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--cor-line);
+}
+
+.nota {
+  margin: 0;
+  padding: 12px 14px;
+  border: var(--borda-padrao) solid var(--cor-line);
+  border-radius: var(--raio-md);
+  color: var(--cor-ink-soft);
+  font-size: var(--texto-sm);
+}
+.nota b { color: var(--cor-ink); }
+
+/* No desktop, da largura das duas colunas do login (Entrar.module.css). */
+@media (min-width: 900px) {
+  .bloco { max-width: 656px; }
+}

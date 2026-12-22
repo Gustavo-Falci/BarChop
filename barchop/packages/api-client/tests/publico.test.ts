@@ -336,4 +336,18 @@ describe("api pública", () => {
     ]);
   });
 
+  it("o login com Google e o telefone de quem veio dele", async () => {
+    const fetchFalso = vi.fn(async (_url: string, _init?: RequestInit) => respostaJson({ faltaTelefone: true }, 202));
+    const { publico } = clientComFetch(fetchFalso);
+    await publico.entrarComGoogle("gr-barber", { entrega: "e1", verificador: "v1" });
+    await publico.informarTelefoneDoGoogle("gr-barber", { prova: "p1", telefone: "(11) 99999-8888" });
+
+    const base = "https://api.exemplo.br/barbearias/gr-barber/auth/cliente/google";
+    expect(fetchFalso.mock.calls.map(([url]) => url)).toEqual([base, `${base}/telefone`]);
+    expect(fetchFalso.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
+      { entrega: "e1", verificador: "v1" },
+      { prova: "p1", telefone: "(11) 99999-8888" },
+    ]);
+  });
+
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import type { ErroDaApi } from "@barchop/api-client";
@@ -8,6 +8,7 @@ import type { SessaoCliente } from "@barchop/types";
 import { useApi } from "../api/ProvedorDaApi";
 import { Aviso } from "../componentes/Aviso";
 import { Botao } from "../componentes/Botao";
+import { Carregando } from "../componentes/Carregando";
 import { Campo } from "../componentes/Campo";
 import {
   conferirEmail,
@@ -19,12 +20,19 @@ import {
   SENHA_MIN,
   TELEFONE_MAX,
 } from "../fluxo/contaDoCliente";
+import {
+  mensagemDaVolta,
+  recolherVoltaDoGoogle,
+  type QuemVeioDoGoogle,
+  type VoltaDoGoogle,
+} from "../fluxo/entradaPeloGoogle";
 import { caminhoDoPasso, lerEscolhas, passoDoVoltar } from "../fluxo/passos";
 import { caminhoDosPlanos, planoDaQuery, queryDaVolta, voltaDoPagamento } from "../fluxo/planos";
 import { IconeSeta } from "../painel/icones";
 import { sessaoDoCliente } from "../sessao/armazenamento";
 import { CriarConta } from "./CriarConta";
 import estilos from "./Entrar.module.css";
+import { EntradaComGoogle } from "./GoogleDoCliente";
 import { useNoHost } from "../tenant/ProvedorDoHost";
 
 // "entrar" é o login. "recuperar" é o esqueci a senha: provar o e-mail
@@ -38,13 +46,19 @@ import { useNoHost } from "../tenant/ProvedorDoHost";
 // da Meta não há WhatsApp, e o código só tem por onde chegar no e-mail.
 // O telefone segue no cadastro (é por ele que a barbearia reconhece o
 // cliente) e é pedido junto da senha nova.
-type Modo = "entrar" | "recuperar" | "criar";
+//
+// "google" é a volta do Google (ADR-0015), enquanto a API confere.
+type Modo = "entrar" | "recuperar" | "criar" | "google";
 
 export function Entrar() {
   const { slug } = useParams<{ slug: string }>();
   const router = useRouter();
   const noHost = useNoHost();
-  const query = useSearchParams();
+  const queryDaPagina = useSearchParams();
+  // Quem volta do Google cai em /entrar sem query: as escolhas de antes
+  // vieram guardadas na aba.
+  const [voltaDoGoogle, setVoltaDoGoogle] = useState<VoltaDoGoogle | null>(null);
+  const query = voltaDoGoogle ? new URLSearchParams(voltaDoGoogle.query) : queryDaPagina;
   const api = useApi();
 
   // Pra onde ir depois de entrar. Quem chega pelo "Já tem conta?" da
@@ -113,6 +127,60 @@ export function Entrar() {
   // Aviso é o que a API respondeu numa tentativa válida.
   const [aviso, setAviso] = useState<string | undefined>();
   const [enviando, setEnviando] = useState(false);
+  const [veioDoGoogle, setVeioDoGoogle] = useState<QuemVeioDoGoogle | null>(null);
+  const [sugestao, setSugestao] = useState<{ nome: string; email: string } | null>(null);
+
+  // Só no navegador existe o fragmento do endereço, e ele é lido uma vez.
+  // Por ref: a troca termina depois do render que já tem as escolhas.
+  const aoVoltarDoGoogle = useRef<(volta: VoltaDoGoogle) => void>(() => {});
+  useEffect(() => {
+    aoVoltarDoGoogle.current = (deVolta) => {
+      if (deVolta.tipo === "erro") setAviso(mensagemDaVolta(deVolta.motivo));
+      else void entrarComGoogle(deVolta);
+    };
+  });
+  useEffect(() => {
+    const deVolta = recolherVoltaDoGoogle(slug);
+    if (!deVolta) return;
+    setVoltaDoGoogle(deVolta);
+    setModo(deVolta.tipo === "erro" ? "entrar" : "google");
+  }, [slug]);
+  useEffect(() => {
+    if (voltaDoGoogle) aoVoltarDoGoogle.current(voltaDoGoogle);
+  }, [voltaDoGoogle]);
+
+  async function entrarComGoogle({ entrega, verificador }: { entrega: string; verificador: string }) {
+    let sessao: SessaoCliente | undefined;
+    try {
+      const resposta = await api.publico.entrarComGoogle(slug, { entrega, verificador });
+      if ("faltaTelefone" in resposta) {
+        setVeioDoGoogle({ prova: resposta.prova, email: resposta.email, nome: resposta.nome });
+        setModo("criar");
+      } else {
+        sessao = resposta;
+      }
+    } catch (causa) {
+      const erro = causa as ErroDaApi;
+      if (erro.codigo === "google_sem_prova_do_email") {
+        if (typeof erro.dados.email === "string") {
+          setEmail(erro.dados.email);
+          setSugestao({
+            email: erro.dados.email,
+            nome: typeof erro.dados.nome === "string" ? erro.dados.nome : "",
+          });
+        }
+        setAviso(
+          "Com esse e-mail o Google não basta. Entre com sua senha, ou crie a conta: um código confirma que ele é seu."
+        );
+      } else if (erro.codigo === "tentativas_excedidas") {
+        setAviso(mensagemDoLimite(erro));
+      } else {
+        setAviso(erro.mensagem || mensagemDaVolta("falhou"));
+      }
+      setModo("entrar");
+    }
+    if (sessao) concluir(sessao);
+  }
 
   function limparErros() {
     setAviso(undefined);
@@ -321,6 +389,18 @@ export function Entrar() {
     </p>
   );
 
+  if (modo === "google") {
+    return (
+      <main className={estilos.pagina}>
+        <div className={estilos.cabecalho}>
+          <h1>Entrando com o Google</h1>
+          <p className={estilos.apoio}>Só um instante.</p>
+        </div>
+        <Carregando compacto />
+      </main>
+    );
+  }
+
   if (modo === "entrar") {
     return (
       <main className={estilos.pagina}>
@@ -341,6 +421,8 @@ export function Entrar() {
               : "Pra ver, remarcar e cancelar seus horários."}
           </p>
         </div>
+
+        <EntradaComGoogle slug={slug} query={query.toString()} />
 
         {/* <form> e não um <div> com onClick: sem ele o Enter não envia,
             e o gerenciador de senhas do celular não reconhece o par
@@ -403,7 +485,18 @@ export function Entrar() {
         slug={slug}
         destino={destino}
         noAgendamento={noAgendamento}
-        aoEntrar={() => trocarModo("entrar")}
+        query={query.toString()}
+        google={veioDoGoogle}
+        sugestao={sugestao}
+        aoEntrar={() => {
+          setVeioDoGoogle(null);
+          trocarModo("entrar");
+        }}
+        aoVencerGoogle={(porque) => {
+          setVeioDoGoogle(null);
+          trocarModo("entrar");
+          setAviso(porque);
+        }}
       />
     );
   }

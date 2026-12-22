@@ -60,7 +60,10 @@ export type {
   OpcoesDeAgendar,
   DefinicaoDeSenhaDoCliente,
   ConfirmacaoDoTelefone,
+  EntradaPeloGoogle,
+  FaltaTelefone,
   TelefoneAConfirmar,
+  TelefoneDoGoogle,
 } from "./publico";
 
 export function criarApiClient(opcoes: OpcoesDoClient) {

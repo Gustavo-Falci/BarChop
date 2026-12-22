@@ -79,7 +79,29 @@ export interface TelefoneAConfirmar {
 export interface ConfirmacaoDoTelefone {
   prova: string;
   codigo: string;
-  senha: string;
+  // Sem ela só quando quem provou o e-mail foi o Google.
+  senha?: string;
+}
+
+// O login com Google (ADR-0015): o que voltou no endereço, e o
+// verificador que ficou na aba.
+export interface EntradaPeloGoogle {
+  entrega: string;
+  verificador: string;
+}
+
+// Primeira vez: a conta Google conferiu, e falta o telefone.
+export interface FaltaTelefone {
+  faltaTelefone: true;
+  prova: string;
+  email: string;
+  nome: string | null;
+}
+
+export interface TelefoneDoGoogle {
+  prova: string;
+  telefone: string;
+  tokenDaConta?: string;
 }
 
 // Nenhuma destas manda token: são as telas abertas pelo link do
@@ -247,6 +269,26 @@ export function criarApiPublica(requisicao: Requisicao) {
       return requisicao(`/barbearias/${slug}/auth/cliente/telefone/confirmar`, {
         metodo: "POST",
         corpo: confirmacao,
+        abreSessao: true,
+      });
+    },
+
+    entrarComGoogle(slug: string, entrada: EntradaPeloGoogle): Promise<SessaoCliente | FaltaTelefone> {
+      return requisicao(`/barbearias/${slug}/auth/cliente/google`, {
+        metodo: "POST",
+        corpo: entrada,
+        abreSessao: true,
+      });
+    },
+
+    // Cria (ou junta) a conta de quem veio do Google pela primeira vez.
+    informarTelefoneDoGoogle(
+      slug: string,
+      dados: TelefoneDoGoogle
+    ): Promise<SessaoCliente | TelefoneAConfirmar> {
+      return requisicao(`/barbearias/${slug}/auth/cliente/google/telefone`, {
+        metodo: "POST",
+        corpo: dados,
         abreSessao: true,
       });
     },

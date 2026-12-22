@@ -44,8 +44,8 @@ export function Privacidade() {
       <SecaoLegal id="dados-coletados" titulo="Que dados coletamos">
         <ul>
           <li>
-            Da conta: nome, e-mail, telefone, senha (guardada só como hash) e o papel na equipe. De quem entra no painel
-            com o Google, o nome e o e-mail vêm da conta Google, e guardamos também o identificador dela, para
+            Da conta: nome, e-mail, telefone, senha (guardada só como hash) e o papel na equipe. De quem entra
+            com o Google, no painel ou na página de uma barbearia, o nome e o e-mail vêm da conta Google, e guardamos também o identificador dela, para
             reconhecer a conta nas próximas entradas.
           </li>
           <li>
@@ -148,7 +148,7 @@ export function Privacidade() {
           <li>Oracle Cloud: hospedagem do sistema, do banco de dados, das fotos e das cópias de segurança.</li>
           <li>Cloudflare: endereço (DNS) do site.</li>
           <li>
-            Google: o login com Google do painel, para quem escolhe entrar assim (o Google confirma quem é e nos passa o
+            Google: o login com Google do painel e das páginas das barbearias, para quem escolhe entrar assim (o Google confirma quem é e nos passa o
             nome e o e-mail), e os anúncios do BarChop (Google Ads), com os cookies que você aceitar no aviso de
             cookies.
           </li>
@@ -173,7 +173,7 @@ export function Privacidade() {
           cumprir o contrato (art. 33, IX, da LGPD) e seguem as garantias de proteção de dados que essas empresas
           oferecem. Se você aceitar os cookies do Google Ads, o Google, também dos Estados Unidos, recebe o que a
           tag dele lê no navegador (a página visitada, o clique no anúncio e se a barbearia foi criada), com base no
-          seu consentimento (art. 33, VIII). Quem entra no painel com o Google fala com o Google na janela dele, e o
+          seu consentimento (art. 33, VIII). Quem entra com o Google fala com o Google na página dele, e o
           BarChop só recebe de volta o nome, o e-mail e o identificador da conta. A Cloudflare só responde pelo endereço do
           site e não recebe o que você digita.
         </p>
@@ -195,7 +195,9 @@ export function Privacidade() {
         <p>
           No próprio navegador ficam preferências e rascunhos que não saem do seu aparelho: o tema claro ou escuro,
           a vista da agenda, as novidades já vistas, uma marca de que há sessão e, durante o agendamento, o nome, o
-          telefone e o e-mail digitados, apagados quando o horário é marcado.
+          telefone e o e-mail digitados, apagados quando o horário é marcado. Quem entra
+          com o Google na página de uma barbearia tem também, só naquela aba, um código de segurança e o horário
+          escolhido, apagados na volta do Google.
         </p>
         <p>
           A contagem de visitas da página inicial soma um ao total do dia, uma vez por visita, e não identifica

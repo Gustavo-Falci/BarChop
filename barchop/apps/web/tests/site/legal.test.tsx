@@ -317,6 +317,7 @@ describe("política de privacidade", () => {
     // Google Ads (12/2026): só no site e no cadastro, só com o aceite, e
     // nunca nas páginas das barbearias nem no painel.
     expect(cookies).toHaveTextContent(/Google Ads/);
+    expect(cookies).toHaveTextContent(/apagados na volta do Google/);
     expect(cookies).toHaveTextContent(/só se você aceitar/i);
     expect(cookies).toHaveTextContent(/páginas das barbearias/i);
     expect(cookies).toHaveTextContent(/link Cookies/i);
@@ -349,9 +350,11 @@ describe("política de privacidade", () => {
   it("login com Google: o que vem do Google, quem ajuda e o que sai do Brasil", () => {
     render(<Privacidade />);
     expect(screen.getByRole("region", { name: "Que dados coletamos" })).toHaveTextContent(
-      /entra no painel com o Google, o nome e o e-mail vêm da conta Google/
+      /entra com o Google, no painel ou na página de uma barbearia, o nome e o e-mail vêm da conta Google/
     );
-    expect(screen.getByRole("region", { name: "Quem nos ajuda a operar" })).toHaveTextContent(/login com Google/);
+    expect(screen.getByRole("region", { name: "Quem nos ajuda a operar" })).toHaveTextContent(
+      /login com Google do painel e das páginas das barbearias/
+    );
     expect(screen.getByRole("region", { name: "Dados fora do Brasil" })).toHaveTextContent(
       /só recebe de volta o nome, o e-mail e o identificador/
     );

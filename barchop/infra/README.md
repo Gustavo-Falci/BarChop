@@ -99,6 +99,15 @@ cd ~/BarChop && git pull
 cd barchop/infra && docker compose up -d --build
 ```
 
+**Se o `git pull` mudou o `caddy/Caddyfile`**, o `up` não basta: o
+container continua com o arquivo antigo até reiniciar. Validar antes,
+porque um erro ali derruba todas as páginas:
+
+```bash
+docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile \
+  && docker compose restart caddy
+```
+
 A migração roda antes da API nova. Trocar `NEXT_PUBLIC_*` no `.env`
 pede o `--build`: elas são embutidas no JavaScript do web.
 

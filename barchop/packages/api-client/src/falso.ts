@@ -155,7 +155,10 @@ import type {
   OpcoesDeAgendar,
   ConfirmacaoDoTelefone,
   DefinicaoDeSenhaDoCliente,
+  EntradaPeloGoogle,
+  FaltaTelefone,
   TelefoneAConfirmar,
+  TelefoneDoGoogle,
 } from "./publico";
 
 // O único código que o dublê aceita na definição de senha do cliente.
@@ -281,6 +284,8 @@ export interface EstadoFalso {
   telefonesComHistorico?: string[];
   // Telefones (só os dígitos) que a API confirma por SMS antes de juntar.
   telefonesPorSms?: string[];
+  // A conta Google que ainda não tem cadastro. Sem semente, já tem.
+  googleSemConta?: { email: string; nome: string | null };
   // A trilha do dono: quais passos já estão feitos. Sem semente, nenhum
   // — derivar do resto do estado é trabalho da API, não do dublê.
   onboarding?: Partial<Record<PassoDoOnboarding, boolean>>;
@@ -569,6 +574,7 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
     lembretesVencidos: [...(semente.lembretesVencidos ?? [])],
     telefonesComHistorico: [...(semente.telefonesComHistorico ?? [])],
     telefonesPorSms: [...(semente.telefonesPorSms ?? [])],
+    googleSemConta: semente.googleSemConta,
     proximosHorarios: semente.proximosHorarios,
     agendaCheia: semente.agendaCheia ?? false,
     agendaPorChegada: semente.agendaPorChegada ?? false,
@@ -2007,6 +2013,28 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
         }
         // O nome do cadastro fica, como na API.
         estado.cliente = { ...estado.cliente, temConta: true };
+        return { token: "jwt-falso-cliente", cliente: estado.cliente };
+      },
+      async entrarComGoogle(slug: string, _entrada: EntradaPeloGoogle): Promise<SessaoCliente | FaltaTelefone> {
+        exigirSlug(slug);
+        if (estado.googleSemConta) {
+          return { faltaTelefone: true, prova: "prova-do-google", ...estado.googleSemConta };
+        }
+        return { token: "jwt-falso-cliente", cliente: estado.cliente };
+      },
+      async informarTelefoneDoGoogle(
+        slug: string,
+        dados: TelefoneDoGoogle
+      ): Promise<SessaoCliente | TelefoneAConfirmar> {
+        exigirSlug(slug);
+        const digitos = dados.telefone.replace(/\D/g, "");
+        if (estado.telefonesComHistorico?.includes(digitos)) {
+          throw new ErroDaApi(422, "telefone_ja_cadastrado", "este telefone já tem cadastro na barbearia");
+        }
+        if (estado.telefonesPorSms?.includes(digitos)) {
+          return { telefoneAConfirmar: true, prova: `prova-${digitos}` };
+        }
+        estado.cliente = { ...estado.cliente, nome: estado.googleSemConta?.nome ?? estado.cliente.nome, temConta: true };
         return { token: "jwt-falso-cliente", cliente: estado.cliente };
       },
       async sairCliente(_slug: string): Promise<void> {},

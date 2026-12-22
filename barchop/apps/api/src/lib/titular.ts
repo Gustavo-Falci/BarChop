@@ -53,6 +53,7 @@ export async function exportarCliente(clienteId: string) {
       email: cliente.email,
       cpf: lerCpf(cliente),
       temConta: cliente.senhaHash !== null,
+      entraComGoogle: cliente.googleSub !== null,
       criadoEm: cliente.criadoEm.toISOString(),
     },
     agendamentos: cliente.agendamentos.map((agendamento) => ({
@@ -119,6 +120,7 @@ export async function anonimizarCliente(clienteId: string): Promise<void> {
         telefone: `removido-${randomBytes(5).toString("hex")}`,
         email: null,
         senhaHash: null,
+        googleSub: null,
         cpf: null,
         cpfCifrado: null,
         // Token emitido antes disto é recusado (plugins/auth.ts). Um

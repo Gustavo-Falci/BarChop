@@ -114,6 +114,13 @@ describe("o que a prova e o código não deixam", () => {
     expect((app.sms as SmsDeMemoria).enviados).toHaveLength(0);
   });
 
+  it("sem senha, só quando a prova veio do Google", async () => {
+    const { app, slug, prova } = await comProva();
+    await post(app, slug, "telefone/codigo", { prova });
+    const resposta = await post(app, slug, "telefone/confirmar", { prova, codigo: codigoDoSms(app) });
+    expect(resposta.statusCode).toBe(400);
+  });
+
   it("a prova não abre a conta nem o painel", async () => {
     const { app, prova } = await comProva();
     for (const url of ["/clientes/me/agendamentos", "/barbearias/me"]) {

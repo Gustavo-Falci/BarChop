@@ -251,6 +251,18 @@ export function limitesDeAuth(app: App) {
       }),
     ],
 
+    // O Google do cliente (ADR-0015). A ida e a volta são navegação, em
+    // chave própria: a rota as chama por dentro, pra responder com a
+    // página e não com JSON.
+    idaAoGoogle: [
+      contador(app, {
+        max: MAX_POR_IP,
+        janela: JANELA_POR_IP,
+        chave: (request) => `google-cliente-ip:${request.ip}`,
+      }),
+    ],
+    googleDoCliente: [porIpNoLogin],
+
     loginDoCliente: [
       porIpNoLogin,
       contadorDaConta({

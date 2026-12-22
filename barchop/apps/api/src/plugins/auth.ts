@@ -56,6 +56,38 @@ export interface PayloadProvaDoEmail {
   barbeariaId: string;
   email: string;
   telefone: string;
+  googleSub?: string;
+  exp: number;
+}
+
+// Os três do login com Google do cliente (ADR-0015,
+// lib/google-do-cliente.ts). Nenhum é identidade: o hook do cliente
+// exige o tipo dele.
+export interface PayloadEstadoDoGoogle {
+  tipo: "estado_do_google";
+  barbeariaId: string;
+  desafio: string;
+  nonce: string;
+  exp: number;
+}
+
+export interface PayloadEntregaDoGoogle {
+  tipo: "entrega_do_google";
+  barbeariaId: string;
+  desafio: string;
+  sub: string;
+  email: string;
+  nome: string | null;
+  confiavel: boolean;
+  exp: number;
+}
+
+export interface PayloadProvaDoGoogle {
+  tipo: "prova_do_google";
+  barbeariaId: string;
+  sub: string;
+  email: string;
+  nome: string | null;
   exp: number;
 }
 
@@ -100,7 +132,10 @@ declare module "@fastify/jwt" {
       | PayloadLembrete
       | PayloadSuporte
       | PayloadContaDoAgendamento
-      | PayloadProvaDoEmail;
+      | PayloadProvaDoEmail
+      | PayloadEstadoDoGoogle
+      | PayloadEntregaDoGoogle
+      | PayloadProvaDoGoogle;
     // ...mas `request.user` é lido só dentro do escopo protegido do
     // barbeiro, onde o hook abaixo já garantiu qual é. Declarar a união
     // aqui obrigaria narrowing em seis arquivos de rota que hoje leem

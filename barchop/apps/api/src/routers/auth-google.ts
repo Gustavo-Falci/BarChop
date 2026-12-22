@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { type Prisma, prisma } from "@barchop/database";
 import { normalizarEmail, slugReservado } from "@barchop/formato";
@@ -10,7 +9,7 @@ import { ErroHttp } from "../lib/erro-http";
 import { emailConfiavel, type IdentidadeDoGoogle, type VerificadorDoGoogle } from "../lib/google";
 import { gastarTentativaDaConta, type LimitesDeAuth } from "../lib/limites";
 import { PADRAO_SLUG } from "../lib/padroes";
-import { conferirSenha, gerarHashSenha, obterHashDescartavel } from "../lib/senha";
+import { conferirSenha, hashSorteado, obterHashDescartavel } from "../lib/senha";
 import { gravarSessao } from "../lib/sessao-por-cookie";
 import { garantirSlugLivre } from "../lib/slug";
 import { assinarSessao } from "../plugins/auth";
@@ -105,14 +104,6 @@ async function provar(app: App, texto: string): Promise<Prova | null> {
   const email = normalizarEmail(identidade.email);
   if (!email || email.length > EMAIL_MAX) return null;
   return { identidade, email };
-}
-
-// A conta criada (ou o convite aceito) pelo Google também ganha um
-// senhaHash, de um segredo sorteado que ninguém conhece: senhaHash nulo
-// é "convite pendente" no resto do sistema (agenda pública, plano,
-// equipe). Quem quiser senha usa o "Esqueci a senha".
-async function hashSorteado(): Promise<string> {
-  return gerarHashSenha(randomBytes(32).toString("base64url"));
 }
 
 // Grava o `sub` na conta. Convite pendente vira conta, e o código do

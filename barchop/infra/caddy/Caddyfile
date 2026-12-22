@@ -18,16 +18,19 @@
 # Na resposta, o Next devolve o caminho reescrito (com o token) no
 # X-Middleware-Rewrite e no X-Nextjs-Rewritten-Path: os dois saem do
 # log inteiros. delete e não regexp: o valor de cabeçalho é lista.
+# A volta do Google (ADR-0015) traz o código e o estado na query, e
+# responde com a entrega no Location: a query vira *** e o Location sai.
 (log_sem_token) {
 	log {
 		output stdout
 		format filter {
 			wrap json
 			fields {
-				request>uri regexp "(/lembretes?/)[^/?]+" "${1}***"
+				request>uri regexp "(/lembretes?/)[^/?]+|(/auth/google/cliente/retorno[?]).*" "${1}${2}***"
 				request>headers>Referer delete
 				resp_headers>X-Middleware-Rewrite delete
 				resp_headers>X-Nextjs-Rewritten-Path delete
+				resp_headers>Location delete
 			}
 		}
 	}

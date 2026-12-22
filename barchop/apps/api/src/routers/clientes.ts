@@ -363,6 +363,9 @@ export function registrarRotasClientes(app: App): void {
           // normalização — e porque `null` aqui significa "limpar", não
           // "não mexer".
           ...(emailNovo !== undefined ? { email: emailNovo } : {}),
+          // Trocar o e-mail é trocar quem entra: a conta Google de antes
+          // não pode continuar abrindo o cadastro.
+          ...(trocados.includes("email") ? { googleSub: null } : {}),
         },
       });
 

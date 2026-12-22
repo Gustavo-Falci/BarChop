@@ -21,3 +21,4 @@ Para uma decisão nova, copie `template.md` com o próximo número.
 | [0011](0011-motion-e-dnd-kit.md) | `motion` pra animação e dnd-kit pra arrastar no web | accepted | 2026-10-21 |
 | [0012](0012-stripe-nos-planos-da-barbearia.md) | Stripe nos planos que a barbearia vende | accepted | 2026-10-31 |
 | [0013](0013-infinitepay-nos-planos-da-barbearia.md) | InfinitePay nos planos que a barbearia vende | accepted | 2026-10-31 |
+| [0014](0014-sms-pra-juntar-cadastro.md) | SMS da Comtele para juntar o cadastro à conta | accepted | 2026-12-22 |

@@ -7,6 +7,7 @@ import { armazenamentoPadrao, type Armazenamento } from "./lib/armazenamento";
 import { confiancaNoProxy, origemPermitida, origensPermitidas, proxiesConfiaveis } from "./lib/borda";
 import { conferirAmbienteDaSessao } from "./lib/sessao-por-cookie";
 import { canalDoAmbiente, type CanalDeMensagem } from "./lib/canal";
+import { smsDoAmbiente, type EmissorDeSms } from "./lib/sms";
 import { googleDoAmbiente, type VerificadorDoGoogle } from "./lib/google";
 import { cobrancaDoAmbiente, type Cobranca } from "./lib/cobranca";
 import { avisarDaChaveDoPix, pixDoAmbiente, type ConfigDoPix } from "./lib/pix";
@@ -68,6 +69,9 @@ declare module "fastify" {
     // importado direto pelas rotas, pra cada app (e cada teste) ter o
     // seu — os testes leem o código no canal de memória.
     canal: CanalDeMensagem;
+    // O SMS que confirma o número ao juntar um cadastro (lib/sms.ts).
+    // Null = desligado (sem SMS_PROVEDOR).
+    sms: EmissorDeSms | null;
     // Onde se agenda o trabalho que roda depois (o lembrete). Na
     // instância pelo mesmo motivo do canal: cada teste com a sua, de
     // memória, e o pg-boss só no processo de verdade.
@@ -97,6 +101,8 @@ export function buildApp(
   opts: {
     logger?: boolean;
     canal?: CanalDeMensagem;
+    // Ausente, lê do ambiente; null desliga. Os testes passam um dublê.
+    sms?: EmissorDeSms | null;
     fila?: Fila;
     armazenamento?: Armazenamento;
     cobranca?: Cobranca;
@@ -185,6 +191,7 @@ export function buildApp(
   // provedor real o canalDoAmbiente lança, e é aqui que a API tem que
   // se recusar a subir.
   app.decorate("canal", opts.canal ?? canalDoAmbiente(app.log));
+  app.decorate("sms", opts.sms !== undefined ? opts.sms : smsDoAmbiente(app.log, ambiente));
 
   // Sem fila passada, só nos testes: o filaPadrao recusa subir fora deles.
   app.decorate("fila", opts.fila ?? filaPadrao());

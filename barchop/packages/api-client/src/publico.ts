@@ -69,6 +69,19 @@ export interface DefinicaoDeSenhaDoCliente {
   tokenDaConta?: string;
 }
 
+// O e-mail foi provado, mas o telefone já tem cadastro sem conta: falta
+// provar o número por SMS (ADR-0014). A `prova` vale 20 minutos.
+export interface TelefoneAConfirmar {
+  telefoneAConfirmar: true;
+  prova: string;
+}
+
+export interface ConfirmacaoDoTelefone {
+  prova: string;
+  codigo: string;
+  senha: string;
+}
+
 // Nenhuma destas manda token: são as telas abertas pelo link do
 // WhatsApp, e a API as registra fora dos dois escopos protegidos. A
 // exceção é a disponibilidade pedida pelo painel (`comToken`): com o
@@ -210,10 +223,30 @@ export function criarApiPublica(requisicao: Requisicao) {
     definirSenhaDoCliente(
       slug: string,
       definicao: DefinicaoDeSenhaDoCliente
-    ): Promise<SessaoCliente> {
+    ): Promise<SessaoCliente | TelefoneAConfirmar> {
       return requisicao(`/barbearias/${slug}/auth/cliente/senha`, {
         metodo: "POST",
         corpo: definicao,
+        abreSessao: true,
+      });
+    },
+
+    // Manda (ou reenvia) o SMS pro telefone da prova.
+    async pedirSmsDoCadastro(slug: string, prova: string): Promise<void> {
+      await requisicao(`/barbearias/${slug}/auth/cliente/telefone/codigo`, {
+        metodo: "POST",
+        corpo: { prova },
+      });
+    },
+
+    // O código do SMS junta o cadastro do telefone à conta, e já entra.
+    confirmarTelefoneDoCadastro(
+      slug: string,
+      confirmacao: ConfirmacaoDoTelefone
+    ): Promise<SessaoCliente> {
+      return requisicao(`/barbearias/${slug}/auth/cliente/telefone/confirmar`, {
+        metodo: "POST",
+        corpo: confirmacao,
         abreSessao: true,
       });
     },

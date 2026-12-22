@@ -266,7 +266,7 @@ describe("dublê — escopo do barbeiro", () => {
       senha: "segredo123",
       nome: "Maria",
     });
-    expect(sessao.cliente.temConta).toBe(true);
+    expect("cliente" in sessao && sessao.cliente.temConta).toBe(true);
   });
 
   it("telefone com histórico na semente: recusa como a API, sem juntar", async () => {

@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CODIGO_DO_CLIENTE_FALSO,
   criarApiClientFalso,
@@ -416,6 +416,20 @@ describe("entrar — esqueci a senha", () => {
     expect(
       await screen.findByText(/peça pra barbearia incluir seu e-mail/i)
     ).toBeInTheDocument();
+  });
+
+  it("e-mail sem conta e telefone que pede SMS: manda criar a conta, sem gastar SMS", async () => {
+    const falso = montar(criarApiClientFalso({ telefonesPorSms: ["11988887777"] }));
+    falso.publico.definirSenhaDoCliente = async () => ({ telefoneAConfirmar: true, prova: "p" });
+    const pedirSms = vi.spyOn(falso.publico, "pedirSmsDoCadastro");
+    await pedirCodigo();
+    await preencherCodigo();
+
+    await userEvent.click(screen.getByRole("button", { name: "Salvar e entrar" }));
+
+    expect(await screen.findByText(/ainda não tem conta aqui/i)).toBeInTheDocument();
+    expect(pedirSms).not.toHaveBeenCalled();
+    expect(navegacaoFalsa.push).not.toHaveBeenCalled();
   });
 
   it("reenviar pede outro código pro mesmo e-mail", async () => {

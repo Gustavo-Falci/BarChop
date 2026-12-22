@@ -121,6 +121,7 @@ import type {
   CotacaoDoPix,
   PagamentoPix,
   PixNaFila,
+  SessaoCliente,
 } from "@barchop/types";
 import type {
   AceiteDoConvite,
@@ -152,11 +153,16 @@ import type {
   FiltroDoMes,
   OpcoesDaDisponibilidade,
   OpcoesDeAgendar,
+  ConfirmacaoDoTelefone,
   DefinicaoDeSenhaDoCliente,
+  TelefoneAConfirmar,
 } from "./publico";
 
 // O único código que o dublê aceita na definição de senha do cliente.
 export const CODIGO_DO_CLIENTE_FALSO = "123456";
+
+// O único código de SMS que o dublê aceita ao juntar um cadastro.
+export const CODIGO_DO_SMS_FALSO = "135790";
 
 // O único código que o dublê aceita no esqueci-a-senha do barbeiro.
 export const CODIGO_DO_BARBEIRO_FALSO = "654321";
@@ -273,6 +279,8 @@ export interface EstadoFalso {
   // Telefones (só os dígitos) cujo cadastro a API não junta à conta
   // nova: o definirSenhaDoCliente responde telefone_ja_cadastrado.
   telefonesComHistorico?: string[];
+  // Telefones (só os dígitos) que a API confirma por SMS antes de juntar.
+  telefonesPorSms?: string[];
   // A trilha do dono: quais passos já estão feitos. Sem semente, nenhum
   // — derivar do resto do estado é trabalho da API, não do dublê.
   onboarding?: Partial<Record<PassoDoOnboarding, boolean>>;
@@ -560,6 +568,7 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
     lembretes: { ...(semente.lembretes ?? {}) },
     lembretesVencidos: [...(semente.lembretesVencidos ?? [])],
     telefonesComHistorico: [...(semente.telefonesComHistorico ?? [])],
+    telefonesPorSms: [...(semente.telefonesPorSms ?? [])],
     proximosHorarios: semente.proximosHorarios,
     agendaCheia: semente.agendaCheia ?? false,
     agendaPorChegada: semente.agendaPorChegada ?? false,
@@ -1962,7 +1971,10 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
       // Recusa qualquer código que não seja o do dublê, com o mesmo erro
       // da API — é o que faz o ramo de "código inválido" das telas ser
       // testável.
-      async definirSenhaDoCliente(slug: string, definicao: DefinicaoDeSenhaDoCliente) {
+      async definirSenhaDoCliente(
+        slug: string,
+        definicao: DefinicaoDeSenhaDoCliente
+      ): Promise<SessaoCliente | TelefoneAConfirmar> {
         exigirSlug(slug);
         if (definicao.codigo !== CODIGO_DO_CLIENTE_FALSO) {
           throw new ErroDaApi(422, "codigo_invalido", "código inválido ou vencido");
@@ -1975,11 +1987,26 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
             "este telefone já tem cadastro na barbearia; peça pra incluírem seu e-mail nele"
           );
         }
+        if (estado.telefonesPorSms?.includes(digitos)) {
+          return { telefoneAConfirmar: true, prova: `prova-${digitos}` };
+        }
         estado.cliente = {
           ...estado.cliente,
           nome: definicao.nome,
           temConta: true,
         };
+        return { token: "jwt-falso-cliente", cliente: estado.cliente };
+      },
+      async pedirSmsDoCadastro(slug: string, _prova: string): Promise<void> {
+        exigirSlug(slug);
+      },
+      async confirmarTelefoneDoCadastro(slug: string, confirmacao: ConfirmacaoDoTelefone) {
+        exigirSlug(slug);
+        if (confirmacao.codigo !== CODIGO_DO_SMS_FALSO) {
+          throw new ErroDaApi(422, "codigo_invalido", "código inválido ou vencido");
+        }
+        // O nome do cadastro fica, como na API.
+        estado.cliente = { ...estado.cliente, temConta: true };
         return { token: "jwt-falso-cliente", cliente: estado.cliente };
       },
       async sairCliente(_slug: string): Promise<void> {},

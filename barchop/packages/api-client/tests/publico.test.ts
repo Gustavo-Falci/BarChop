@@ -319,7 +319,21 @@ describe("api pública", () => {
     expect(fetchFalso.mock.calls[0][0]).toBe(
       "https://api.exemplo.br/barbearias/gr-barber/auth/cliente/senha"
     );
-    expect(sessao.cliente.temConta).toBe(true);
+    expect("cliente" in sessao && sessao.cliente.temConta).toBe(true);
+  });
+
+  it("manda o SMS e confirma o telefone com a prova", async () => {
+    const fetchFalso = vi.fn(async (_url: string, _init?: RequestInit) => respostaJson({ enviado: true }, 202));
+    const { publico } = clientComFetch(fetchFalso);
+    await publico.pedirSmsDoCadastro("gr-barber", "p1");
+    await publico.confirmarTelefoneDoCadastro("gr-barber", { prova: "p1", codigo: "123456", senha: "segredo123" });
+
+    const base = "https://api.exemplo.br/barbearias/gr-barber/auth/cliente/telefone";
+    expect(fetchFalso.mock.calls.map(([url]) => url)).toEqual([`${base}/codigo`, `${base}/confirmar`]);
+    expect(fetchFalso.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
+      { prova: "p1" },
+      { prova: "p1", codigo: "123456", senha: "segredo123" },
+    ]);
   });
 
 });

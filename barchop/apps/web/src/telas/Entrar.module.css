@@ -8,9 +8,26 @@
   max-width: var(--fluxo-estreita);
   margin-inline: auto;
 }
+/* A moldura do Entrar, do Recuperar senha e do Criar conta (22/12). No
+   celular, uma coluna na ordem do HTML: título, formulário e, embaixo,
+   os outros caminhos. */
+.duasColunas { gap: var(--espaco-lg); }
+.lado,
+.principal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espaco-md);
+  align-content: start;
+}
+
 /* Repete o grid da página porque o <form> virou um item só dela: sem
    isto os campos perderiam o gap e encostariam um no outro. */
 .formulario { display: grid; gap: var(--espaco-md); }
+/* Da altura do botão do Google, que fica logo acima. */
+.formulario > button[type="submit"],
+.outroCaminho.embaixo > button { min-height: 48px; }
+.outroCaminho.embaixo { padding-top: var(--espaco-lg); }
+.outroCaminho.embaixo > button { margin-block: var(--espaco-sm); }
 .acoes { display: grid; gap: var(--espaco-sm); }
 
 /* Título e apoio colados, como nos passos do agendamento (onda B). */
@@ -146,7 +163,7 @@
   font-weight: 600;
 }
 
-.primeiraVez { margin: 0; font-weight: 600; }
+.primeiraVez { margin: 0; font: inherit; font-weight: 600; letter-spacing: normal; }
 
 /* Um link de texto no meio da frase, num <button> (troca de modo). */
 .linkNoTexto {
@@ -163,7 +180,7 @@
 /* O "Esqueci minha senha" logo abaixo do campo da senha, à direita. */
 .esqueci {
   justify-self: end;
-  margin-top: calc(-1 * var(--espaco-sm));
+  margin-block: -12px calc(-1 * var(--espaco-sm));
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -180,34 +197,38 @@
   border-radius: var(--raio-sm);
 }
 
-/* Desktop: os campos dividem a linha, na largura do fluxo (as telas usam
-   a largura — pedido do dono); explicação, botão e links na linha toda. */
+/* 900px: o corte das larguras do fluxo (layout.module.css), o mesmo da
+   Confirmacao. Título e outros caminhos à esquerda; o formulário à
+   direita, num cartão, ao lado dos dois. */
 @media (min-width: 900px) {
-  .pagina {
+  .duasColunas {
     max-width: var(--fluxo-largura);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 28rem);
+    /* A sobra de altura do cartão vai pra segunda linha: o que está
+       embaixo do título não se afasta dele. */
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(var(--espaco-xxl), 6vw, 5rem);
+    align-items: start;
+    padding-block: var(--espaco-xxl);
   }
 
-  .formulario {
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    align-items: end;
+  .principal {
+    grid-column: 2;
+    grid-row: 1 / span 2;
   }
 
-  .formulario > :not(:has(input)) {
-    grid-column: 1 / -1;
-    justify-self: start;
+  .cartao {
+    padding: var(--espaco-xl);
+    border: var(--borda-padrao) solid var(--cartao-borda, var(--cor-line-strong));
+    border-radius: var(--raio-cartao, var(--raio-lg));
+    background: var(--cor-surface);
+    box-shadow: var(--cartao-sombra, var(--sombra-1));
   }
 
-  /* Embaixo do campo da senha, a segunda coluna do login. */
-  .formulario > .esqueci {
-    grid-column: 2 / 3;
-    justify-self: end;
-  }
+  .embaixo { grid-column: 1; }
 
-  /* Os botões fora do formulário na largura deles, como o Entrar. */
-  .outroCaminho > button,
-  .acoes > * {
-    justify-self: start;
-  }
+  /* Fora do cartão, o botão na largura do texto dele. */
+  .outroCaminho.embaixo > button { justify-self: start; }
 }
 
 /* O telefone inteiro numa linha: "(11) 93333-" e "2222" separados não

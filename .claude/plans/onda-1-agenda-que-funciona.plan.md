@@ -4,9 +4,38 @@
 **Selected Milestone**: 1 — Onda 1 — Agenda que funciona (MVP + piloto)
 **Complexity**: Large
 
-## RETOMAR AQUI (2026-12-21 noite — login com Google no painel, no ar) — vale mais que as seções abaixo
+## RETOMAR AQUI (2026-12-22 — cliente das barbearias: popup, SMS e login com Google, no ar) — vale mais que as seções abaixo
 
-> Atualizado só no disco, sem PR de docs (pedido do dono). Fazer commit num próximo PR de docs, se quiser.
+**Estado:**
+- **`main` = merge deste PR de docs** (antes `123e8ba9`, #505). Nenhum PR nosso aberto; os do Dependabot (#469, #472, #492, #497) seguem sem olhar.
+- **Produção:** API e web até o #505. **Nada pede deploy.** O #500, que estava pendente em 21/12, foi junto.
+- **SMS ligado** (Comtele, rota 17 = Premium, R$ 0,12 por SMS, teto de 100 por dia) e **Google do cliente ligado**. O dono confirmou os dois em produção: entrou com conta Google real; criou conta com um número que já tinha histórico, o SMS chegou e o histórico apareceu.
+- **CI:** "Tipos, lint e testes" verde na `main` depois do #505. "Dependências com falha conhecida" segue VERMELHO por `mysql2@3.24.4` (via `prisma@7.10.1`, corrigido em >=3.25.0); o `plist@3.1.1` do `apps/mobile` só avisa.
+- Branches dos #501 a #505 apagados com ok. Ainda existem, já na `main`: `assunto-do-codigo-do-google` (remoto e local) e `docs-retomar-12-12` (local). Apagar só com ok.
+
+**Feito em 22/12** (canvas `a07a62dc`, página `cliente`, aprovado antes do código):
+- **#501 popup (web):** confirmar sem login abre "Entre pra cuidar do seu horário": Google, "Entrar ou criar conta" e "Continuar sem entrar" em negrito, como link. Fechar no X não marca nada. O barbeiro escolhido e o e-mail digitado não se perdem mais na ida ao login.
+- **#502 (API) e #503 (web), SMS (ADR-0014):** quem cria conta com número que já tem cadastro sem conta confirma um código por SMS, e o cadastro vira a conta dela, com horários e plano. Número que já tem conta: manda entrar. Telefone fixo, ou cadastro com outro e-mail anotado pela barbearia: pede ajuda à barbearia. Quem acabou de agendar e cria a conta na tela de sucesso não recebe SMS.
+- **#504 (API, com migração) e #505 (web), Google do cliente (ADR-0015):** por redirect, com volta única em `/auth/google/cliente/retorno`, porque o Google não aceita curinga de subdomínio. Na primeira vez falta só o telefone, que segue a regra do SMS. Só Gmail e Workspace; outro e-mail vai pro código por e-mail. No navegador embutido do Instagram e do Facebook, uma orientação no lugar do botão.
+- **Decisões do dono:** fornecedor de SMS = Comtele; verificação da Meta (WhatsApp) em standby, não propor até ele retomar.
+
+**Lições:**
+- **O Caddyfile só vale depois de `docker compose restart caddy`:** o `git pull` troca o arquivo, e o container segue no antigo. Validar antes (roteiro no `infra/README.md`).
+- **`docker compose restart` não relê o `api.env`:** usar `docker compose up -d --force-recreate --no-deps api`.
+- **O Google do painel usa só o Client ID; o do cliente pede também o `GOOGLE_CLIENT_SECRET`** e o endereço de retorno cadastrado. O painel funcionar não prova o secret.
+- **Testar um secret do Google sem gravar:** POST em `oauth2.googleapis.com/token` com código inventado. `invalid_grant` = secret certo; `invalid_client` = errado.
+- **O botão liga no build do web** (`NEXT_PUBLIC_GOOGLE_CLIENT_ID`): o web subiu antes de a API ter o secret, e o cliente via "não está disponível".
+
+**Pendente:**
+1. Abrir o link de uma barbearia pelo Instagram, num celular: deve aparecer a orientação, não o botão do Google. Só foi visto simulado.
+2. Dono: desativar no Google Cloud o secret que deu erro, se ainda estiver ativo (conferir antes que não é o em uso), e acompanhar o saldo da Comtele. Sem saldo, o SMS para e a tela volta a mandar pedir ajuda à barbearia.
+3. PR do `mysql2` (`pnpm.overrides` ou subir o `prisma`), se o dono der ok: destrava o CI de dependências.
+4. A migração `20261222120000_google_do_cliente` está em produção e no banco de teste; falta no banco de dev (`migrate deploy`).
+5. De 21/12, sem confirmação do dono: botão "Continuar como…" do painel sem o retângulo branco no escuro (#499) e o assunto novo do e-mail do código (#500).
+6. Se pedirem: "Google ligado" em Configurações › Perfil.
+7. Continuam valendo os passos de 21/12 (bloqueios), 18/12 (Relatórios, marco 3, PRs 2 a 4) e os pendentes de 17/12 e 16/12 abaixo.
+
+## RETOMAR AQUI (2026-12-21 noite — login com Google no painel, no ar) — histórico
 
 **Estado:**
 - **`main` = `76cce88f`** (#500). Nenhum PR nosso aberto; os do Dependabot (#469, #472, #492, #497) seguem sem olhar.

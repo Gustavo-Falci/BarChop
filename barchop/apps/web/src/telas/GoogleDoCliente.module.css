@@ -1,6 +1,6 @@
 /* O Google na página da barbearia (canvas "Cliente: entrar ao agendar",
    22/12). As cores do botão são as que o Google permite, clara e escura,
-   e não as da barbearia. */
+   e não as da barbearia; os cantos são os dos outros botões da página. */
 .bloco {
   display: grid;
   gap: var(--espaco-md);
@@ -18,7 +18,7 @@
   min-height: 48px;
   padding: 8px 12px;
   border: 1px solid var(--google-linha);
-  border-radius: var(--raio-md);
+  border-radius: var(--raio-botao, var(--raio-md));
   background: var(--google-fundo);
   color: var(--google-texto);
   font-family: Roboto, Arial, sans-serif;
@@ -57,7 +57,7 @@
   content: "";
   flex: 1;
   height: 1px;
-  background: var(--cor-line);
+  background: var(--cor-line-strong);
 }
 
 .nota {
@@ -69,8 +69,3 @@
   font-size: var(--texto-sm);
 }
 .nota b { color: var(--cor-ink); }
-
-/* No desktop, da largura das duas colunas do login (Entrar.module.css). */
-@media (min-width: 900px) {
-  .bloco { max-width: 656px; }
-}

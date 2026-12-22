@@ -391,80 +391,90 @@ export function Entrar() {
 
   if (modo === "google") {
     return (
-      <main className={estilos.pagina}>
-        <div className={estilos.cabecalho}>
-          <h1>Entrando com o Google</h1>
-          <p className={estilos.apoio}>Só um instante.</p>
+      <main className={`${estilos.pagina} ${estilos.duasColunas}`}>
+        <div className={estilos.lado}>
+          <div className={estilos.cabecalho}>
+            <h1>Entrando com o Google</h1>
+            <p className={estilos.apoio}>Só um instante.</p>
+          </div>
+          <Carregando compacto />
         </div>
-        <Carregando compacto />
       </main>
     );
   }
 
   if (modo === "entrar") {
     return (
-      <main className={estilos.pagina}>
-        {/* Sem o nome da barbearia no apoio (a prancha tinha): a barra
-            logo acima já diz de quem é a página, e o nome aqui custaria
-            mais uma busca do perfil só pra repetir. */}
-        {noAgendamento ? (
-          <Link href={noAgendamento.caminho} className={estilos.voltar}>
-            <IconeSeta width="16" height="16" className={estilos.setaDeVolta} />
-            Voltar ao agendamento
-          </Link>
-        ) : null}
-        <div className={estilos.cabecalho}>
-          <h1>Entrar</h1>
-          <p className={estilos.apoio}>
-            {noAgendamento
-              ? "Seu horário continua escolhido. Depois de entrar, é só confirmar."
-              : "Pra ver, remarcar e cancelar seus horários."}
-          </p>
+      <main className={`${estilos.pagina} ${estilos.duasColunas}`}>
+        <div className={estilos.lado}>
+          {/* Sem o nome da barbearia no apoio (a prancha tinha): a barra
+              logo acima já diz de quem é a página, e o nome aqui custaria
+              mais uma busca do perfil só pra repetir. */}
+          {noAgendamento ? (
+            <Link href={noAgendamento.caminho} className={estilos.voltar}>
+              <IconeSeta width="16" height="16" className={estilos.setaDeVolta} />
+              Voltar ao agendamento
+            </Link>
+          ) : null}
+          <div className={estilos.cabecalho}>
+            <h1>Entrar</h1>
+            <p className={estilos.apoio}>
+              {noAgendamento
+                ? "Seu horário continua escolhido. Depois de entrar, é só confirmar."
+                : "Pra ver, remarcar e cancelar seus horários."}
+            </p>
+          </div>
         </div>
 
-        <EntradaComGoogle slug={slug} query={query.toString()} />
+        <div className={`${estilos.principal} ${estilos.cartao}`}>
+          <EntradaComGoogle slug={slug} query={query.toString()} />
 
-        {/* <form> e não um <div> com onClick: sem ele o Enter não envia,
-            e o gerenciador de senhas do celular não reconhece o par
-            e-mail/senha pra preencher nem pra salvar — e este fluxo
-            chega por link de WhatsApp, quase sempre no celular. */}
-        <form
-          className={estilos.formulario}
-          noValidate
-          onSubmit={(evento) => {
-            evento.preventDefault();
-            void entrar();
-          }}
-        >
-          {campoEmail}
-          <Campo
-            rotulo="Senha"
-            type="password"
-            autoComplete="current-password"
-            maxLength={SENHA_MAX}
-            valor={senha}
-            onChange={(proximo) => {
-              setSenha(proximo);
-              setErroSenha(undefined);
+          {/* <form> e não um <div> com onClick: sem ele o Enter não envia,
+              e o gerenciador de senhas do celular não reconhece o par
+              e-mail/senha pra preencher nem pra salvar — e este fluxo
+              chega por link de WhatsApp, quase sempre no celular. */}
+          <form
+            className={estilos.formulario}
+            noValidate
+            onSubmit={(evento) => {
+              evento.preventDefault();
+              void entrar();
             }}
-            erro={erroSenha}
-          />
-          {/* Colado no campo da senha: é dela que a pessoa esqueceu. */}
-          <button type="button" className={estilos.esqueci} onClick={() => trocarModo("recuperar")}>
-            Esqueci minha senha
-          </button>
+          >
+            {campoEmail}
+            <Campo
+              rotulo="Senha"
+              type="password"
+              autoComplete="current-password"
+              maxLength={SENHA_MAX}
+              valor={senha}
+              onChange={(proximo) => {
+                setSenha(proximo);
+                setErroSenha(undefined);
+              }}
+              erro={erroSenha}
+            />
+            {/* Colado no campo da senha: é dela que a pessoa esqueceu. */}
+            <button
+              type="button"
+              className={estilos.esqueci}
+              onClick={() => trocarModo("recuperar")}
+            >
+              Esqueci minha senha
+            </button>
 
-          {aviso ? <Aviso>{aviso}</Aviso> : null}
+            {aviso ? <Aviso>{aviso}</Aviso> : null}
 
-          <Botao type="submit" carregando={enviando}>
-            Entrar
-          </Botao>
-        </form>
+            <Botao type="submit" carregando={enviando}>
+              Entrar
+            </Botao>
+          </form>
+        </div>
 
         {/* Criar conta à vista (06/11), separado do login por uma linha e
             em contorno: o Entrar continua sendo o botão cheio da tela. */}
-        <div className={estilos.outroCaminho}>
-          <p className={estilos.primeiraVez}>Primeira vez aqui?</p>
+        <div className={`${estilos.outroCaminho} ${estilos.embaixo}`}>
+          <h2 className={estilos.primeiraVez}>Primeira vez aqui?</h2>
           <p className={estilos.pergunta}>
             Crie sua conta com o telefone que você usa pra agendar. Os horários que já marcou com
             ele vêm junto.
@@ -472,9 +482,8 @@ export function Entrar() {
           <Botao variante="contorno" onClick={() => trocarModo("criar")}>
             Criar conta
           </Botao>
+          {semConta}
         </div>
-
-        {semConta}
       </main>
     );
   }
@@ -502,109 +511,113 @@ export function Entrar() {
   }
 
   return (
-    <main className={estilos.pagina}>
-      {/* No topo, como o voltar dos passos do agendamento: é o caminho
-          de volta, e não mais uma ação da tela. */}
-      <button type="button" className={estilos.voltar} onClick={() => trocarModo("entrar")}>
-        <IconeSeta width="16" height="16" className={estilos.setaDeVolta} />
-        Entrar com senha
-      </button>
+    <main className={`${estilos.pagina} ${estilos.duasColunas}`}>
+      <div className={estilos.lado}>
+        {/* No topo, como o voltar dos passos do agendamento: é o caminho
+            de volta, e não mais uma ação da tela. */}
+        <button type="button" className={estilos.voltar} onClick={() => trocarModo("entrar")}>
+          <IconeSeta width="16" height="16" className={estilos.setaDeVolta} />
+          Entrar com senha
+        </button>
 
-      <div className={estilos.cabecalho}>
-        <h1>Recuperar senha</h1>
-        <p className={estilos.apoio}>
-          {enviadoPara === null ? (
-            "Vamos mandar um código pro seu e-mail. Com ele você cria uma senha nova."
-          ) : (
-            <>
-              Enviamos um código pra <b>{enviadoPara}</b>. Ele vale 10 minutos.
-            </>
-          )}
-        </p>
+        <div className={estilos.cabecalho}>
+          <h1>Recuperar senha</h1>
+          <p className={estilos.apoio}>
+            {enviadoPara === null ? (
+              "Vamos mandar um código pro seu e-mail. Com ele você cria uma senha nova."
+            ) : (
+              <>
+                Enviamos um código pra <b>{enviadoPara}</b>. Ele vale 10 minutos.
+              </>
+            )}
+          </p>
+        </div>
       </div>
 
-      {enviadoPara === null ? (
-        <form
-          className={estilos.formulario}
-          noValidate
-          onSubmit={(evento) => {
-            evento.preventDefault();
-            void pedirCodigo();
-          }}
-        >
-          {campoEmail}
-
-          {aviso ? <Aviso>{aviso}</Aviso> : null}
-
-          <Botao type="submit" carregando={enviando}>
-            Mandar o código
-          </Botao>
-        </form>
-      ) : (
-        <form
-          className={estilos.formulario}
-          noValidate
-          onSubmit={(evento) => {
-            evento.preventDefault();
-            void definirSenha();
-          }}
-        >
-          {/* `one-time-code` faz o teclado do celular sugerir o código
-              que acabou de chegar; `numeric` abre o teclado de números. */}
-          <Campo
-            rotulo="Código"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
-            valor={codigo}
-            onChange={(proximo) => {
-              setCodigo(proximo);
-              setErroCodigo(undefined);
+      <div className={`${estilos.principal} ${estilos.cartao}`}>
+        {enviadoPara === null ? (
+          <form
+            className={estilos.formulario}
+            noValidate
+            onSubmit={(evento) => {
+              evento.preventDefault();
+              void pedirCodigo();
             }}
-            erro={erroCodigo}
-          />
-          <Campo
-            rotulo="Seu nome"
-            autoComplete="name"
-            maxLength={NOME_MAX}
-            valor={nome}
-            onChange={(proximo) => {
-              setNome(proximo);
-              setErroNome(undefined);
-            }}
-            apoio="Se você já tem cadastro aqui, mantemos o nome que está nele."
-            erro={erroNome}
-          />
-          {campoTelefone}
-          <Campo
-            rotulo="Nova senha"
-            type="password"
-            autoComplete="new-password"
-            maxLength={SENHA_MAX}
-            valor={novaSenha}
-            onChange={(proximo) => {
-              setNovaSenha(proximo);
-              setErroNovaSenha(undefined);
-            }}
-            erro={erroNovaSenha}
-          />
-
-          {aviso ? <Aviso>{aviso}</Aviso> : null}
-
-          <Botao type="submit" carregando={enviando}>
-            Salvar e entrar
-          </Botao>
-          <button
-            type="button"
-            className={estilos.link}
-            onClick={() => void pedirCodigo(enviadoPara)}
           >
-            Reenviar código
-          </button>
-        </form>
-      )}
+            {campoEmail}
 
-      <p className={estilos.semConta}>
+            {aviso ? <Aviso>{aviso}</Aviso> : null}
+
+            <Botao type="submit" carregando={enviando}>
+              Mandar o código
+            </Botao>
+          </form>
+        ) : (
+          <form
+            className={estilos.formulario}
+            noValidate
+            onSubmit={(evento) => {
+              evento.preventDefault();
+              void definirSenha();
+            }}
+          >
+            {/* `one-time-code` faz o teclado do celular sugerir o código
+                que acabou de chegar; `numeric` abre o teclado de números. */}
+            <Campo
+              rotulo="Código"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              valor={codigo}
+              onChange={(proximo) => {
+                setCodigo(proximo);
+                setErroCodigo(undefined);
+              }}
+              erro={erroCodigo}
+            />
+            <Campo
+              rotulo="Seu nome"
+              autoComplete="name"
+              maxLength={NOME_MAX}
+              valor={nome}
+              onChange={(proximo) => {
+                setNome(proximo);
+                setErroNome(undefined);
+              }}
+              apoio="Se você já tem cadastro aqui, mantemos o nome que está nele."
+              erro={erroNome}
+            />
+            {campoTelefone}
+            <Campo
+              rotulo="Nova senha"
+              type="password"
+              autoComplete="new-password"
+              maxLength={SENHA_MAX}
+              valor={novaSenha}
+              onChange={(proximo) => {
+                setNovaSenha(proximo);
+                setErroNovaSenha(undefined);
+              }}
+              erro={erroNovaSenha}
+            />
+
+            {aviso ? <Aviso>{aviso}</Aviso> : null}
+
+            <Botao type="submit" carregando={enviando}>
+              Salvar e entrar
+            </Botao>
+            <button
+              type="button"
+              className={estilos.link}
+              onClick={() => void pedirCodigo(enviadoPara)}
+            >
+              Reenviar código
+            </button>
+          </form>
+        )}
+      </div>
+
+      <p className={`${estilos.semConta} ${estilos.embaixo}`}>
         Ainda não tem conta?{" "}
         <button type="button" className={estilos.linkNoTexto} onClick={() => trocarModo("criar")}>
           Criar conta

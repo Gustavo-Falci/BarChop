@@ -364,7 +364,7 @@ export function CriarConta({
         titulo="Falta só o seu telefone"
         apoio="É por ele que a barbearia te reconhece."
       >
-        <div className={doGoogle.identidade}>
+        <div className={`${doGoogle.identidade} ${proprios.conta}`}>
           <span className={doGoogle.inicial} aria-hidden="true">
             {(google.nome ?? google.email)[0].toUpperCase()}
           </span>
@@ -378,7 +378,7 @@ export function CriarConta({
           </span>
         </div>
         <form
-          className={proprios.formulario}
+          className={estilos.formulario}
           noValidate
           onSubmit={(evento) => {
             evento.preventDefault();
@@ -450,7 +450,7 @@ export function CriarConta({
         }
       >
         <form
-          className={proprios.formulario}
+          className={estilos.formulario}
           noValidate
           onSubmit={(evento) => {
             evento.preventDefault();
@@ -512,7 +512,7 @@ export function CriarConta({
       <EntradaComGoogle slug={slug} query={query} />
 
       <form
-        className={proprios.formulario}
+        className={estilos.formulario}
         noValidate
         onSubmit={(evento) => {
           evento.preventDefault();
@@ -601,15 +601,17 @@ export function CriarConta({
 const ETAPAS = ["Seus dados", "Código", "Pronto"] as const;
 
 // A moldura das telas do Criar conta: no desktop, título, apoio e etapas
-// à esquerda, e o resto (formulário, horários, ações) à direita. No
-// celular, uma coluna na mesma ordem. Sem `passo`, as etapas somem: é o
-// desvio do telefone com histórico, fora do caminho de três passos.
+// à esquerda, e o resto (formulário, horários, ações) à direita, num
+// cartão. No celular, uma coluna na mesma ordem. Sem `passo`, as etapas
+// somem: é o desvio do telefone com histórico, fora do caminho de três
+// passos.
 function Moldura({
   passo,
   voltar,
   marca,
   titulo,
   apoio,
+  semCartao = false,
   children,
 }: {
   passo?: number;
@@ -617,11 +619,13 @@ function Moldura({
   marca?: ReactNode;
   titulo: string;
   apoio: ReactNode;
+  // A tela do fim mostra os próprios cartões: um dentro do outro, não.
+  semCartao?: boolean;
   children: ReactNode;
 }) {
   return (
-    <main className={`${estilos.pagina} ${proprios.duasColunas}`}>
-      <div className={proprios.lado}>
+    <main className={`${estilos.pagina} ${estilos.duasColunas}`}>
+      <div className={estilos.lado}>
         {voltar}
         {marca}
         <div className={estilos.cabecalho}>
@@ -642,7 +646,9 @@ function Moldura({
           </ol>
         )}
       </div>
-      <div className={proprios.principal}>{children}</div>
+      <div className={semCartao ? estilos.principal : `${estilos.principal} ${estilos.cartao}`}>
+        {children}
+      </div>
     </main>
   );
 }
@@ -752,7 +758,7 @@ function ConfirmarNumero({
       }
     >
       <form
-        className={proprios.formulario}
+        className={estilos.formulario}
         noValidate
         onSubmit={(evento) => {
           evento.preventDefault();
@@ -822,6 +828,7 @@ function ContaPronta({
 
   return (
     <Moldura
+      semCartao
       passo={2}
       marca={
         <span className={proprios.marca}>

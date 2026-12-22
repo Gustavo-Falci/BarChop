@@ -1,22 +1,6 @@
-/* Criar conta em duas colunas (11/12). O que é comum com o Entrar
-   (página, cabeçalho, voltar, links) continua em Entrar.module.css; aqui
-   só a moldura das quatro telas, as etapas e o formulário em coluna.
-
-   No celular, uma coluna: o lado (título e etapas) em cima, o formulário
-   embaixo. */
-.lado,
-.principal {
-  display: grid;
-  gap: var(--espaco-md);
-  align-content: start;
-}
-
-/* Os campos sempre um embaixo do outro: lado a lado, o texto de apoio de
-   cada um empurrava o rótulo pra uma altura diferente. */
-.formulario {
-  display: grid;
-  gap: var(--espaco-md);
-}
+/* O que é só do Criar conta: as etapas e as telas do fim. A moldura de
+   duas colunas, o formulário, o voltar e os links são os do Entrar
+   (Entrar.module.css). */
 
 /* As etapas: uma linha no celular, de cima pra baixo no desktop. O número
    vem do contador, fora do texto do item. */
@@ -101,14 +85,14 @@
 .falta h2 { margin: 0; font-size: var(--texto-sm); font-weight: 600; color: var(--cor-ink-soft); }
 .falta p { margin: 0; font-weight: 600; }
 
-/* 900px: o corte das larguras do fluxo (layout.module.css), o mesmo da
-   Confirmacao. Título e etapas à esquerda; o formulário à direita. */
+/* 900px: o corte das duas colunas (Entrar.module.css). */
 @media (min-width: 900px) {
-  .duasColunas {
-    max-width: var(--fluxo-largura);
-    grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
-    column-gap: var(--espaco-xxl);
-    align-items: start;
+  /* A conta Google já está dentro do cartão: sem a moldura dela. A classe
+     repetida ganha da original (painel/google) em qualquer ordem. */
+  .conta.conta {
+    padding: 0;
+    border: 0;
+    background: none;
   }
 
   .etapas {

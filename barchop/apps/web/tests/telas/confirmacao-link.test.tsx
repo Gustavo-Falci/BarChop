@@ -6,6 +6,7 @@ import { ProvedorDaApi } from "../../src/api/ProvedorDaApi";
 import { Confirmacao } from "../../src/telas/Confirmacao";
 import { gravarDadosDoCliente } from "../../src/fluxo/dadosDoCliente";
 import { sessaoDoCliente } from "../../src/sessao/armazenamento";
+import { confirmarSemEntrar } from "../ajudantes/confirmar-sem-entrar";
 import { navegacaoFalsa } from "../ajudantes/navegacao";
 
 // O link do horário (06/11): quem agenda sem conta e sem e-mail não
@@ -29,7 +30,7 @@ async function agendarSemConta(
 ) {
   gravarDadosDoCliente({ nome: "João", telefone: "(11) 99999-8888" });
   montar(falso);
-  await usuario.click(await screen.findByRole("button", { name: /confirmar agendamento/i }));
+  await confirmarSemEntrar(usuario);
   await screen.findByText(/agendamento confirmado/i);
   return falso;
 }

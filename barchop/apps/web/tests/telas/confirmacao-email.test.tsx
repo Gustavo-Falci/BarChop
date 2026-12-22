@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { criarApiClientFalso } from "@barchop/api-client";
 import { ProvedorDaApi } from "../../src/api/ProvedorDaApi";
 import { Confirmacao } from "../../src/telas/Confirmacao";
+import { confirmarSemEntrar } from "../ajudantes/confirmar-sem-entrar";
 import { navegacaoFalsa } from "../ajudantes/navegacao";
 
 // O e-mail na confirmação é opcional e só serve ao lembrete deste
@@ -46,7 +47,7 @@ describe("e-mail pro lembrete na confirmação", () => {
     await userEvent.type(await screen.findByLabelText(/nome/i), "Maria");
     await userEvent.type(screen.getByLabelText(/telefone/i), "11977776666");
     await userEvent.type(screen.getByLabelText(/e-mail/i), "  maria@exemplo.com ");
-    await userEvent.click(await botaoConfirmar());
+    await confirmarSemEntrar();
 
     await screen.findByText(/agendamento confirmado/i);
     expect(agendar.mock.calls[0]![1].cliente).toEqual({

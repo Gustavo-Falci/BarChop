@@ -67,6 +67,31 @@
 /* A marca do "Conta criada", do tamanho dela, e não esticada na coluna. */
 .marca { justify-self: start; }
 
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cor-ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.link:focus-visible { outline: 3px solid var(--cor-foco); outline-offset: 2px; border-radius: var(--raio-sm); }
+
+/* O horário escolhido antes de criar a conta, que ainda não foi marcado. */
+.falta {
+  display: grid;
+  gap: var(--espaco-xs);
+  padding: var(--espaco-md);
+  border: var(--borda-padrao) solid var(--cartao-borda, var(--cor-line-strong));
+  border-radius: var(--raio-cartao, var(--raio-md));
+  background: var(--cor-surface);
+}
+.falta h2 { margin: 0; font-size: var(--texto-sm); font-weight: 600; color: var(--cor-ink-soft); }
+.falta p { margin: 0; font-weight: 600; }
+
 /* 900px: o corte das larguras do fluxo (layout.module.css), o mesmo da
    Confirmacao. Título e etapas à esquerda; o formulário à direita. */
 @media (min-width: 900px) {

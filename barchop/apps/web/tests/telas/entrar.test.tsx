@@ -163,7 +163,7 @@ describe("entrar", () => {
 
     await waitFor(() =>
       expect(navegacaoFalsa.push).toHaveBeenCalledWith(
-        "/gr-barber/agendar/confirmar?servicos=s1&data=2026-09-10&hora=09%3A00"
+        "/gr-barber/agendar/confirmar?servicos=s1&data=2026-09-10&hora=09%3A00&aviso=entrou"
       )
     );
   });
@@ -235,7 +235,7 @@ describe("entrar", () => {
     );
   });
 
-  it("vindo do agendamento, o sem conta volta pro passo com o que foi escolhido", () => {
+  it("vindo do agendamento, diz que o horário continua escolhido e volta pro passo com o que foi escolhido", () => {
     // Mandar pro passo 1 jogaria fora serviços, data e hora.
     navegacaoFalsa.redefinir({
       query: { voltar: "confirmar", servicos: "s1", data: "2026-09-10", hora: "09:00" },
@@ -243,10 +243,11 @@ describe("entrar", () => {
     montar();
 
     expect(screen.queryByRole("link", { name: "escolha um horário" })).toBeNull();
-    expect(screen.getByRole("link", { name: "voltar ao agendamento" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Voltar ao agendamento" })).toHaveAttribute(
       "href",
       "/gr-barber/agendar/confirmar?servicos=s1&data=2026-09-10&hora=09%3A00"
     );
+    expect(screen.getByText(/seu horário continua escolhido/i)).toBeInTheDocument();
   });
 
   it("no remarcar não diz que dispensa conta", () => {

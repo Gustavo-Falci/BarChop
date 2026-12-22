@@ -67,8 +67,19 @@ export function Entrar() {
   const voltar = passoDoVoltar(query.get("voltar"));
   const escolhas = lerEscolhas(query);
   const volta = voltaDoPagamento(query);
+  // No meio de um agendamento (22/12): o horário ainda não foi marcado.
+  // Quem entra volta com o recado de que falta confirmar; quem desiste
+  // volta sem ele. No remarcar não há volta sem conta.
+  const noAgendamento =
+    voltar === "confirmar" && !escolhas.remarcar
+      ? {
+          caminho: noHost(caminhoDoPasso(slug, voltar, { ...escolhas, aviso: undefined })),
+          data: escolhas.data,
+          hora: escolhas.hora,
+        }
+      : null;
   const destino = voltar
-    ? noHost(caminhoDoPasso(slug, voltar, escolhas))
+    ? noHost(caminhoDoPasso(slug, voltar, noAgendamento ? { ...escolhas, aviso: "entrou" } : escolhas))
     : query.get("voltar") === "planos"
       ? noHost(caminhoDosPlanos(slug, planoDaQuery(query.get("plano"))))
       : volta
@@ -286,7 +297,8 @@ export function Entrar() {
   // passo do agendamento, o link volta pra ele com tudo o que já foi
   // escolhido; mandar pro passo 1 jogaria isso fora. No remarcar não
   // aparece: remarcar é do cliente que tem conta, e a frase seria falsa.
-  const semConta = escolhas.remarcar ? null : (
+  // No meio do agendamento quem diz isso é o topo da tela.
+  const semConta = escolhas.remarcar || noAgendamento ? null : (
     <p className={estilos.semConta}>
       Pra agendar não precisa de conta:{" "}
       {voltar ? (
@@ -306,9 +318,19 @@ export function Entrar() {
         {/* Sem o nome da barbearia no apoio (a prancha tinha): a barra
             logo acima já diz de quem é a página, e o nome aqui custaria
             mais uma busca do perfil só pra repetir. */}
+        {noAgendamento ? (
+          <Link href={noAgendamento.caminho} className={estilos.voltar}>
+            <IconeSeta width="16" height="16" className={estilos.setaDeVolta} />
+            Voltar ao agendamento
+          </Link>
+        ) : null}
         <div className={estilos.cabecalho}>
           <h1>Entrar</h1>
-          <p className={estilos.apoio}>Pra ver, remarcar e cancelar seus horários.</p>
+          <p className={estilos.apoio}>
+            {noAgendamento
+              ? "Seu horário continua escolhido. Depois de entrar, é só confirmar."
+              : "Pra ver, remarcar e cancelar seus horários."}
+          </p>
         </div>
 
         {/* <form> e não um <div> com onClick: sem ele o Enter não envia,
@@ -367,7 +389,14 @@ export function Entrar() {
   }
 
   if (modo === "criar") {
-    return <CriarConta slug={slug} destino={destino} aoEntrar={() => trocarModo("entrar")} />;
+    return (
+      <CriarConta
+        slug={slug}
+        destino={destino}
+        noAgendamento={noAgendamento}
+        aoEntrar={() => trocarModo("entrar")}
+      />
+    );
   }
 
   return (

@@ -6,6 +6,7 @@ import { ProvedorDaApi } from "../../src/api/ProvedorDaApi";
 import { Confirmacao } from "../../src/telas/Confirmacao";
 import { gravarDadosDoCliente, lerDadosDoCliente } from "../../src/fluxo/dadosDoCliente";
 import { sessaoDoCliente } from "../../src/sessao/armazenamento";
+import { confirmarSemEntrar } from "../ajudantes/confirmar-sem-entrar";
 import { navegacaoFalsa } from "../ajudantes/navegacao";
 
 // Oito da manhã do dia 10 — antes das 09:00 que o `beforeEach` escolhe
@@ -109,7 +110,7 @@ describe("confirmação", () => {
 
       await userEvent.type(await screen.findByLabelText(/nome/i), "  João Silva ");
       await userEvent.type(screen.getByLabelText(/telefone/i), "11999998888");
-      await userEvent.click(await botaoConfirmar());
+      await confirmarSemEntrar();
 
       await screen.findByText(/agendamento confirmado/i);
       expect(agendar.mock.calls[0][1].cliente).toEqual({
@@ -129,6 +130,7 @@ describe("confirmação", () => {
 
       await userEvent.type(await screen.findByLabelText(/nome/i), "João");
       await userEvent.type(screen.getByLabelText(/telefone/i), "11999998888{Enter}");
+      await userEvent.click(await screen.findByRole("button", { name: "Continuar sem entrar" }));
 
       await screen.findByText(/agendamento confirmado/i);
       expect(falso.estado.agendamentos).toHaveLength(1);
@@ -269,7 +271,7 @@ describe("confirmação", () => {
     async function confirmarComRascunho(falso = criarApiClientFalso()) {
       gravarDadosDoCliente({ nome: "João", telefone: "(11) 99999-8888" });
       montar(falso);
-      await userEvent.click(await botaoConfirmar());
+      await confirmarSemEntrar();
       await screen.findByText(/agendamento confirmado/i);
       return falso;
     }
@@ -342,7 +344,7 @@ describe("confirmação", () => {
     });
 
     montar(falso);
-    await userEvent.click(await botaoConfirmar());
+    await confirmarSemEntrar();
 
     await waitFor(() =>
       // O aviso vai na URL, não em estado local: a outra tela monta do
@@ -460,7 +462,7 @@ describe("confirmação", () => {
     await userEvent.type(await screen.findByLabelText(/nome/i), "João");
     await userEvent.type(screen.getByLabelText(/telefone/i), "11999998888");
 
-    await userEvent.click(screen.getByRole("button", { name: /confirmar/i }));
+    await confirmarSemEntrar();
 
     await waitFor(() =>
       expect(screen.getByText(/agendamento confirmado/i)).toBeInTheDocument()

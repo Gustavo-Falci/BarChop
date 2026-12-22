@@ -11,6 +11,7 @@ import { Confirmacao } from "../../src/telas/Confirmacao";
 import { EscolhaDaData } from "../../src/telas/EscolhaDaData";
 import { EscolhaDoProfissional } from "../../src/telas/EscolhaDoProfissional";
 import { MinhaConta } from "../../src/telas/MinhaConta";
+import { confirmarSemEntrar } from "../ajudantes/confirmar-sem-entrar";
 import { navegacaoFalsa } from "../ajudantes/navegacao";
 
 // Onda 1, C2: o cliente escolhe com quem — ou "qualquer um" — entre os
@@ -195,7 +196,7 @@ describe("a confirmação com o profissional", () => {
     montar(<Confirmacao agora={MANHA} />, falso);
 
     expect(await screen.findByText(/com ana/i)).toBeInTheDocument();
-    await userEvent.click(await screen.findByRole("button", { name: /confirmar agendamento/i }));
+    await confirmarSemEntrar();
 
     await waitFor(() =>
       // O terceiro argumento é da SEC-001: sem cliente logado, o horário
@@ -215,7 +216,7 @@ describe("a confirmação com o profissional", () => {
     montar(<Confirmacao agora={MANHA} />, falso);
 
     expect(await screen.findByText(/com quem estiver livre/i)).toBeInTheDocument();
-    await userEvent.click(await screen.findByRole("button", { name: /confirmar agendamento/i }));
+    await confirmarSemEntrar();
 
     await waitFor(() => expect(agendar).toHaveBeenCalled());
     expect(agendar.mock.calls[0][1].barbeiroId).toBeUndefined();
@@ -236,7 +237,7 @@ describe("a confirmação com o profissional", () => {
     });
     montar(<Confirmacao agora={MANHA} />, falso);
 
-    await userEvent.click(await screen.findByRole("button", { name: /confirmar agendamento/i }));
+    await confirmarSemEntrar();
 
     await waitFor(() =>
       expect(navegacaoFalsa.push).toHaveBeenCalledWith(

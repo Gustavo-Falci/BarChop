@@ -19,6 +19,7 @@ import {
   SENHA_MIN,
   TELEFONE_MAX,
 } from "../fluxo/contaDoCliente";
+import { lerDadosDoCliente } from "../fluxo/dadosDoCliente";
 import { lerCadastroDoAgendamento, limparHorarioConfirmado } from "../fluxo/horarioConfirmado";
 import { formatarDataComSemana } from "../formato/datas";
 import { IconeSeta } from "../painel/icones";
@@ -53,23 +54,37 @@ interface Pedido {
   senha: string;
 }
 
+// Vindo do convite da confirmação (22/12), o horário ainda não foi
+// marcado: o formulário traz o rascunho de lá, e toda saída leva de
+// volta pro agendamento.
+export interface AgendamentoEmAndamento {
+  caminho: string;
+  data?: string;
+  hora?: string;
+}
+
 export function CriarConta({
   slug,
   destino,
+  noAgendamento = null,
   aoEntrar,
 }: {
   slug: string;
+  noAgendamento?: AgendamentoEmAndamento | null;
   // Pra onde o "Ver meus horários" leva: o mesmo destino do Entrar.
   destino: string;
   aoEntrar: () => void;
 }) {
   const api = useApi();
-  const [doAgendamento] = useState(() => lerCadastroDoAgendamento(slug));
+  // Um horário confirmado antes, na mesma aba, não é o que está em
+  // andamento agora: os dois nunca se misturam.
+  const [doAgendamento] = useState(() => (noAgendamento ? null : lerCadastroDoAgendamento(slug)));
+  const [inicial] = useState(() => (noAgendamento ? lerDadosDoCliente() : doAgendamento));
 
   const [etapa, setEtapa] = useState<Etapa>("dados");
-  const [nome, setNome] = useState(doAgendamento?.nome ?? "");
-  const [telefone, setTelefone] = useState(doAgendamento?.telefone ?? "");
-  const [email, setEmail] = useState(doAgendamento?.email ?? "");
+  const [nome, setNome] = useState(inicial?.nome ?? "");
+  const [telefone, setTelefone] = useState(inicial?.telefone ?? "");
+  const [email, setEmail] = useState(inicial?.email ?? "");
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [codigo, setCodigo] = useState("");
   const [senha, setSenha] = useState("");
@@ -198,7 +213,7 @@ export function CriarConta({
   }
 
   if (etapa === "pronta") {
-    return <ContaPronta destino={destino} />;
+    return <ContaPronta destino={destino} noAgendamento={noAgendamento} />;
   }
 
   if (etapa === "historico" && pedido) {
@@ -206,6 +221,8 @@ export function CriarConta({
       <TelefoneComHistorico
         slug={slug}
         pedido={pedido}
+        noAgendamento={noAgendamento}
+        aoEntrar={aoEntrar}
         aoTrocarTelefone={() => {
           limparErros();
           setEtapa("dados");
@@ -444,7 +461,13 @@ const MARCADO = new Set(["pendente", "confirmado"]);
 // (telefone novo, cadastro sem horário marcado), carregando ou com a
 // lista falhando, só a confirmação: a sessão já está gravada, e o botão
 // leva pra Minha conta, que mostra o erro se houver.
-function ContaPronta({ destino }: { destino: string }) {
+function ContaPronta({
+  destino,
+  noAgendamento,
+}: {
+  destino: string;
+  noAgendamento: AgendamentoEmAndamento | null;
+}) {
   const api = useApi();
   const { dados } = useRequisicao(() => api.cliente.meusAgendamentos(), []);
   const marcados = (dados ?? [])
@@ -482,7 +505,18 @@ function ContaPronta({ destino }: { destino: string }) {
         </ul>
       ) : null}
 
-      <BotaoLink href={destino}>Ver meus horários</BotaoLink>
+      {noAgendamento?.data && noAgendamento.hora ? (
+        <section className={proprios.falta} aria-labelledby="falta-confirmar">
+          <h2 id="falta-confirmar">Falta confirmar este horário</h2>
+          <p>
+            {noAgendamento.hora} · {formatarDataComSemana(noAgendamento.data)}
+          </p>
+        </section>
+      ) : null}
+
+      <BotaoLink href={destino}>
+        {noAgendamento ? "Voltar e confirmar" : "Ver meus horários"}
+      </BotaoLink>
     </Moldura>
   );
 }
@@ -494,10 +528,14 @@ function ContaPronta({ destino }: { destino: string }) {
 function TelefoneComHistorico({
   slug,
   pedido,
+  noAgendamento,
+  aoEntrar,
   aoTrocarTelefone,
 }: {
   slug: string;
   pedido: Pedido;
+  noAgendamento: AgendamentoEmAndamento | null;
+  aoEntrar: () => void;
   aoTrocarTelefone: () => void;
 }) {
   const api = useApi();
@@ -547,9 +585,29 @@ function TelefoneComHistorico({
         <Botao variante="fantasma" onClick={aoTrocarTelefone}>
           Usar outro telefone
         </Botao>
+        {noAgendamento ? (
+          <BotaoLink href={noAgendamento.caminho} variante="contorno">
+            Voltar ao agendamento
+          </BotaoLink>
+        ) : null}
       </div>
 
-      <p className={estilos.semConta}>Seus horários continuam marcados. Pra agendar não precisa de conta.</p>
+      {/* A API não diz se o número já tem senha (de propósito), e com
+          senha o agendar sem entrar é recusado: sem este caminho, a
+          pessoa ficaria indo e voltando entre as duas telas. */}
+      {noAgendamento ? (
+        <p className={estilos.semConta}>
+          Já criou conta com esse número?{" "}
+          <button type="button" className={proprios.link} onClick={aoEntrar}>
+            Entre com o e-mail dela
+          </button>
+          . Se não, volte e confirme sem entrar.
+        </p>
+      ) : (
+        <p className={estilos.semConta}>
+          Seus horários continuam marcados. Pra agendar não precisa de conta.
+        </p>
+      )}
     </Moldura>
   );
 }

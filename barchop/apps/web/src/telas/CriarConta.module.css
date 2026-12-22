@@ -80,6 +80,15 @@
 }
 .link:focus-visible { outline: 3px solid var(--cor-foco); outline-offset: 2px; border-radius: var(--raio-sm); }
 
+/* As duas saídas de quem não recebeu o SMS, lado a lado quando cabem. */
+.outrasSaidas {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--espaco-lg);
+  padding-top: var(--espaco-md);
+  border-top: var(--borda-padrao) solid var(--cor-line);
+}
+
 /* O horário escolhido antes de criar a conta, que ainda não foi marcado. */
 .falta {
   display: grid;

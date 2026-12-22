@@ -334,6 +334,16 @@ describe("política de privacidade", () => {
     expect(screen.getByRole("region", { name: "Dados fora do Brasil" })).toHaveTextContent(/Google/);
   });
 
+  // O SMS que confirma o número ao criar conta (12/2026, ADR-0014).
+  it("SMS: o uso e quem envia; o rascunho do agendamento guarda também o e-mail", () => {
+    render(<Privacidade />);
+    expect(screen.getByRole("region", { name: "Para que usamos" })).toHaveTextContent(/SMS com um código/);
+    expect(screen.getByRole("region", { name: "Quem nos ajuda a operar" })).toHaveTextContent(/Comtele/);
+    expect(
+      screen.getByRole("region", { name: "Cookies e o que fica no seu navegador" })
+    ).toHaveTextContent(/o nome, o telefone e o e-mail digitados/);
+  });
+
   // Login com Google do painel (12/2026): o Google passa o nome e o e-mail,
   // e o BarChop guarda o identificador da conta.
   it("login com Google: o que vem do Google, quem ajuda e o que sai do Brasil", () => {

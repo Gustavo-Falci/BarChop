@@ -89,6 +89,10 @@ export function Privacidade() {
             equipe, o aviso de que os dados de acesso mudaram, o aviso de agenda cheia para a barbearia e os avisos
             da assinatura.
           </li>
+          <li>
+            Enviar um SMS com um código a quem cria a conta na página da barbearia com um telefone que já tem cadastro
+            nela, para confirmar que o número é da pessoa antes de juntar o histórico.
+          </li>
           <li>Cobrar a assinatura dos planos pagos e avisar o dono sobre ela.</li>
           <li>
             Fazer os planos que a barbearia vende funcionarem: criar e cancelar a cobrança na conta de quem vende,
@@ -136,6 +140,9 @@ export function Privacidade() {
           <li>
             Resend: envio dos e-mails (código de verificação, lembretes, avisos e o link de cada mensalidade dos planos
             pela InfinitePay).
+          </li>
+          <li>
+            Comtele: envio do SMS com o código que confirma o telefone. Ela recebe o número e o texto da mensagem.
           </li>
           <li>Stripe: cobrança da assinatura do BarChop e os dados do cartão de quem assina um plano pago do BarChop.</li>
           <li>Oracle Cloud: hospedagem do sistema, do banco de dados, das fotos e das cópias de segurança.</li>
@@ -187,8 +194,8 @@ export function Privacidade() {
         </p>
         <p>
           No próprio navegador ficam preferências e rascunhos que não saem do seu aparelho: o tema claro ou escuro,
-          a vista da agenda, as novidades já vistas, uma marca de que há sessão e, durante o agendamento, o nome e o
-          telefone digitados, apagados quando o horário é marcado.
+          a vista da agenda, as novidades já vistas, uma marca de que há sessão e, durante o agendamento, o nome, o
+          telefone e o e-mail digitados, apagados quando o horário é marcado.
         </p>
         <p>
           A contagem de visitas da página inicial soma um ao total do dia, uma vez por visita, e não identifica

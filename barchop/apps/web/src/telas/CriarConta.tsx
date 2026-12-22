@@ -34,8 +34,9 @@ import estilos from "./Entrar.module.css";
 //
 // Etapas: os dados (nome, telefone, e-mail, senha e a confirmação dela)
 // → o código que chegou no e-mail → pronta (a conta, com os horários que a API juntou)
-// ou histórico (o telefone tem cadastro que a API não junta sozinha:
-// quem junta é a barbearia).
+// ou sms (o telefone já tem cadastro sem conta: um código no celular
+// prova que é da pessoa, ADR-0014), ou histórico (o SMS não resolve: quem
+// junta é a barbearia), ou comConta (o número já é de uma conta).
 //
 // Duas colunas no desktop (11/12): título e etapas à esquerda, o
 // formulário à direita, os campos um embaixo do outro.
@@ -43,7 +44,7 @@ import estilos from "./Entrar.module.css";
 // Vindo do "Criar conta" da tela de sucesso, o formulário chega
 // preenchido com o que a pessoa digitou ao agendar, e o token daquele
 // agendamento vai junto pra API juntar o cadastro que nasceu nele.
-type Etapa = "dados" | "codigo" | "pronta" | "historico";
+type Etapa = "dados" | "codigo" | "sms" | "pronta" | "historico" | "comConta";
 
 // O que foi pedido na etapa dos dados, já conferido: é o que vai pra API
 // na etapa do código, mesmo que a pessoa volte e mexa nos campos.
@@ -86,6 +87,8 @@ export function CriarConta({
   const [telefone, setTelefone] = useState(inicial?.telefone ?? "");
   const [email, setEmail] = useState(inicial?.email ?? "");
   const [pedido, setPedido] = useState<Pedido | null>(null);
+  // O e-mail provado, à espera do código do SMS.
+  const [prova, setProva] = useState("");
   const [codigo, setCodigo] = useState("");
   const [senha, setSenha] = useState("");
   const [confirmacao, setConfirmacao] = useState("");
@@ -177,8 +180,9 @@ export function CriarConta({
 
     setEnviando(true);
     let sessao: SessaoCliente | undefined;
+    let aConfirmar: string | undefined;
     try {
-      sessao = await api.publico.definirSenhaDoCliente(slug, {
+      const resposta = await api.publico.definirSenhaDoCliente(slug, {
         email: pedido.email,
         telefone: pedido.telefone,
         nome: pedido.nome,
@@ -190,30 +194,101 @@ export function CriarConta({
           ? { tokenDaConta: doAgendamento.tokenDaConta }
           : {}),
       });
+      if ("telefoneAConfirmar" in resposta) aConfirmar = resposta.prova;
+      else sessao = resposta;
     } catch (causa) {
       const erro = causa as ErroDaApi;
       if (erro.codigo === "codigo_invalido") {
         setErroCodigo("Código inválido ou vencido. Confira ou peça outro.");
       } else if (erro.codigo === "telefone_ja_cadastrado") {
         setEtapa("historico");
+      } else if (erro.codigo === "telefone_com_conta") {
+        setEtapa("comConta");
       } else if (erro.codigo === "tentativas_excedidas") {
         setAviso(mensagemDoLimite(erro));
       } else {
         setAviso(erro.mensagem || "Não foi possível criar a conta agora.");
       }
     }
+    if (aConfirmar) await mandarPrimeiroSms(aConfirmar);
     setEnviando(false);
-    if (sessao) {
-      sessaoDoCliente(slug).gravar(sessao.token);
-      // Com a conta, o cartão do link na tela de sucesso perdeu a razão
-      // de existir: o horário está na Minha conta.
-      limparHorarioConfirmado();
-      setEtapa("pronta");
+    if (sessao) concluir(sessao);
+  }
+
+  function concluir(sessao: SessaoCliente) {
+    sessaoDoCliente(slug).gravar(sessao.token);
+    // Com a conta, o cartão do link na tela de sucesso perdeu a razão
+    // de existir: o horário está na Minha conta.
+    limparHorarioConfirmado();
+    setEtapa("pronta");
+  }
+
+  async function mandarPrimeiroSms(novaProva: string) {
+    setProva(novaProva);
+    try {
+      await api.publico.pedirSmsDoCadastro(slug, novaProva);
+      setEtapa("sms");
+    } catch (causa) {
+      const erro = causa as ErroDaApi;
+      // No limite do número, um SMS de antes pode ainda valer: a tela do
+      // código abre, com a espera. No resto, a saída é a barbearia.
+      if (erro.codigo === "tentativas_excedidas") {
+        setAviso(mensagemDoLimite(erro));
+        setEtapa("sms");
+      } else {
+        setEtapa(erro.codigo === "telefone_com_conta" ? "comConta" : "historico");
+      }
     }
   }
 
   if (etapa === "pronta") {
     return <ContaPronta destino={destino} noAgendamento={noAgendamento} />;
+  }
+
+  if (etapa === "sms" && pedido) {
+    return (
+      <ConfirmarNumero
+        slug={slug}
+        pedido={pedido}
+        prova={prova}
+        avisoInicial={aviso}
+        aoConfirmar={concluir}
+        aoCorrigir={(porque) => {
+          limparErros();
+          setAviso(porque);
+          setEtapa("dados");
+        }}
+        aoPedirAjuda={() => setEtapa("historico")}
+        aoTerConta={() => setEtapa("comConta")}
+      />
+    );
+  }
+
+  if (etapa === "comConta" && pedido) {
+    return (
+      <Moldura
+        titulo="Esse número já tem conta aqui"
+        apoio={
+          <>
+            Pra usar o <b className={estilos.semQuebra}>{pedido.telefone}</b>, entre com o e-mail e a
+            senha dessa conta.
+          </>
+        }
+      >
+        <div className={estilos.acoes}>
+          <Botao onClick={aoEntrar}>Entrar na minha conta</Botao>
+          <Botao
+            variante="fantasma"
+            onClick={() => {
+              limparErros();
+              setEtapa("dados");
+            }}
+          >
+            Usar outro telefone
+          </Botao>
+        </div>
+      </Moldura>
+    );
   }
 
   if (etapa === "historico" && pedido) {
@@ -448,6 +523,156 @@ function Moldura({
       </div>
       <div className={proprios.principal}>{children}</div>
     </main>
+  );
+}
+
+// O código do SMS. Sem sessão nem dado do cadastro até aqui: só quem lê o
+// celular prova que o histórico é dele.
+function ConfirmarNumero({
+  slug,
+  pedido,
+  prova,
+  avisoInicial,
+  aoConfirmar,
+  aoCorrigir,
+  aoPedirAjuda,
+  aoTerConta,
+}: {
+  slug: string;
+  pedido: Pedido;
+  prova: string;
+  avisoInicial?: string;
+  aoConfirmar: (sessao: SessaoCliente) => void;
+  aoCorrigir: (porque?: string) => void;
+  aoPedirAjuda: () => void;
+  aoTerConta: () => void;
+}) {
+  const api = useApi();
+  const [codigo, setCodigo] = useState("");
+  const [erroCodigo, setErroCodigo] = useState<string | undefined>();
+  const [aviso, setAviso] = useState(avisoInicial);
+  const [reenviado, setReenviado] = useState(false);
+  const [ocupado, setOcupado] = useState<"confirmando" | "reenviando" | null>(null);
+
+  function tratar(erro: ErroDaApi) {
+    if (erro.codigo === "codigo_invalido") {
+      setErroCodigo("Código inválido ou vencido. Confira ou peça outro.");
+    } else if (erro.codigo === "tentativas_excedidas") {
+      setAviso(mensagemDoLimite(erro));
+    } else if (erro.codigo === "prova_vencida") {
+      aoCorrigir(erro.mensagem || "A confirmação venceu. Comece de novo.");
+    } else if (erro.codigo === "telefone_com_conta") {
+      aoTerConta();
+    } else if (erro.codigo === "sms_indisponivel" || erro.codigo === "telefone_ja_cadastrado") {
+      aoPedirAjuda();
+    } else {
+      setAviso(erro.mensagem || "Não foi possível confirmar agora. Tente de novo.");
+    }
+  }
+
+  function limpar() {
+    setAviso(undefined);
+    setErroCodigo(undefined);
+    setReenviado(false);
+  }
+
+  async function confirmar() {
+    if (ocupado) return;
+    limpar();
+    const codigoLimpo = codigo.replace(/\D/g, "");
+    if (codigoLimpo.length !== 6) {
+      setErroCodigo("O código tem 6 dígitos");
+      return;
+    }
+    setOcupado("confirmando");
+    let sessao: SessaoCliente | undefined;
+    try {
+      sessao = await api.publico.confirmarTelefoneDoCadastro(slug, {
+        prova,
+        codigo: codigoLimpo,
+        senha: pedido.senha,
+      });
+    } catch (causa) {
+      tratar(causa as ErroDaApi);
+    }
+    setOcupado(null);
+    if (sessao) aoConfirmar(sessao);
+  }
+
+  async function reenviar() {
+    // Cada toque custa um SMS.
+    if (ocupado) return;
+    limpar();
+    setOcupado("reenviando");
+    try {
+      await api.publico.pedirSmsDoCadastro(slug, prova);
+      setReenviado(true);
+    } catch (causa) {
+      tratar(causa as ErroDaApi);
+    }
+    setOcupado(null);
+  }
+
+  return (
+    <Moldura
+      passo={1}
+      voltar={
+        <button type="button" className={estilos.voltar} onClick={() => aoCorrigir()}>
+          <IconeSeta width="16" height="16" className={estilos.setaDeVolta} />
+          Corrigir o número
+        </button>
+      }
+      titulo="Confirme seu número"
+      apoio={
+        <>
+          Esse número já tem histórico aqui. Enviamos um SMS com um código pra{" "}
+          <b className={estilos.semQuebra}>{pedido.telefone}</b>. Vale 10 minutos.
+        </>
+      }
+    >
+      <form
+        className={proprios.formulario}
+        noValidate
+        onSubmit={(evento) => {
+          evento.preventDefault();
+          void confirmar();
+        }}
+      >
+        <Campo
+          rotulo="Código do SMS"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          valor={codigo}
+          onChange={(proximo) => {
+            setCodigo(proximo);
+            setErroCodigo(undefined);
+          }}
+          erro={erroCodigo}
+        />
+
+        {aviso ? <Aviso>{aviso}</Aviso> : null}
+        {reenviado ? <Aviso tom="sucesso">Mandamos outro código.</Aviso> : null}
+
+        <Botao type="submit" carregando={ocupado === "confirmando"}>
+          Confirmar número
+        </Botao>
+      </form>
+
+      <div className={proprios.outrasSaidas}>
+        <button
+          type="button"
+          className={estilos.link}
+          disabled={ocupado !== null}
+          onClick={() => void reenviar()}
+        >
+          Mandar outro SMS
+        </button>
+        <button type="button" className={estilos.link} onClick={aoPedirAjuda}>
+          Pedir ajuda à barbearia
+        </button>
+      </div>
+    </Moldura>
   );
 }
 

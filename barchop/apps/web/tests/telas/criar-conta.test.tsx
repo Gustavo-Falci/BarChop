@@ -1,8 +1,9 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CODIGO_DO_CLIENTE_FALSO,
+  CODIGO_DO_SMS_FALSO,
   criarApiClientFalso,
   ErroDaApi,
   type DefinicaoDeSenhaDoCliente,
@@ -362,6 +363,112 @@ describe("criar conta", () => {
 
     const ligar = await screen.findByRole("link", { name: "Ligar pra barbearia" });
     expect(ligar).toHaveAttribute("href", "tel:1133334444");
+  });
+
+  // O número já tem cadastro sem conta: o SMS prova que é da pessoa
+  // (22/12, ADR-0014).
+  describe("confirmar o número por SMS", () => {
+    async function chegarNoSms(falso = criarApiClientFalso({ telefonesPorSms: ["11988887777"] })) {
+      const pedirSms = vi.spyOn(falso.publico, "pedirSmsDoCadastro");
+      const confirmar = vi.spyOn(falso.publico, "confirmarTelefoneDoCadastro");
+      montar(falso);
+      await userEvent.click(screen.getByRole("button", { name: "Criar conta" }));
+      await preencherDados();
+      await userEvent.click(screen.getByRole("button", { name: "Mandar o código" }));
+      await confirmarCodigo();
+      return { falso, pedirSms, confirmar };
+    }
+
+    const tela = () => screen.findByRole("heading", { level: 1, name: "Confirme seu número" });
+
+    async function digitar(codigo: string) {
+      await userEvent.type(screen.getByLabelText("Código do SMS"), codigo);
+      await userEvent.click(screen.getByRole("button", { name: "Confirmar número" }));
+    }
+
+    it("manda o SMS sozinho, e o código cria a conta", async () => {
+      const { pedirSms, confirmar } = await chegarNoSms();
+      await tela();
+      expect(pedirSms).toHaveBeenCalledExactlyOnceWith("gr-barber", "prova-11988887777");
+      expect(screen.getByText("(11) 98888-7777")).toBeInTheDocument();
+      // Ainda não é conta: nada de sessão antes do número provado.
+      expect(sessaoDoCliente("gr-barber").ler()).toBeNull();
+
+      await digitar(CODIGO_DO_SMS_FALSO);
+
+      await screen.findByRole("heading", { level: 1, name: "Conta criada" });
+      expect(confirmar).toHaveBeenCalledWith("gr-barber", {
+        prova: "prova-11988887777",
+        codigo: CODIGO_DO_SMS_FALSO,
+        senha: "segredo123",
+      });
+      expect(sessaoDoCliente("gr-barber").ler()).not.toBeNull();
+    });
+
+    it("código errado fica na tela, e dá pra mandar outro SMS", async () => {
+      const { pedirSms } = await chegarNoSms();
+      await tela();
+      await digitar("000000");
+      expect(await screen.findByText(/código inválido ou vencido/i)).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Mandar outro SMS" }));
+      expect(await screen.findByText("Mandamos outro código.")).toBeInTheDocument();
+      expect(pedirSms).toHaveBeenCalledTimes(2);
+    });
+
+    it("sem SMS disponível, segue pela barbearia", async () => {
+      const falso = criarApiClientFalso({ telefonesPorSms: ["11988887777"] });
+      falso.publico.pedirSmsDoCadastro = async () => {
+        throw new ErroDaApi(422, "sms_indisponivel", "Não foi possível mandar o SMS agora.");
+      };
+      await chegarNoSms(falso);
+      await screen.findByRole("heading", { level: 1, name: "Esse telefone já tem histórico aqui" });
+    });
+
+    it("com o limite do número, a tela do código abre e diz quanto esperar", async () => {
+      // Um SMS de antes pode ainda valer: não é caso de desistir.
+      const falso = criarApiClientFalso({ telefonesPorSms: ["11988887777"] });
+      falso.publico.pedirSmsDoCadastro = async () => {
+        throw new ErroDaApi(429, "tentativas_excedidas", "Muitas tentativas. Tente de novo em 9 minutos.");
+      };
+      await chegarNoSms(falso);
+      await tela();
+      expect(screen.getByText(/tente de novo em 9 minutos/i)).toBeInTheDocument();
+    });
+
+    it("quem não recebe pede ajuda à barbearia; quem errou o número corrige", async () => {
+      await chegarNoSms();
+      await tela();
+      await userEvent.click(screen.getByRole("button", { name: "Pedir ajuda à barbearia" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Usar outro telefone" }));
+      expect(screen.getByLabelText(/telefone/i)).toHaveValue("(11) 98888-7777");
+    });
+
+    it("prova vencida volta pros dados, dizendo por quê", async () => {
+      const { confirmar } = await chegarNoSms();
+      await tela();
+      confirmar.mockRejectedValue(new ErroDaApi(422, "prova_vencida", "A confirmação venceu. Comece de novo."));
+      await digitar(CODIGO_DO_SMS_FALSO);
+      expect(await screen.findByText("A confirmação venceu. Comece de novo.")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 1, name: "Criar conta" })).toBeInTheDocument();
+    });
+  });
+
+  it("número que já tem conta: explica e leva pro login", async () => {
+    const falso = criarApiClientFalso();
+    falso.publico.definirSenhaDoCliente = async () => {
+      throw new ErroDaApi(422, "telefone_com_conta", "");
+    };
+    montar(falso);
+    await userEvent.click(screen.getByRole("button", { name: "Criar conta" }));
+    await preencherDados();
+    await userEvent.click(screen.getByRole("button", { name: "Mandar o código" }));
+    await confirmarCodigo();
+
+    await screen.findByRole("heading", { level: 1, name: "Esse número já tem conta aqui" });
+    expect(screen.getByText("(11) 98888-7777")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Entrar na minha conta" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Entrar" })).toBeInTheDocument();
   });
 
   // Vindo do convite da confirmação (22/12): o horário ainda não foi

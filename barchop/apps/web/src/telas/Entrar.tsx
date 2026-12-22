@@ -229,13 +229,22 @@ export function Entrar() {
     setEnviando(true);
     let sessao: SessaoCliente | undefined;
     try {
-      sessao = await api.publico.definirSenhaDoCliente(slug, {
+      const resposta = await api.publico.definirSenhaDoCliente(slug, {
         email: enviadoPara,
         telefone: numero,
         codigo: codigoLimpo,
         senha: novaSenha,
         nome: nomeAparado,
       });
+      if ("telefoneAConfirmar" in resposta) {
+        // Só acontece quando o e-mail não tem conta: não há senha a
+        // recuperar. O Criar conta, logo abaixo, é que confirma o número.
+        setAviso(
+          "Esse e-mail ainda não tem conta aqui. Toque em Criar conta: o que você já marcou vem junto."
+        );
+      } else {
+        sessao = resposta;
+      }
     } catch (causa) {
       const erro = causa as ErroDaApi;
       if (erro.codigo === "codigo_invalido") {

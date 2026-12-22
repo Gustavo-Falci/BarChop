@@ -9,6 +9,7 @@ export {
   CODIGO_DO_BARBEIRO_FALSO,
   CODIGO_DO_CADASTRO_FALSO,
   CODIGO_DO_CLIENTE_FALSO,
+  CODIGO_DO_SMS_FALSO,
   CODIGO_DO_CONVITE_FALSO,
   criarApiClientFalso,
   EMAIL_DO_SUPORTE_FALSO,
@@ -58,6 +59,8 @@ export type {
   OpcoesDaDisponibilidade,
   OpcoesDeAgendar,
   DefinicaoDeSenhaDoCliente,
+  ConfirmacaoDoTelefone,
+  TelefoneAConfirmar,
 } from "./publico";
 
 export function criarApiClient(opcoes: OpcoesDoClient) {

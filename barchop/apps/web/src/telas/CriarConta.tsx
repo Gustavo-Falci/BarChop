@@ -8,6 +8,7 @@ import { useRequisicao } from "../api/useRequisicao";
 import { Aviso } from "../componentes/Aviso";
 import { Botao, BotaoLink } from "../componentes/Botao";
 import { Campo } from "../componentes/Campo";
+import { LogoDoGoogle } from "../componentes/LogoDoGoogle";
 import { MarcaDeConfirmado } from "../componentes/MarcaDeConfirmado";
 import {
   conferirEmail,
@@ -22,11 +23,14 @@ import {
 import { lerDadosDoCliente } from "../fluxo/dadosDoCliente";
 import { lerCadastroDoAgendamento, limparHorarioConfirmado } from "../fluxo/horarioConfirmado";
 import { formatarDataComSemana } from "../formato/datas";
+import type { QuemVeioDoGoogle } from "../fluxo/entradaPeloGoogle";
+import doGoogle from "../painel/google/Google.module.css";
 import { IconeSeta } from "../painel/icones";
 import { sessaoDoCliente } from "../sessao/armazenamento";
 import { linkDoWhatsApp } from "./AvisoDoPrazo";
 import proprios from "./CriarConta.module.css";
 import estilos from "./Entrar.module.css";
+import { EntradaComGoogle } from "./GoogleDoCliente";
 
 // Criar conta (06/11), separado de "recuperar senha": antes os dois eram
 // a mesma tela, escondida atrás do "Receber um código no e-mail", e
@@ -38,13 +42,16 @@ import estilos from "./Entrar.module.css";
 // prova que é da pessoa, ADR-0014), ou histórico (o SMS não resolve: quem
 // junta é a barbearia), ou comConta (o número já é de uma conta).
 //
+// Quem veio do Google (ADR-0015) já provou o e-mail e não cria senha:
+// começa em "telefone", a única coisa que falta, e segue dali igual.
+//
 // Duas colunas no desktop (11/12): título e etapas à esquerda, o
 // formulário à direita, os campos um embaixo do outro.
 //
 // Vindo do "Criar conta" da tela de sucesso, o formulário chega
 // preenchido com o que a pessoa digitou ao agendar, e o token daquele
 // agendamento vai junto pra API juntar o cadastro que nasceu nele.
-type Etapa = "dados" | "codigo" | "sms" | "pronta" | "historico" | "comConta";
+type Etapa = "dados" | "telefone" | "codigo" | "sms" | "pronta" | "historico" | "comConta";
 
 // O que foi pedido na etapa dos dados, já conferido: é o que vai pra API
 // na etapa do código, mesmo que a pessoa volte e mexa nos campos.
@@ -52,7 +59,8 @@ interface Pedido {
   nome: string;
   telefone: string;
   email: string;
-  senha: string;
+  // Quem veio do Google não tem.
+  senha?: string;
 }
 
 // Vindo do convite da confirmação (22/12), o horário ainda não foi
@@ -68,9 +76,20 @@ export function CriarConta({
   slug,
   destino,
   noAgendamento = null,
+  query = "",
+  google = null,
+  sugestao = null,
   aoEntrar,
+  aoVencerGoogle,
 }: {
   slug: string;
+  // A da página, pro botão do Google trazer a pessoa de volta.
+  query?: string;
+  google?: QuemVeioDoGoogle | null;
+  // Nome e e-mail do Google quando ele não basta como prova: só
+  // preenchem os campos, e o código por e-mail segue valendo.
+  sugestao?: { nome: string; email: string } | null;
+  aoVencerGoogle: (porque: string) => void;
   noAgendamento?: AgendamentoEmAndamento | null;
   // Pra onde o "Ver meus horários" leva: o mesmo destino do Entrar.
   destino: string;
@@ -82,10 +101,11 @@ export function CriarConta({
   const [doAgendamento] = useState(() => (noAgendamento ? null : lerCadastroDoAgendamento(slug)));
   const [inicial] = useState(() => (noAgendamento ? lerDadosDoCliente() : doAgendamento));
 
-  const [etapa, setEtapa] = useState<Etapa>("dados");
-  const [nome, setNome] = useState(inicial?.nome ?? "");
+  const inicio: Etapa = google ? "telefone" : "dados";
+  const [etapa, setEtapa] = useState<Etapa>(inicio);
+  const [nome, setNome] = useState(inicial?.nome || sugestao?.nome || "");
   const [telefone, setTelefone] = useState(inicial?.telefone ?? "");
-  const [email, setEmail] = useState(inicial?.email ?? "");
+  const [email, setEmail] = useState(sugestao?.email || inicial?.email || "");
   const [pedido, setPedido] = useState<Pedido | null>(null);
   // O e-mail provado, à espera do código do SMS.
   const [prova, setProva] = useState("");
@@ -154,6 +174,56 @@ export function CriarConta({
     setEnviando(false);
   }
 
+  // Só se o telefone ainda é o do agendamento: com outro número, o token
+  // não prova nada, e a API o ignoraria de qualquer jeito.
+  function tokenDoHorario(numero: string): { tokenDaConta?: string } {
+    return doAgendamento?.tokenDaConta && mesmoTelefone(doAgendamento.telefone, numero)
+      ? { tokenDaConta: doAgendamento.tokenDaConta }
+      : {};
+  }
+
+  async function continuarComGoogle(quem: QuemVeioDoGoogle) {
+    limparErros();
+    const numero = conferirTelefone(telefone);
+    if (!numero.valor) {
+      setErroTelefone(numero.erro);
+      return;
+    }
+    setPedido({ nome: quem.nome ?? "", telefone: numero.valor, email: quem.email });
+    setEnviando(true);
+    let sessao: SessaoCliente | undefined;
+    let aConfirmar: string | undefined;
+    try {
+      const resposta = await api.publico.informarTelefoneDoGoogle(slug, {
+        prova: quem.prova,
+        telefone: numero.valor,
+        ...tokenDoHorario(numero.valor),
+      });
+      if ("telefoneAConfirmar" in resposta) aConfirmar = resposta.prova;
+      else sessao = resposta;
+    } catch (causa) {
+      tratarRecusa(causa as ErroDaApi);
+    }
+    if (aConfirmar) await mandarPrimeiroSms(aConfirmar);
+    setEnviando(false);
+    if (sessao) concluir(sessao);
+  }
+
+  // As recusas que o código do e-mail e o Google têm em comum.
+  function tratarRecusa(erro: ErroDaApi) {
+    if (erro.codigo === "telefone_ja_cadastrado") {
+      setEtapa("historico");
+    } else if (erro.codigo === "telefone_com_conta") {
+      setEtapa("comConta");
+    } else if (erro.codigo === "google_vencido" || erro.codigo === "google_de_outra_conta") {
+      aoVencerGoogle(erro.mensagem || "A entrada com o Google venceu. Tente de novo.");
+    } else if (erro.codigo === "tentativas_excedidas") {
+      setAviso(mensagemDoLimite(erro));
+    } else {
+      setAviso(erro.mensagem || "Não foi possível criar a conta agora.");
+    }
+  }
+
   async function reenviar() {
     if (!pedido) return;
     limparErros();
@@ -187,12 +257,8 @@ export function CriarConta({
         telefone: pedido.telefone,
         nome: pedido.nome,
         codigo: codigoLimpo,
-        senha: pedido.senha,
-        // Só se o telefone ainda é o do agendamento: com outro número, o
-        // token não prova nada, e a API o ignoraria de qualquer jeito.
-        ...(doAgendamento?.tokenDaConta && mesmoTelefone(doAgendamento.telefone, pedido.telefone)
-          ? { tokenDaConta: doAgendamento.tokenDaConta }
-          : {}),
+        senha: pedido.senha ?? "",
+        ...tokenDoHorario(pedido.telefone),
       });
       if ("telefoneAConfirmar" in resposta) aConfirmar = resposta.prova;
       else sessao = resposta;
@@ -200,14 +266,8 @@ export function CriarConta({
       const erro = causa as ErroDaApi;
       if (erro.codigo === "codigo_invalido") {
         setErroCodigo("Código inválido ou vencido. Confira ou peça outro.");
-      } else if (erro.codigo === "telefone_ja_cadastrado") {
-        setEtapa("historico");
-      } else if (erro.codigo === "telefone_com_conta") {
-        setEtapa("comConta");
-      } else if (erro.codigo === "tentativas_excedidas") {
-        setAviso(mensagemDoLimite(erro));
       } else {
-        setAviso(erro.mensagem || "Não foi possível criar a conta agora.");
+        tratarRecusa(erro);
       }
     }
     if (aConfirmar) await mandarPrimeiroSms(aConfirmar);
@@ -256,7 +316,7 @@ export function CriarConta({
         aoCorrigir={(porque) => {
           limparErros();
           setAviso(porque);
-          setEtapa("dados");
+          setEtapa(inicio);
         }}
         aoPedirAjuda={() => setEtapa("historico")}
         aoTerConta={() => setEtapa("comConta")}
@@ -281,12 +341,71 @@ export function CriarConta({
             variante="fantasma"
             onClick={() => {
               limparErros();
-              setEtapa("dados");
+              setEtapa(inicio);
             }}
           >
             Usar outro telefone
           </Botao>
         </div>
+      </Moldura>
+    );
+  }
+
+  if (etapa === "telefone" && google) {
+    return (
+      <Moldura
+        passo={0}
+        voltar={
+          <button type="button" className={estilos.voltar} onClick={aoEntrar}>
+            <IconeSeta width="16" height="16" className={estilos.setaDeVolta} />
+            Entrar de outro jeito
+          </button>
+        }
+        titulo="Falta só o seu telefone"
+        apoio="É por ele que a barbearia te reconhece."
+      >
+        <div className={doGoogle.identidade}>
+          <span className={doGoogle.inicial} aria-hidden="true">
+            {(google.nome ?? google.email)[0].toUpperCase()}
+          </span>
+          <span className={doGoogle.quem}>
+            <span className={doGoogle.nome}>{google.nome ?? google.email}</span>
+            {google.nome ? <span className={doGoogle.detalhe}>{google.email}</span> : null}
+            <span className={doGoogle.contaGoogle}>
+              <LogoDoGoogle />
+              Conta Google
+            </span>
+          </span>
+        </div>
+        <form
+          className={proprios.formulario}
+          noValidate
+          onSubmit={(evento) => {
+            evento.preventDefault();
+            void continuarComGoogle(google);
+          }}
+        >
+          <Campo
+            rotulo="Telefone"
+            formato="telefone"
+            inputMode="tel"
+            autoComplete="tel"
+            maxLength={TELEFONE_MAX}
+            apoio="Use o mesmo dos seus agendamentos: o histórico vem junto."
+            valor={telefone}
+            onChange={(proximo) => {
+              setTelefone(proximo);
+              setErroTelefone(undefined);
+            }}
+            erro={erroTelefone}
+          />
+
+          {aviso ? <Aviso>{aviso}</Aviso> : null}
+
+          <Botao type="submit" carregando={enviando}>
+            Continuar
+          </Botao>
+        </form>
       </Moldura>
     );
   }
@@ -300,7 +419,7 @@ export function CriarConta({
         aoEntrar={aoEntrar}
         aoTrocarTelefone={() => {
           limparErros();
-          setEtapa("dados");
+          setEtapa(inicio);
         }}
       />
     );
@@ -389,6 +508,8 @@ export function CriarConta({
           {doAgendamento.agendamento.horaInicio}, entra na conta.
         </Aviso>
       ) : null}
+
+      <EntradaComGoogle slug={slug} query={query} />
 
       <form
         className={proprios.formulario}
@@ -590,7 +711,7 @@ function ConfirmarNumero({
       sessao = await api.publico.confirmarTelefoneDoCadastro(slug, {
         prova,
         codigo: codigoLimpo,
-        senha: pedido.senha,
+        ...(pedido.senha ? { senha: pedido.senha } : {}),
       });
     } catch (causa) {
       tratar(causa as ErroDaApi);

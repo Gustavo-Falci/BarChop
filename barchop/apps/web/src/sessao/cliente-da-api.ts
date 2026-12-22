@@ -10,11 +10,11 @@ import {
 // NEXT_PUBLIC_), e o servidor do Next também, pelo `apiPublica` do
 // título da barbearia — então precisa ser absoluta e alcançável dos
 // dois lados. O padrão é o dev local da API.
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3333";
+export const ENDERECO_DA_API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3333";
 
 export function apiDoBarbeiro(fetchInjetado?: typeof globalThis.fetch) {
   return criarApiClient({
-    baseUrl: BASE_URL,
+    baseUrl: ENDERECO_DA_API,
     sessaoPorCookie: true,
     // Limpar aqui, e não em cada tela: o 401 chega de qualquer chamada,
     // e uma tela que esquecesse deixaria um token morto no navegador.
@@ -27,7 +27,7 @@ export function apiDoBarbeiro(fetchInjetado?: typeof globalThis.fetch) {
 // usa pra montar título e prévia do link, e lá não existe token — nem
 // o do barbeiro nem o do cliente — pra mandar.
 export function apiPublica(fetchInjetado?: typeof globalThis.fetch) {
-  return criarApiClient({ baseUrl: BASE_URL, fetch: fetchInjetado }).publico;
+  return criarApiClient({ baseUrl: ENDERECO_DA_API, fetch: fetchInjetado }).publico;
 }
 
 // Devolve o client inteiro, e não só `.cliente` como o de cima: o fluxo
@@ -41,7 +41,7 @@ export function apiDoCliente(
   const sessao = sessaoDoCliente(slug);
 
   return criarApiClient({
-    baseUrl: BASE_URL,
+    baseUrl: ENDERECO_DA_API,
     sessaoPorCookie: true,
     barbeariaDaSessao: slug,
     aoExpirarSessao: () => sessao.limpar(),
@@ -69,7 +69,7 @@ export function registrarSaidaDoPainel(sair: (() => void) | null): void {
 // continua para quem só quer o escopo protegido.
 export function apiDoPainel(fetchInjetado?: typeof globalThis.fetch) {
   const client = criarApiClient({
-    baseUrl: BASE_URL,
+    baseUrl: ENDERECO_DA_API,
     sessaoPorCookie: true,
     // As duas chaves, e não só o token: um 401 no meio da sessão
     // termina a sessão do mesmo jeito que um "Sair" — e um logout que
@@ -91,7 +91,7 @@ export function apiDoPainel(fetchInjetado?: typeof globalThis.fetch) {
 // erro da chamada que o recebeu.
 export function apiDoSuporte(fetchInjetado?: typeof globalThis.fetch) {
   return criarApiClient({
-    baseUrl: BASE_URL,
+    baseUrl: ENDERECO_DA_API,
     sessaoPorCookie: true,
     aoExpirarSessao: () => sessaoDoSuporte.limpar(),
     fetch: fetchInjetado,

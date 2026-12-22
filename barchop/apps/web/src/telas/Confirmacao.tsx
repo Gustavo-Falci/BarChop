@@ -180,11 +180,17 @@ export function Confirmacao({ agora }: { agora?: Date } = {}) {
 
   // O login leva as escolhas todas, o profissional junto: sem ele, quem
   // escolheu com quem cortar voltava com "quem estiver livre".
-  function irEntrar() {
+  const login = caminhoDoLogin(slug, "confirmar", { servicoIds, data, hora, remarcar, profissional });
+  // O Google sai do site e volta na página de entrar, com a mesma query.
+  const google = { slug, query: login.slice(login.indexOf("?") + 1), antesDeSair: guardarDigitado };
+
+  function guardarDigitado() {
     if (nome.trim() && telefone.trim()) gravarRascunho({ nome, telefone });
-    router.push(
-      noHost(caminhoDoLogin(slug, "confirmar", { servicoIds, data, hora, remarcar, profissional }))
-    );
+  }
+
+  function irEntrar() {
+    guardarDigitado();
+    router.push(noHost(login));
   }
 
   // Só fecha a janela que pediu: a saída anima, e a resposta da API pode
@@ -671,6 +677,7 @@ export function Confirmacao({ agora }: { agora?: Date } = {}) {
 
       {janela?.tipo === "convite" ? (
         <ConviteParaEntrar
+          google={google}
           aoEntrar={irEntrar}
           aoContinuar={() => void enviar(janela.cliente)}
           aoFechar={() => fecharJanela("convite")}
@@ -678,6 +685,7 @@ export function Confirmacao({ agora }: { agora?: Date } = {}) {
       ) : null}
       {janela?.tipo === "numero" ? (
         <NumeroComConta
+          google={google}
           telefone={janela.cliente.telefone}
           aoEntrar={irEntrar}
           aoTrocarNumero={() => {

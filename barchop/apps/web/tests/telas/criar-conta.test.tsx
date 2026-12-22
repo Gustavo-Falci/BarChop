@@ -364,6 +364,53 @@ describe("criar conta", () => {
     expect(ligar).toHaveAttribute("href", "tel:1133334444");
   });
 
+  // Vindo do convite da confirmação (22/12): o horário ainda não foi
+  // marcado, e a conta não pode virar um desvio sem volta.
+  describe("no meio de um agendamento", () => {
+    const VOLTA =
+      "/gr-barber/agendar/confirmar?servicos=s1&data=2026-09-10&hora=09%3A00&profissional=bb1";
+
+    beforeEach(() => {
+      navegacaoFalsa.redefinir({
+        query: { voltar: "confirmar", servicos: "s1", data: "2026-09-10", hora: "09:00", profissional: "bb1" },
+      });
+      sessionStorage.setItem(
+        "agendamento.cliente",
+        JSON.stringify({ nome: "Maria Souza", telefone: "(11) 98888-7777", email: "maria@exemplo.com" })
+      );
+    });
+
+    async function criarConta() {
+      await userEvent.click(screen.getByRole("button", { name: "Criar conta" }));
+      await userEvent.type(screen.getByLabelText(/^senha$/i), "segredo123");
+      await userEvent.type(screen.getByLabelText(/confirmar senha/i), "segredo123");
+      await userEvent.click(screen.getByRole("button", { name: "Mandar o código" }));
+      await confirmarCodigo();
+    }
+
+    it("chega preenchido, e a conta pronta leva de volta pro horário que falta confirmar", async () => {
+      montar();
+      await criarConta();
+
+      await screen.findByRole("heading", { level: 1, name: "Conta criada" });
+      expect(screen.getByText("Falta confirmar este horário")).toBeInTheDocument();
+      expect(screen.getByText(/09:00 · quinta/)).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Voltar e confirmar" })).toHaveAttribute(
+        "href",
+        VOLTA.replace("&profissional", "&aviso=entrou&profissional")
+      );
+    });
+
+    it("telefone com histórico ainda deixa voltar e agendar sem conta", async () => {
+      montar(criarApiClientFalso({ telefonesComHistorico: ["11988887777"] }));
+      await criarConta();
+
+      await screen.findByRole("heading", { level: 1, name: "Esse telefone já tem histórico aqui" });
+      expect(screen.getByRole("link", { name: "Voltar ao agendamento" })).toHaveAttribute("href", VOLTA);
+      expect(screen.queryByText(/seus horários continuam marcados/i)).toBeNull();
+    });
+  });
+
   it("mandar outro código vai pro mesmo e-mail", async () => {
     const falso = montar();
     const pedidos: DestinoDoCodigo[] = [];

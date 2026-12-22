@@ -15,7 +15,10 @@ export type Finalidade =
   | "senha_cliente"
   | "senha_barbeiro"
   | "convite_profissional"
-  | "cadastro_dono";
+  | "cadastro_dono"
+  // O SMS que junta um cadastro à conta (ADR-0014). Própria: como
+  // "senha_cliente", o código do SMS definiria senha só com o número.
+  | "juntar_cadastro";
 
 export interface AlvoDoCodigo {
   finalidade: Finalidade;

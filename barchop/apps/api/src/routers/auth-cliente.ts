@@ -3,7 +3,7 @@ import { normalizarEmail } from "@barchop/formato";
 import { consumirCodigo, emitirCodigo } from "../lib/codigos";
 import { lerTokenDaConta } from "../lib/conta-do-agendamento";
 import { ErroDeNegocio } from "../lib/erro-negocio";
-import type { LimitesDeAuth } from "../lib/limites";
+import { gastarTentativaDaConta, reservarSms, type LimitesDeAuth } from "../lib/limites";
 import { PADRAO_EMAIL, PADRAO_SLUG, PADRAO_TELEFONE } from "../lib/padroes";
 import {
   conferirSenha,
@@ -13,6 +13,9 @@ import {
 } from "../lib/senha";
 import { serializarCliente } from "../lib/serializar";
 import { contarEnvioNaoProvado } from "../lib/envios-nao-provados";
+import { sqlstate } from "../lib/erro-do-banco";
+import { assinarProvaDoEmail, lerProvaDoEmail, type ProvaDoEmail } from "../lib/prova-do-email";
+import { recebeSms, tetoDeSmsPorDia, textoDoCodigoPorSms } from "../lib/sms";
 import { nomeParaEmail } from "../lib/texto-de-email";
 import { normalizarTelefoneObrigatorio } from "../lib/telefone";
 import { apagarSessao, gravarSessao } from "../lib/sessao-por-cookie";
@@ -60,6 +63,26 @@ const corpoSenha = {
     // O token que a criação do agendamento devolveu (06/11): com ele, a
     // conta nova pode ficar com o cadastro que nasceu naquele horário.
     tokenDaConta: { type: "string", minLength: 1, maxLength: 2000 },
+  },
+} as const;
+
+const campoProva = { type: "string", minLength: 1, maxLength: 2000 } as const;
+
+const corpoSmsDoCadastro = {
+  type: "object",
+  required: ["prova"],
+  additionalProperties: false,
+  properties: { prova: campoProva },
+} as const;
+
+const corpoJuntar = {
+  type: "object",
+  required: ["prova", "codigo", "senha"],
+  additionalProperties: false,
+  properties: {
+    prova: campoProva,
+    codigo: { type: "string", pattern: "^[0-9]{6}$" },
+    senha: { type: "string", minLength: 8, maxLength: 200 },
   },
 } as const;
 
@@ -137,6 +160,44 @@ async function podeJuntar(
     agendamentos[0].id === agendamentoDoToken &&
     agendamentos[0].origem === "cliente";
   return provaDoEmail || provaDoToken;
+}
+
+// Por que o cadastro do telefone não pode ser juntado nem com o número
+// provado, ou null se pode (ADR-0014). Com senha, já é a conta de
+// alguém: entra-se nela, nunca se sobrescreve. Com outro e-mail, foi a
+// barbearia que o pôs lá, e é ela quem troca.
+function recusaDeJuntar(cadastro: { senhaHash: string | null; email: string | null }) {
+  if (cadastro.senhaHash) {
+    return new ErroDeNegocio(
+      "Esse telefone já tem conta nesta barbearia. Entre com o e-mail dela.",
+      "telefone_com_conta"
+    );
+  }
+  return cadastro.email ? telefoneJaCadastrado() : null;
+}
+
+function telefoneJaCadastrado() {
+  return new ErroDeNegocio(
+    "este telefone já tem cadastro na barbearia; peça pra incluírem seu e-mail nele",
+    "telefone_ja_cadastrado"
+  );
+}
+
+// O cadastro da prova, conferido de novo: entre uma etapa e outra ele
+// pode ter ganhado senha ou e-mail, ou ter sido removido.
+async function cadastroParaJuntar({ barbeariaId, telefone }: ProvaDoEmail) {
+  const cadastro = await prisma.cliente.findUnique({
+    where: { barbeariaId_telefone: { barbeariaId, telefone } },
+    select: { id: true, senhaHash: true, email: true },
+  });
+  if (!cadastro) throw provaVencida();
+  const recusa = recusaDeJuntar(cadastro);
+  if (recusa) throw recusa;
+  return cadastro;
+}
+
+function provaVencida() {
+  return new ErroDeNegocio("A confirmação venceu. Comece de novo.", "prova_vencida");
 }
 
 // Públicas: são as telas de criar conta e entrar, abertas pelo link do
@@ -258,7 +319,7 @@ export function registrarRotasAuthCliente(
       if (!existente && provar.tipo === "email") {
         const outro = await prisma.cliente.findUnique({
           where: ondeEstaOCliente(barbearia.id, { tipo: "telefone", valor: telefone }),
-          select: { id: true },
+          select: { id: true, senhaHash: true, email: true },
         });
         // Juntar e recusar respondem igual pra qualquer motivo: dizer
         // por que não juntou ensinaria a contornar. A conferência e a
@@ -293,10 +354,20 @@ export function registrarRotasAuthCliente(
           return reply.code(200).send({ token, cliente: serializarCliente(juntado) });
         }
         if (outro) {
-          throw new ErroDeNegocio(
-            "este telefone já tem cadastro na barbearia; peça pra incluírem seu e-mail nele",
-            "telefone_ja_cadastrado"
-          );
+          // Com o SMS ligado, dá pra provar o número em vez de pedir à
+          // barbearia. Desligado, tudo responde como antes.
+          if (!app.sms) throw telefoneJaCadastrado();
+          const recusa = recusaDeJuntar(outro);
+          if (recusa) throw recusa;
+          if (!recebeSms(telefone)) throw telefoneJaCadastrado();
+          return reply.code(202).send({
+            telefoneAConfirmar: true,
+            prova: assinarProvaDoEmail(app, {
+              barbeariaId: barbearia.id,
+              email: provar.valor,
+              telefone,
+            }),
+          });
         }
       }
 
@@ -336,6 +407,104 @@ export function registrarRotasAuthCliente(
       return reply
         .code(existente ? 200 : 201)
         .send({ token, cliente: serializarCliente(cliente) });
+    }
+  );
+
+  // Manda (e reenvia) o SMS pro telefone da prova — nunca pra um número
+  // do corpo: só recebe quem passou pelo código do e-mail e digitou um
+  // telefone que tem cadastro.
+  app.post(
+    "/barbearias/:slug/auth/cliente/telefone/codigo",
+    {
+      schema: { params: paramsSlug, body: corpoSmsDoCadastro },
+      preHandler: limites.smsDoCliente,
+    },
+    async (request, reply) => {
+      const barbearia = await prisma.barbearia.findUniqueOrThrow({
+        where: { slug: request.params.slug },
+        select: { id: true, nome: true },
+      });
+      const prova = lerProvaDoEmail(app, request.body.prova, barbearia.id);
+      if (!prova) throw provaVencida();
+      await cadastroParaJuntar(prova);
+
+      const indisponivel = () =>
+        new ErroDeNegocio("Não foi possível mandar o SMS agora.", "sms_indisponivel");
+      if (!app.sms) throw indisponivel();
+      const alvo = {
+        telefone: prova.telefone,
+        barbeariaId: barbearia.id,
+        tetoDoDia: tetoDeSmsPorDia(),
+      };
+      if (!(await reservarSms(reply, alvo, request.log))) throw indisponivel();
+
+      const codigo = await emitirCodigo({
+        finalidade: "juntar_cadastro",
+        destino: prova.telefone,
+        barbeariaId: barbearia.id,
+      });
+      try {
+        await app.sms.enviar(prova.telefone, textoDoCodigoPorSms(barbearia.nome, codigo));
+      } catch (erro) {
+        // Só a mensagem, que o emissor escreve sem número nem código.
+        request.log.error(
+          { motivo: erro instanceof Error ? erro.message : "desconhecido" },
+          "o SMS do código não saiu"
+        );
+        throw indisponivel();
+      }
+      return reply.code(202).send({ enviado: true });
+    }
+  );
+
+  // Com o e-mail (a prova) e o número (o código) provados, o cadastro
+  // vira a conta, com histórico e plano.
+  app.post(
+    "/barbearias/:slug/auth/cliente/telefone/confirmar",
+    {
+      schema: { params: paramsSlug, body: corpoJuntar },
+      preHandler: limites.juntarCadastro,
+    },
+    async (request, reply) => {
+      const barbearia = await prisma.barbearia.findUniqueOrThrow({
+        where: { slug: request.params.slug },
+        select: { id: true },
+      });
+      const prova = lerProvaDoEmail(app, request.body.prova, barbearia.id);
+      if (!prova) throw provaVencida();
+      await gastarTentativaDaConta(reply, `juntar-cadastro:${barbearia.id}:${prova.telefone}`);
+
+      // Fora de transação: o rollback devolveria a tentativa gasta.
+      const provado = await consumirCodigo(
+        { finalidade: "juntar_cadastro", destino: prova.telefone, barbeariaId: barbearia.id },
+        request.body.codigo
+      );
+      if (!provado) throw new ErroDeNegocio("código inválido ou vencido", "codigo_invalido");
+
+      const cadastro = await cadastroParaJuntar(prova);
+      const senhaHash = await gerarHashSenha(request.body.senha);
+      try {
+        // O predicado decide a corrida com quem definiu senha ou e-mail
+        // no meio: conta existente nunca é sobrescrita.
+        const { count } = await prisma.cliente.updateMany({
+          where: { id: cadastro.id, telefone: prova.telefone, senhaHash: null, email: null },
+          data: { email: prova.email, senhaHash, senhaAlteradaEm: new Date() },
+        });
+        if (count !== 1) throw provaVencida();
+      } catch (erro) {
+        // O e-mail virou conta em outro cadastro enquanto o SMS chegava.
+        if (sqlstate(erro) === "23505") throw provaVencida();
+        throw erro;
+      }
+
+      const cliente = await prisma.cliente.findUniqueOrThrow({ where: { id: cadastro.id } });
+      const token = assinarSessao(app, {
+        tipo: "cliente",
+        clienteId: cliente.id,
+        barbeariaId: barbearia.id,
+      });
+      gravarSessao(request, reply, "cliente", token, request.params.slug);
+      return reply.code(200).send({ token, cliente: serializarCliente(cliente) });
     }
   );
 

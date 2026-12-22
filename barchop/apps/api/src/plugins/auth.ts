@@ -48,6 +48,17 @@ export interface PayloadContaDoAgendamento {
   exp: number;
 }
 
+// Nem este é identidade: diz que o e-mail foi provado e que falta provar
+// o telefone, pra juntar um cadastro que já existe (ADR-0014). Os hooks
+// abaixo não o aceitam: exigem o tipo deles.
+export interface PayloadProvaDoEmail {
+  tipo: "prova_do_email";
+  barbeariaId: string;
+  email: string;
+  telefone: string;
+  exp: number;
+}
+
 // O suporte da plataforma (bloco F4). Não é membro de barbearia: sem
 // `barbeariaId`, e por isso nunca pode passar no `autenticar` do painel —
 // lá `where: { barbeariaId: undefined }` viraria "todas". O hook do
@@ -88,7 +99,8 @@ declare module "@fastify/jwt" {
       | PayloadCliente
       | PayloadLembrete
       | PayloadSuporte
-      | PayloadContaDoAgendamento;
+      | PayloadContaDoAgendamento
+      | PayloadProvaDoEmail;
     // ...mas `request.user` é lido só dentro do escopo protegido do
     // barbeiro, onde o hook abaixo já garantiu qual é. Declarar a união
     // aqui obrigaria narrowing em seis arquivos de rota que hoje leem

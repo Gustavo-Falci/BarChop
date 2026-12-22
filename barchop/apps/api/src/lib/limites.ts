@@ -56,6 +56,15 @@ const MAX_CODIGO_POR_TELEFONE = 3;
 const JANELA_CODIGO_POR_TELEFONE = 15 * MINUTO;
 const MAX_CODIGO_POR_IP = 20;
 
+// O SMS é o único envio que custa por mensagem (ADR-0014). Além dos 3
+// por 15 minutos, 5 por dia no mesmo número. Por barbearia, 30 por dia
+// são mais contas novas com histórico do que uma casa cheia faz. O teto
+// da plataforma toda é o SMS_TETO_POR_DIA (lib/sms.ts).
+const MAX_SMS_POR_IP = 10;
+const MAX_SMS_POR_TELEFONE_NO_DIA = 5;
+const MAX_SMS_POR_BARBEARIA_NO_DIA = 30;
+const DIA = 24 * 60 * MINUTO;
+
 // A mensagem do plugin é inglesa ("retry in 1 minute") e viraria texto
 // de tela. Em segundos enquanto couber, porque "em 2 minutos" pra 31
 // segundos faz esperar o dobro à toa.
@@ -322,6 +331,18 @@ export function limitesDeAuth(app: App) {
       }),
     ],
 
+    // O SMS que junta um cadastro. O número só se conhece depois de lida
+    // a prova: os tetos dele são contados no handler (reservarSms).
+    smsDoCliente: [
+      contador(app, {
+        max: MAX_SMS_POR_IP,
+        janela: JANELA_SIGNUP,
+        chave: (request) => `sms-cliente-ip:${request.ip}`,
+      }),
+    ],
+    // Confere o código do SMS. O por conta é gasto no handler.
+    juntarCadastro: [porIpNoLogin],
+
     // Definir a senha confere um código: é um login por outro caminho, e
     // leva o mesmo orçamento por conta. O teto de tentativas do próprio
     // código segura quem chuta UM código; este segura quem chuta muitos,
@@ -344,10 +365,38 @@ export type LimitesDeAuth = ReturnType<typeof limitesDeAuth>;
 // (o vincular do Google: a conta é a do e-mail do comprovante). Mesmo
 // orçamento e mesmo banco do contadorDaConta.
 export async function gastarTentativaDaConta(reply: FastifyReply, chave: string): Promise<void> {
-  const { contagem, ttl } = await contarNaJanela(chave, JANELA_POR_CONTA);
-  if (contagem <= MAX_POR_CONTA) return;
+  await gastar(reply, chave, MAX_POR_CONTA, JANELA_POR_CONTA);
+}
+
+async function gastar(reply: FastifyReply, chave: string, max: number, janela: number): Promise<void> {
+  const { contagem, ttl } = await contarNaJanela(chave, janela);
+  if (contagem <= max) return;
   reply.header("retry-after", Math.ceil(ttl / 1000));
   throw excedido(ttl);
+}
+
+// Reserva um SMS antes de enviar. Do contador mais estreito pro mais
+// largo: pedido recusado por um não gasta o seguinte, senão um número só
+// esgotaria o dia de todos. Número estourado é 429, com a espera; teto da
+// barbearia ou da plataforma devolve false, e a tela segue pela ajuda da
+// barbearia. Só o SMS para: entrar e criar conta por e-mail continuam.
+export async function reservarSms(
+  reply: FastifyReply,
+  alvo: { telefone: string; barbeariaId: string; tetoDoDia: number },
+  log: { error(objeto: object, mensagem: string): void }
+): Promise<boolean> {
+  // Sem a barbearia na chave: o celular de alguém é um só (SEC-012).
+  await gastar(reply, `sms:${alvo.telefone}`, MAX_CODIGO_POR_TELEFONE, JANELA_CODIGO_POR_TELEFONE);
+  await gastar(reply, `sms-dia:${alvo.telefone}`, MAX_SMS_POR_TELEFONE_NO_DIA, DIA);
+  const daBarbearia = await contarNaJanela(`sms-barbearia:${alvo.barbeariaId}`, DIA);
+  if (daBarbearia.contagem > MAX_SMS_POR_BARBEARIA_NO_DIA) return false;
+  const doDia = await contarNaJanela("sms-plataforma", DIA);
+  if (doDia.contagem <= alvo.tetoDoDia) return true;
+  // Uma linha só, na primeira recusa da janela.
+  if (doDia.contagem === alvo.tetoDoDia + 1) {
+    log.error({ teto: alvo.tetoDoDia }, "ALERTA: teto diário de SMS atingido");
+  }
+  return false;
 }
 
 // As rotas abertas fora do login (Onda 1, G2), antes de o Resend ir pra

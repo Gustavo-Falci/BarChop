@@ -28,7 +28,9 @@ export interface VerificadorDoGoogle {
   // emissor, prazo ou formato. Quem chama responde igual a todos.
   // Lança 503 quando quem falhou foi o caminho até o Google (as chaves
   // não vieram), e não o comprovante.
-  conferir(credencial: string): Promise<IdentidadeDoGoogle | null>;
+  // `nonce`: quando o login começou aqui, o comprovante tem que ser o
+  // deste pedido, e não um de outro.
+  conferir(credencial: string, nonce?: string): Promise<IdentidadeDoGoogle | null>;
 }
 
 // O comprovante é que não confere? Os erros do jose são do token, menos
@@ -52,7 +54,7 @@ export function verificadorDoGoogle(
   log?: Pick<FastifyBaseLogger, "error">
 ): VerificadorDoGoogle {
   return {
-    async conferir(credencial) {
+    async conferir(credencial, nonce) {
       let payload;
       try {
         ({ payload } = await jwtVerify(credencial, chaves, {
@@ -74,6 +76,7 @@ export function verificadorDoGoogle(
           "Não foi possível falar com o Google agora. Tente de novo, ou entre com e-mail e senha."
         );
       }
+      if (nonce !== undefined && payload.nonce !== nonce) return null;
       const { sub, email, email_verified, name, hd } = payload;
       if (typeof sub !== "string" || !sub || typeof email !== "string" || !email) return null;
       return {

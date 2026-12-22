@@ -1,25 +1,26 @@
-import { type Prisma, prisma } from "@barchop/database";
+import { prisma } from "@barchop/database";
 import { normalizarEmail } from "@barchop/formato";
 import { consumirCodigo, emitirCodigo } from "../lib/codigos";
-import { lerTokenDaConta } from "../lib/conta-do-agendamento";
 import { ErroDeNegocio } from "../lib/erro-negocio";
+import { ErroHttp } from "../lib/erro-http";
+import { recusaDeJuntar, tratarTelefone } from "../lib/juntar-cadastro";
 import { gastarTentativaDaConta, reservarSms, type LimitesDeAuth } from "../lib/limites";
 import { PADRAO_EMAIL, PADRAO_SLUG, PADRAO_TELEFONE } from "../lib/padroes";
 import {
   conferirSenha,
   gerarHashSenha,
+  hashSorteado,
   obterHashDescartavel,
   regravarSeMaisFraco,
 } from "../lib/senha";
-import { serializarCliente } from "../lib/serializar";
 import { contarEnvioNaoProvado } from "../lib/envios-nao-provados";
 import { sqlstate } from "../lib/erro-do-banco";
-import { assinarProvaDoEmail, lerProvaDoEmail, type ProvaDoEmail } from "../lib/prova-do-email";
-import { recebeSms, tetoDeSmsPorDia, textoDoCodigoPorSms } from "../lib/sms";
+import { lerProvaDoEmail, type ProvaDoEmail } from "../lib/prova-do-email";
+import { tetoDeSmsPorDia, textoDoCodigoPorSms } from "../lib/sms";
 import { nomeParaEmail } from "../lib/texto-de-email";
 import { normalizarTelefoneObrigatorio } from "../lib/telefone";
-import { apagarSessao, gravarSessao } from "../lib/sessao-por-cookie";
-import { assinarSessao } from "../plugins/auth";
+import { abrirSessaoDoCliente } from "../lib/sessao-do-cliente";
+import { apagarSessao } from "../lib/sessao-por-cookie";
 import type { App } from "../tipos";
 
 const paramsSlug = {
@@ -77,7 +78,8 @@ const corpoSmsDoCadastro = {
 
 const corpoJuntar = {
   type: "object",
-  required: ["prova", "codigo", "senha"],
+  // Sem `senha` só quando a prova veio do Google (conferido na rota).
+  required: ["prova", "codigo"],
   additionalProperties: false,
   properties: {
     prova: campoProva,
@@ -113,74 +115,6 @@ function ondeEstaOCliente(barbeariaId: string, quem: Identidade) {
   return quem.tipo === "email"
     ? { barbeariaId_email: { barbeariaId, email: quem.valor } }
     : { barbeariaId_telefone: { barbeariaId, telefone: quem.valor } };
-}
-
-// O cadastro do telefone pode virar a conta de quem provou o e-mail?
-// O telefone nunca é provado (o código só sai por e-mail), então juntar
-// pelo número sozinho entregaria o histórico de outra pessoa a quem
-// soubesse o número dela. Junta só um cadastro que é, por inteiro, de
-// quem marcou pela página (06/11):
-//   - sem senha e sem e-mail (ninguém entrou nele ainda);
-//   - sem assinatura (plano é coisa do balcão ou de quem tem conta);
-//   - com ao menos um horário — o "todos batem" de um conjunto vazio é
-//     verdade à toa, e cadastro sem horário é do balcão;
-//   - e uma das provas:
-//     A) todos os horários marcados pela página com o e-mail provado;
-//     B) o token da criação do agendamento, e o cadastro nasceu nele
-//        (é o único horário).
-// O painel remarcando grava origem "barbeiro" e derruba a A: na dúvida,
-// a barbearia junta.
-async function podeJuntar(
-  tx: Prisma.TransactionClient,
-  clienteId: string,
-  email: string,
-  agendamentoDoToken: string | null
-): Promise<boolean> {
-  const cadastro = await tx.cliente.findUnique({
-    where: { id: clienteId },
-    select: {
-      senhaHash: true,
-      email: true,
-      _count: { select: { assinaturas: true } },
-      agendamentos: { select: { id: true, origem: true, emailLembrete: true } },
-    },
-  });
-  if (!cadastro || cadastro.senhaHash || cadastro.email || cadastro._count.assinaturas > 0) {
-    return false;
-  }
-  const { agendamentos } = cadastro;
-  if (agendamentos.length === 0) return false;
-
-  const provaDoEmail = agendamentos.every(
-    (a) => a.origem === "cliente" && normalizarEmail(a.emailLembrete) === email
-  );
-  const provaDoToken =
-    agendamentoDoToken !== null &&
-    agendamentos.length === 1 &&
-    agendamentos[0].id === agendamentoDoToken &&
-    agendamentos[0].origem === "cliente";
-  return provaDoEmail || provaDoToken;
-}
-
-// Por que o cadastro do telefone não pode ser juntado nem com o número
-// provado, ou null se pode (ADR-0014). Com senha, já é a conta de
-// alguém: entra-se nela, nunca se sobrescreve. Com outro e-mail, foi a
-// barbearia que o pôs lá, e é ela quem troca.
-function recusaDeJuntar(cadastro: { senhaHash: string | null; email: string | null }) {
-  if (cadastro.senhaHash) {
-    return new ErroDeNegocio(
-      "Esse telefone já tem conta nesta barbearia. Entre com o e-mail dela.",
-      "telefone_com_conta"
-    );
-  }
-  return cadastro.email ? telefoneJaCadastrado() : null;
-}
-
-function telefoneJaCadastrado() {
-  return new ErroDeNegocio(
-    "este telefone já tem cadastro na barbearia; peça pra incluírem seu e-mail nele",
-    "telefone_ja_cadastrado"
-  );
 }
 
 // O cadastro da prova, conferido de novo: entre uma etapa e outra ele
@@ -317,57 +251,18 @@ export function registrarRotasAuthCliente(
       // acima acha. Dizer que o telefone tem cadastro, depois da prova
       // do e-mail, é o preço aceito disso.
       if (!existente && provar.tipo === "email") {
-        const outro = await prisma.cliente.findUnique({
-          where: ondeEstaOCliente(barbearia.id, { tipo: "telefone", valor: telefone }),
-          select: { id: true, senhaHash: true, email: true },
+        const desfecho = await tratarTelefone(app, {
+          barbeariaId: barbearia.id,
+          telefone,
+          email: provar.valor,
+          tokenDaConta: request.body.tokenDaConta,
+          gerarHash: () => gerarHashSenha(senha),
         });
-        // Juntar e recusar respondem igual pra qualquer motivo: dizer
-        // por que não juntou ensinaria a contornar. A conferência e a
-        // gravação na mesma transação: um horário que entre no meio
-        // não escapa da conferência.
-        const agendamentoDoToken = lerTokenDaConta(app, request.body.tokenDaConta);
-        // O hash antes: é lento de propósito, e não deve segurar a
-        // transação aberta.
-        const hashDaJuncao = outro ? await gerarHashSenha(senha) : null;
-        const juntado = outro && hashDaJuncao
-          ? await prisma.$transaction(async (tx) => {
-              if (!(await podeJuntar(tx, outro.id, provar.valor, agendamentoDoToken))) return null;
-              return tx.cliente.update({
-                where: { id: outro.id },
-                // O nome do cadastro fica, como em todo cadastro que já
-                // existe; o carimbo segue a regra da troca de senha.
-                data: {
-                  email: provar.valor,
-                  senhaHash: hashDaJuncao,
-                  senhaAlteradaEm: new Date(),
-                },
-              });
-            })
-          : null;
-        if (juntado) {
-          const token = assinarSessao(app, {
-            tipo: "cliente",
-            clienteId: juntado.id,
-            barbeariaId: barbearia.id,
-          });
-          gravarSessao(request, reply, "cliente", token, request.params.slug);
-          return reply.code(200).send({ token, cliente: serializarCliente(juntado) });
+        if (desfecho.tipo === "juntado") {
+          return abrirSessaoDoCliente(app, request, reply, desfecho.cliente);
         }
-        if (outro) {
-          // Com o SMS ligado, dá pra provar o número em vez de pedir à
-          // barbearia. Desligado, tudo responde como antes.
-          if (!app.sms) throw telefoneJaCadastrado();
-          const recusa = recusaDeJuntar(outro);
-          if (recusa) throw recusa;
-          if (!recebeSms(telefone)) throw telefoneJaCadastrado();
-          return reply.code(202).send({
-            telefoneAConfirmar: true,
-            prova: assinarProvaDoEmail(app, {
-              barbeariaId: barbearia.id,
-              email: provar.valor,
-              telefone,
-            }),
-          });
+        if (desfecho.tipo === "confirmar") {
+          return reply.code(202).send({ telefoneAConfirmar: true, prova: desfecho.prova });
         }
       }
 
@@ -397,16 +292,7 @@ export function registrarRotasAuthCliente(
             },
           });
 
-      const token = assinarSessao(app, {
-        tipo: "cliente",
-        clienteId: cliente.id,
-        barbeariaId: barbearia.id,
-      });
-      gravarSessao(request, reply, "cliente", token, request.params.slug);
-
-      return reply
-        .code(existente ? 200 : 201)
-        .send({ token, cliente: serializarCliente(cliente) });
+      return abrirSessaoDoCliente(app, request, reply, cliente, existente ? 200 : 201);
     }
   );
 
@@ -472,6 +358,10 @@ export function registrarRotasAuthCliente(
       });
       const prova = lerProvaDoEmail(app, request.body.prova, barbearia.id);
       if (!prova) throw provaVencida();
+      const { senha } = request.body;
+      if (!prova.googleSub && senha === undefined) {
+        throw new ErroHttp(400, "requisicao_invalida", "informe a senha da conta");
+      }
       await gastarTentativaDaConta(reply, `juntar-cadastro:${barbearia.id}:${prova.telefone}`);
 
       // Fora de transação: o rollback devolveria a tentativa gasta.
@@ -482,29 +372,28 @@ export function registrarRotasAuthCliente(
       if (!provado) throw new ErroDeNegocio("código inválido ou vencido", "codigo_invalido");
 
       const cadastro = await cadastroParaJuntar(prova);
-      const senhaHash = await gerarHashSenha(request.body.senha);
+      const senhaHash = await (senha === undefined ? hashSorteado() : gerarHashSenha(senha));
       try {
         // O predicado decide a corrida com quem definiu senha ou e-mail
         // no meio: conta existente nunca é sobrescrita.
         const { count } = await prisma.cliente.updateMany({
           where: { id: cadastro.id, telefone: prova.telefone, senhaHash: null, email: null },
-          data: { email: prova.email, senhaHash, senhaAlteradaEm: new Date() },
+          data: {
+            email: prova.email,
+            senhaHash,
+            senhaAlteradaEm: new Date(),
+            ...(prova.googleSub ? { googleSub: prova.googleSub } : {}),
+          },
         });
         if (count !== 1) throw provaVencida();
       } catch (erro) {
-        // O e-mail virou conta em outro cadastro enquanto o SMS chegava.
+        // O e-mail (ou a conta Google) foi pra outro cadastro enquanto o SMS chegava.
         if (sqlstate(erro) === "23505") throw provaVencida();
         throw erro;
       }
 
       const cliente = await prisma.cliente.findUniqueOrThrow({ where: { id: cadastro.id } });
-      const token = assinarSessao(app, {
-        tipo: "cliente",
-        clienteId: cliente.id,
-        barbeariaId: barbearia.id,
-      });
-      gravarSessao(request, reply, "cliente", token, request.params.slug);
-      return reply.code(200).send({ token, cliente: serializarCliente(cliente) });
+      return abrirSessaoDoCliente(app, request, reply, cliente);
     }
   );
 
@@ -567,14 +456,7 @@ export function registrarRotasAuthCliente(
         request.log
       );
 
-      const token = assinarSessao(app, {
-        tipo: "cliente",
-        clienteId: autorizado.id,
-        barbeariaId: barbearia.id,
-      });
-      gravarSessao(request, reply, "cliente", token, request.params.slug);
-
-      return reply.send({ token, cliente: serializarCliente(autorizado) });
+      return abrirSessaoDoCliente(app, request, reply, autorizado);
     }
   );
 }

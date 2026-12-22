@@ -19,7 +19,10 @@ import { registrarTratamentoDeErros } from "./plugins/erros";
 import { autenticar, autenticarCliente, autenticarSuporte, registrarAuth } from "./plugins/auth";
 import { registrarRotasAssinatura } from "./routers/assinatura";
 import { registrarRotasAuth } from "./routers/auth";
+import { enderecoDasBarbearias } from "./lib/endereco";
+import { googleDoClienteDoAmbiente, ocultarRetornoDoGoogle, type GoogleDoCliente } from "./lib/google-do-cliente";
 import { registrarRotasAuthGoogle } from "./routers/auth-google";
+import { registrarRotasAuthGoogleCliente } from "./routers/auth-google-cliente";
 import { registrarRotaWebhookAsaas } from "./routers/webhook-asaas";
 import { registrarRotaWebhookInfinitePayPlanos } from "./routers/webhook-infinitepay-planos";
 import { registrarRotaWebhookStripePlanos } from "./routers/webhook-stripe-planos";
@@ -92,6 +95,9 @@ declare module "fastify" {
     // A conferência do comprovante do login com Google (lib/google.ts).
     // Null = desligado (sem GOOGLE_CLIENT_ID): as rotas respondem 503.
     google: VerificadorDoGoogle | null;
+    // O login com Google do cliente, por navegação
+    // (lib/google-do-cliente.ts). Null = desligado.
+    googleDoCliente: GoogleDoCliente | null;
   }
 }
 
@@ -111,6 +117,7 @@ export function buildApp(
     pix?: ConfigDoPix | null;
     // Ausente, lê do ambiente; null desliga. Os testes passam um dublê.
     google?: VerificadorDoGoogle | null;
+    googleDoCliente?: GoogleDoCliente | null;
     // A borda (proxy de confiança e CORS) lê daqui; o padrão é o
     // process.env. Existe pra o teste montar a API "atrás do Caddy" sem
     // mexer no ambiente do processo.
@@ -133,7 +140,7 @@ export function buildApp(
           serializers: {
             req: (req) => ({
               method: req.method,
-              url: ocultarTokenDoLembrete(req.url),
+              url: ocultarRetornoDoGoogle(ocultarTokenDoLembrete(req.url)),
               host: req.host,
               remoteAddress: req.ip,
               remotePort: req.socket?.remotePort,
@@ -212,6 +219,10 @@ export function buildApp(
   avisarDaChaveDoPix(app.pix, app.log);
 
   app.decorate("google", opts.google === undefined ? googleDoAmbiente(ambiente, app.log) : opts.google);
+  app.decorate(
+    "googleDoCliente",
+    opts.googleDoCliente === undefined ? googleDoClienteDoAmbiente(ambiente, app.log) : opts.googleDoCliente
+  );
 
   // Escopo só pras quatro rotas que recebem senha — as duas de login e
   // as duas de signup. Existe por causa do `await`: os contadores são
@@ -229,6 +240,7 @@ export function buildApp(
     registrarRotasAuth(comLimite, limites);
     registrarRotasAuthGoogle(comLimite, limites);
     registrarRotasAuthCliente(comLimite, limites);
+    registrarRotasAuthGoogleCliente(comLimite, limites, enderecoDasBarbearias(ambiente));
     registrarRotasLoginDoSuporte(comLimite, limites);
   });
 

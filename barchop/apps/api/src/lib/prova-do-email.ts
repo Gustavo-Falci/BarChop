@@ -10,6 +10,8 @@ export interface ProvaDoEmail {
   barbeariaId: string;
   email: string;
   telefone: string;
+  // Quando quem provou o e-mail foi o Google: a conta já nasce ligada.
+  googleSub?: string;
 }
 
 export function assinarProvaDoEmail(
@@ -42,7 +44,12 @@ export function lerProvaDoEmail(
     ) {
       return null;
     }
-    return { barbeariaId, email: p.email, telefone: p.telefone };
+    return {
+      barbeariaId,
+      email: p.email,
+      telefone: p.telefone,
+      ...(typeof p.googleSub === "string" ? { googleSub: p.googleSub } : {}),
+    };
   } catch {
     return null;
   }

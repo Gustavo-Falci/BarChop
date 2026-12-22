@@ -51,6 +51,14 @@ describe("verificadorDoGoogle", () => {
     expect(await verificador.conferir(await google.assinar({}, { aud: "outro.apps.googleusercontent.com" }))).toBeNull();
   });
 
+  it("com nonce pedido, recusa o comprovante de outro pedido ou sem nonce", async () => {
+    const google = await googleFalso();
+    const verificador = verificadorDoGoogle(CLIENTE, google.chaves);
+    expect(await verificador.conferir(await google.assinar({ nonce: "a" }), "a")).not.toBeNull();
+    expect(await verificador.conferir(await google.assinar({ nonce: "b" }), "a")).toBeNull();
+    expect(await verificador.conferir(await google.assinar({}), "a")).toBeNull();
+  });
+
   it("recusa outro emissor", async () => {
     const google = await googleFalso();
     const verificador = verificadorDoGoogle(CLIENTE, google.chaves);

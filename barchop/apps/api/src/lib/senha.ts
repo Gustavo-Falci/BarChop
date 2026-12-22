@@ -187,3 +187,11 @@ export async function regravarSeMaisFraco(
     log.warn({ erro }, "não foi possível regravar o hash da senha com o custo novo");
   }
 }
+
+// A conta criada (ou o convite aceito) pelo Google também ganha um
+// senhaHash, de um segredo sorteado que ninguém conhece: senhaHash nulo
+// é "convite pendente" no resto do sistema (agenda pública, plano,
+// equipe). Quem quiser senha usa o "Esqueci a senha".
+export async function hashSorteado(): Promise<string> {
+  return gerarHashSenha(randomBytes(32).toString("base64url"));
+}

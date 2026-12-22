@@ -1,0 +1,36 @@
+.acoes {
+  display: grid;
+  gap: var(--espaco-sm);
+  padding-top: var(--espaco-sm);
+}
+
+.apoio {
+  margin: 0 0 var(--espaco-sm);
+  color: var(--cor-ink-soft);
+  font-size: var(--texto-sm);
+}
+
+.semQuebra { white-space: nowrap; }
+
+/* Botão com cara de link: não disputa com o de entrar, mas tem o alvo
+   de toque de 44px e a tinta cheia, que passa contraste nos dois temas. */
+.link {
+  justify-self: center;
+  min-height: 44px;
+  padding: 0 var(--espaco-md);
+  border: 0;
+  background: none;
+  color: var(--cor-ink);
+  font: inherit;
+  font-size: var(--texto-sm);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link:focus-visible {
+  outline: 3px solid var(--cor-foco);
+  outline-offset: 2px;
+  border-radius: var(--raio-sm);
+}

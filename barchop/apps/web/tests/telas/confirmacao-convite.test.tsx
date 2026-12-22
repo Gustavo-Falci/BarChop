@@ -42,7 +42,7 @@ describe("confirmação: convite pra entrar", () => {
     await confirmar();
 
     const janela = await convite();
-    expect(within(janela).getByRole("button", { name: "Entrar ou criar conta" })).toBeInTheDocument();
+    expect(within(janela).getByRole("button", { name: "Entrar ou criar conta" })).toHaveFocus();
     expect(within(janela).getByRole("button", { name: "Continuar sem entrar" })).toBeInTheDocument();
     expect(falso.estado.agendamentos).toHaveLength(0);
   });
@@ -111,6 +111,21 @@ describe("confirmação: convite pra entrar", () => {
 
     await screen.findByText(/agendamento confirmado/i);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  // O campo está escondido pra quem entrou: o e-mail do rascunho não pode
+  // travar a confirmação nem desviar o lembrete do e-mail do cadastro.
+  it.each(["joao@exemplo.com", "joao@"])("logada, o e-mail do rascunho (%s) não vai pra API", async (email) => {
+    sessaoDoCliente("gr-barber").gravar("token");
+    gravarDadosDoCliente({ nome: "João", telefone: "(11) 99999-8888", email });
+    const falso = criarApiClientFalso();
+    const agendar = vi.spyOn(falso.publico, "agendar");
+    montar(falso);
+    await screen.findByLabelText("Quem vai ser atendido");
+    await confirmar();
+
+    await screen.findByText(/agendamento confirmado/i);
+    expect(agendar.mock.calls[0]?.[1].cliente).not.toHaveProperty("email");
   });
 
   it("de volta do login, diz que entrou e pede pra confirmar", async () => {

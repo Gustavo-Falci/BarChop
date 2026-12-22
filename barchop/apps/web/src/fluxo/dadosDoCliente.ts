@@ -1,6 +1,9 @@
 export interface DadosDoCliente {
   nome: string;
   telefone: string;
+  // O do lembrete, opcional. Fica no rascunho pra não se perder quando a
+  // pessoa vai entrar e volta.
+  email?: string;
 }
 
 // Fora da URL de propósito: URL entra em histórico, print e cabeçalho
@@ -20,7 +23,11 @@ export function lerDadosDoCliente(): DadosDoCliente | null {
   try {
     const dados = JSON.parse(bruto) as Partial<DadosDoCliente>;
     if (!dados?.nome || !dados?.telefone) return null;
-    return { nome: dados.nome, telefone: dados.telefone };
+    return {
+      nome: dados.nome,
+      telefone: dados.telefone,
+      ...(typeof dados.email === "string" && dados.email ? { email: dados.email } : {}),
+    };
   } catch {
     return null;
   }

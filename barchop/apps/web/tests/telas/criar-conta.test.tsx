@@ -408,6 +408,10 @@ describe("criar conta", () => {
       await screen.findByRole("heading", { level: 1, name: "Esse telefone já tem histórico aqui" });
       expect(screen.getByRole("link", { name: "Voltar ao agendamento" })).toHaveAttribute("href", VOLTA);
       expect(screen.queryByText(/seus horários continuam marcados/i)).toBeNull();
+
+      // O número pode já ter senha, e a API não diz: aí só entrando.
+      await userEvent.click(screen.getByRole("button", { name: "Entre com o e-mail dela" }));
+      expect(screen.getByRole("heading", { level: 1, name: "Entrar" })).toBeInTheDocument();
     });
   });
 

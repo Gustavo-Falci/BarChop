@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ErroDaApi } from "@barchop/api-client";
@@ -42,6 +42,7 @@ import { useDeslizeDoPasso } from "../movimento/passo";
 import { MarcaDeConfirmado } from "../componentes/MarcaDeConfirmado";
 import { DESLIZE, DURACAO } from "../movimento/tokens";
 import { CartaoDoLink } from "./CartaoDoLink";
+import { ConviteParaEntrar, NumeroComConta } from "./ConviteParaEntrar";
 
 // O último passo, e também onde a pessoa diz quem é. Eram duas telas —
 // "Quem é você?" com dois botões, depois o resumo — e a pergunta
@@ -63,7 +64,7 @@ import { CartaoDoLink } from "./CartaoDoLink";
 // aberta antes de decidir — um padrão resolvido no render ficaria
 // congelado desde a montagem e não pegaria esse intervalo.
 export function Confirmacao({ agora }: { agora?: Date } = {}) {
-  const { slug, servicoIds, data, hora, remarcar, profissional, pronto } = usePassoDoFluxo(
+  const { slug, servicoIds, data, hora, remarcar, profissional, aviso: recado, pronto } = usePassoDoFluxo(
     "confirmar",
     agora ?? new Date()
   );
@@ -96,8 +97,16 @@ export function Confirmacao({ agora }: { agora?: Date } = {}) {
   const [erroTelefone, setErroTelefone] = useState<string | undefined>();
   // Opcional, só pro lembrete deste horário. A API o grava no
   // agendamento, nunca no cadastro — o e-mail do cadastro é o login.
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => lerDadosDoCliente()?.email ?? "");
   const [erroEmail, setErroEmail] = useState<string | undefined>();
+  // A janela aberta: o convite pra entrar, ou o aviso de que o número já
+  // tem conta. Guarda quem o formulário identificou, já conferido.
+  const [janela, setJanela] = useState<{
+    tipo: "convite" | "numero";
+    cliente: DadosDoCliente;
+  } | null>(null);
+  const formulario = useRef<HTMLFormElement>(null);
+  const focarTelefone = useRef(false);
 
   const { dados: servicos, carregando, erro } = useRequisicao(
     () => api.publico.servicos(slug),
@@ -161,8 +170,31 @@ export function Confirmacao({ agora }: { agora?: Date } = {}) {
 
     // Guardado antes de enviar: se a API falhar, o que foi digitado
     // continua aí na próxima tentativa, mesmo recarregando a página.
-    gravarDadosDoCliente(validacao.dados);
+    gravarRascunho(validacao.dados);
     return validacao.dados;
+  }
+
+  function gravarRascunho(dados: { nome: string; telefone: string }) {
+    gravarDadosDoCliente({ ...dados, ...(email.trim() ? { email: email.trim() } : {}) });
+  }
+
+  // O login leva as escolhas todas, o profissional junto: sem ele, quem
+  // escolheu com quem cortar voltava com "quem estiver livre".
+  function irEntrar() {
+    if (nome.trim() && telefone.trim()) gravarRascunho({ nome, telefone });
+    router.push(
+      noHost(caminhoDoLogin(slug, "confirmar", { servicoIds, data, hora, remarcar, profissional }))
+    );
+  }
+
+  // Só fecha a janela que pediu: a saída anima, e a resposta da API pode
+  // abrir a outra antes de a primeira terminar de sair.
+  function fecharJanela(tipo: "convite" | "numero") {
+    setJanela((atual) => (atual?.tipo === tipo ? null : atual));
+    if (tipo === "numero" && focarTelefone.current) {
+      focarTelefone.current = false;
+      formulario.current?.querySelector<HTMLInputElement>('input[name="telefone"]')?.focus();
+    }
   }
 
   async function confirmar(evento: FormEvent) {
@@ -174,6 +206,17 @@ export function Confirmacao({ agora }: { agora?: Date } = {}) {
     const cliente = remarcar ? null : identificar();
     if (!remarcar && !cliente) return;
 
+    // Antes do convite: não faz sentido pedir pra entrar por um horário
+    // que já passou.
+    if (horarioExpirou()) return;
+    if (cliente && !conta) {
+      setJanela({ tipo: "convite", cliente });
+      return;
+    }
+    await enviar(cliente);
+  }
+
+  function horarioExpirou(): boolean {
     // Recalculado aqui, e não lido do `agora` capturado no render: a
     // pessoa pode ter chegado nesta tela minutos atrás e só decidido
     // confirmar agora — sem isso, um horário que passou enquanto a
@@ -192,8 +235,14 @@ export function Confirmacao({ agora }: { agora?: Date } = {}) {
           profissional,
         }))
       );
-      return;
+      return true;
     }
+    return false;
+  }
+
+  async function enviar(cliente: DadosDoCliente | null) {
+    // De novo: a pessoa pode ter ficado parada no convite.
+    if (enviando || horarioExpirou()) return;
 
     setEnviando(true);
     setAviso(undefined);
@@ -266,6 +315,11 @@ export function Confirmacao({ agora }: { agora?: Date } = {}) {
             profissional,
           }))
         );
+        return;
+      }
+
+      if (erro.codigo === "telefone_com_conta" && cliente && !conta) {
+        setJanela({ tipo: "numero", cliente });
         return;
       }
 
@@ -516,7 +570,10 @@ export function Confirmacao({ agora }: { agora?: Date } = {}) {
       {/* <form> de verdade: o Enter do teclado do celular confirma, o
           que nenhuma tela do fluxo fazia. `noValidate` porque quem
           valida é o validarDados, com as mensagens deste produto. */}
-      <form className={estilos.formulario} onSubmit={confirmar} noValidate>
+      <form ref={formulario} className={estilos.formulario} onSubmit={confirmar} noValidate>
+        {recado === "entrou" && conta ? (
+          <Aviso tom="sucesso">Você entrou. Confira o horário e confirme.</Aviso>
+        ) : null}
         {remarcar ? null : conta === null ? (
           // Enquanto a conta não foi apurada, nada de identidade: o
           // formulário apareceria por um instante e seria trocado pelo
@@ -560,6 +617,7 @@ export function Confirmacao({ agora }: { agora?: Date } = {}) {
             />
             <Campo
               rotulo="Telefone (WhatsApp)"
+              name="telefone"
               formato="telefone"
               valor={telefone}
               onChange={(proximo) => {
@@ -603,22 +661,31 @@ export function Confirmacao({ agora }: { agora?: Date } = {}) {
             <button
               type="button"
               className={estilos.link}
-              onClick={() =>
-                router.push(
-                  noHost(caminhoDoLogin(slug, "confirmar", {
-                    servicoIds,
-                    data,
-                    hora,
-                    remarcar,
-                  }))
-                )
-              }
+              onClick={irEntrar}
             >
               Entrar
             </button>
           </p>
         ) : null}
       </form>
+
+      {janela?.tipo === "convite" ? (
+        <ConviteParaEntrar
+          aoEntrar={irEntrar}
+          aoContinuar={() => void enviar(janela.cliente)}
+          aoFechar={() => fecharJanela("convite")}
+        />
+      ) : null}
+      {janela?.tipo === "numero" ? (
+        <NumeroComConta
+          telefone={janela.cliente.telefone}
+          aoEntrar={irEntrar}
+          aoTrocarNumero={() => {
+            focarTelefone.current = true;
+          }}
+          aoFechar={() => fecharJanela("numero")}
+        />
+      ) : null}
     </m.main>
   );
 }

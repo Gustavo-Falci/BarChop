@@ -4,7 +4,37 @@
 **Selected Milestone**: 1 — Onda 1 — Agenda que funciona (MVP + piloto)
 **Complexity**: Large
 
-## RETOMAR AQUI (2026-12-22 — cliente das barbearias: popup, SMS e login com Google, no ar) — vale mais que as seções abaixo
+## RETOMAR AQUI (2026-12-24 — entrar pelo Instagram com código do e-mail, Dependabot zerado, no ar) — vale mais que as seções abaixo
+
+**Estado:**
+- **`main` = merge deste PR de docs** (antes `1b91c70e`, #512). Nenhum PR aberto, nem do Dependabot.
+- **Produção:** API, web e Caddy no `1b91c70e`, com deploy do dono em 24/12. **Nada pede deploy.** Conferidos de fora: site, `www`, painel, API e certificados (até 05/03/2027).
+- **CI todo verde** na `main`, inclusive "Dependências com falha conhecida": check vermelho em PR agora é problema novo.
+- Branches do dia apagados com ok (`entrar-por-codigo-api`, `entrar-por-codigo-web`, `mysql2-sem-falha-conhecida`, `testes-sem-matchmedia`).
+
+**Feito em 24/12:**
+- **Entrar pelo Instagram, #508 (API) e #509 (web), ADR-0016.** O Instagram não diz quem é a pessoa, e o Google recusa navegador embutido. Lá dentro, o popup de finalizar pede o e-mail e um código de 6 números, sem senha; na primeira vez cria a conta com o nome e o telefone já digitados, e número com histórico confirma por SMS. "Continuar sem entrar" segue. A sessão do cliente passou de 7 para 90 dias, para todos. **O dono testou no celular, pelo Instagram, e funcionou.**
+- **#507 (redesenho do Entrar do cliente, de 22/12)** subiu no mesmo deploy.
+- **#510:** override `mysql2@<3.25.0` no `package.json` da raiz (GHSA-f763-mv98-7rv9).
+- **Dependabot:** #497 (Fastify com correções de segurança, Next, Stripe, pg-boss, Expo), #469 (imagem do Caddy), #472 (`motion` 15.0.3) e #512 (ferramentas de desenvolvimento, no lugar do #492). O #511 é nosso: os testes do site partem do computador também no `jsdom` 31.3, que passou a ter `matchMedia`.
+
+**Lições:**
+- **O Safari apaga o localStorage após 7 dias de uso sem visita:** a marca de sessão some e o cookie fica. O `retomarSessao.ts` pergunta à API uma vez; quem tocou em Sair continua fora.
+- **`docker compose up -d caddy` pode responder `Running` e não trocar nada.** Conferir o `CREATED` em `docker compose ps caddy`. Em 24/12 foi preciso `docker compose build caddy`, validar o Caddyfile e `docker compose up -d --no-deps --force-recreate caddy`.
+- **pg-boss novo pode migrar as próprias tabelas ao subir a API** (12.43: schema 48 para 49). Ver `pgboss.schema` no `package.json` do pacote antes de atualizar.
+- **PRs do Dependabot dividem o lockfile:** depois de cada merge os outros são refeitos, e um pode fechar e voltar com outro número (#492 virou #512).
+
+**Pendente:**
+1. **Próximo da fila: Relatórios, marco 3, PRs 2 a 4** (ver 18/12; plano `relatorios-completos.plan.md`).
+2. Instagram: o dono não disse se reabriu o link depois de fechar e apareceu logado, nem em qual aparelho testou.
+3. VM: apagar a imagem de reserva em alguns dias, se estiver tudo bem: `docker image rm barchop-caddy:anterior`.
+4. Branches antigos, apagar só com ok e depois de conferir um por um: `assunto-do-codigo-do-google`, `docs-retomar-12-12` (só local), `docs-retomar-22-12`, `expo-58` e seis `dependabot/*`. O `midia-instagram` estava **não mergeado** em 12/12: não apagar.
+5. Dono, de 22/12: desativar no Google Cloud o secret que deu erro (conferir antes que não é o em uso) e acompanhar o saldo da Comtele.
+6. Banco de dev `gr_barber` está muitas migrations atrás (a API dá 500): falta `migrate deploy`.
+7. De 21/12, sem confirmação do dono: "Continuar como…" sem o retângulo branco no escuro (#499), assunto do e-mail do código (#500) e tirar bloqueio pela agenda em produção.
+8. Continuam valendo os pendentes de 17/12 e 16/12 abaixo.
+
+## RETOMAR AQUI (2026-12-22 — cliente das barbearias: popup, SMS e login com Google, no ar) — histórico
 
 **Estado:**
 - **`main` = merge deste PR de docs** (antes `123e8ba9`, #505). Nenhum PR nosso aberto; os do Dependabot (#469, #472, #492, #497) seguem sem olhar.

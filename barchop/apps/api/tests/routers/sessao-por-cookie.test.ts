@@ -176,6 +176,7 @@ describe("sessão do cliente por cookie, uma por barbearia", () => {
     expect(resposta.statusCode).toBe(200);
     const [cookie] = cookiesDa(resposta);
     expect(cookie).toMatch(new RegExp(`^__Host-barchop_cliente_${slug}=[^;]+`));
+    expect(cookie).toContain(`Max-Age=${90 * 24 * 60 * 60}`);
     expect(cookie).toContain("HttpOnly");
     await app.close();
   });

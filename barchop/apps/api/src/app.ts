@@ -28,6 +28,7 @@ import { registrarRotaWebhookInfinitePayPlanos } from "./routers/webhook-infinit
 import { registrarRotaWebhookStripePlanos } from "./routers/webhook-stripe-planos";
 import { registrarRotaWebhookStripe } from "./routers/webhook-stripe";
 import { registrarRotasAuthCliente } from "./routers/auth-cliente";
+import { registrarRotasAuthCodigoCliente } from "./routers/auth-codigo-cliente";
 import { registrarRotasCaixa } from "./routers/caixa";
 import { registrarRotasRelatorios } from "./routers/relatorios";
 import {
@@ -240,6 +241,7 @@ export function buildApp(
     registrarRotasAuth(comLimite, limites);
     registrarRotasAuthGoogle(comLimite, limites);
     registrarRotasAuthCliente(comLimite, limites);
+    registrarRotasAuthCodigoCliente(comLimite, limites);
     registrarRotasAuthGoogleCliente(comLimite, limites, enderecoDasBarbearias(ambiente));
     registrarRotasLoginDoSuporte(comLimite, limites);
   });

@@ -15,7 +15,7 @@ import {
 } from "../lib/senha";
 import { contarEnvioNaoProvado } from "../lib/envios-nao-provados";
 import { sqlstate } from "../lib/erro-do-banco";
-import { lerProvaDoEmail, type ProvaDoEmail } from "../lib/prova-do-email";
+import { lerProvaDoEmail, provaVencida, type ProvaDoEmail } from "../lib/prova-do-email";
 import { tetoDeSmsPorDia, textoDoCodigoPorSms } from "../lib/sms";
 import { nomeParaEmail } from "../lib/texto-de-email";
 import { normalizarTelefoneObrigatorio } from "../lib/telefone";
@@ -78,7 +78,8 @@ const corpoSmsDoCadastro = {
 
 const corpoJuntar = {
   type: "object",
-  // Sem `senha` só quando a prova veio do Google (conferido na rota).
+  // Sem `senha` só quando a prova veio do Google ou da entrada só com o
+  // código (conferido na rota).
   required: ["prova", "codigo"],
   additionalProperties: false,
   properties: {
@@ -128,10 +129,6 @@ async function cadastroParaJuntar({ barbeariaId, telefone }: ProvaDoEmail) {
   const recusa = recusaDeJuntar(cadastro);
   if (recusa) throw recusa;
   return cadastro;
-}
-
-function provaVencida() {
-  return new ErroDeNegocio("A confirmação venceu. Comece de novo.", "prova_vencida");
 }
 
 // Públicas: são as telas de criar conta e entrar, abertas pelo link do
@@ -279,7 +276,7 @@ export function registrarRotasAuthCliente(
             where: { id: existente.id },
             // O carimbo derruba as sessões abertas: o hook recusa token
             // emitido antes dele. Quem esqueceu a senha porque o celular
-            // foi roubado não pode deixar o ladrão logado por 7 dias.
+            // foi roubado não pode deixar o ladrão logado por 90 dias.
             data: { senhaHash, senhaAlteradaEm: new Date() },
           })
         : await prisma.cliente.create({
@@ -359,7 +356,7 @@ export function registrarRotasAuthCliente(
       const prova = lerProvaDoEmail(app, request.body.prova, barbearia.id);
       if (!prova) throw provaVencida();
       const { senha } = request.body;
-      if (!prova.googleSub && senha === undefined) {
+      if (!prova.googleSub && !prova.semSenha && senha === undefined) {
         throw new ErroHttp(400, "requisicao_invalida", "informe a senha da conta");
       }
       await gastarTentativaDaConta(reply, `juntar-cadastro:${barbearia.id}:${prova.telefone}`);

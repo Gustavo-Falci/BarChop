@@ -91,12 +91,13 @@ export async function tratarTelefone(
     telefone: string;
     email: string;
     googleSub?: string;
+    semSenha?: boolean;
     tokenDaConta?: string;
     // Só é chamado quando há o que juntar.
     gerarHash: () => Promise<string>;
   }
 ): Promise<Desfecho> {
-  const { barbeariaId, telefone, email, googleSub } = quem;
+  const { barbeariaId, telefone, email, googleSub, semSenha } = quem;
   const outro = await prisma.cliente.findUnique({
     where: { barbeariaId_telefone: { barbeariaId, telefone } },
     select: { id: true, senhaHash: true, email: true },
@@ -131,6 +132,12 @@ export async function tratarTelefone(
   if (!recebeSms(telefone)) throw telefoneJaCadastrado();
   return {
     tipo: "confirmar",
-    prova: assinarProvaDoEmail(app, { barbeariaId, email, telefone, ...(googleSub ? { googleSub } : {}) }),
+    prova: assinarProvaDoEmail(app, {
+      barbeariaId,
+      email,
+      telefone,
+      ...(googleSub ? { googleSub } : {}),
+      ...(semSenha ? { semSenha } : {}),
+    }),
   };
 }

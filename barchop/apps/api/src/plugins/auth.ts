@@ -57,6 +57,16 @@ export interface PayloadProvaDoEmail {
   email: string;
   telefone: string;
   googleSub?: string;
+  semSenha?: boolean;
+  exp: number;
+}
+
+// O e-mail provado pelo código, de quem ainda não tem cadastro
+// (ADR-0016). Também não é identidade.
+export interface PayloadProvaDoCodigo {
+  tipo: "prova_do_codigo";
+  barbeariaId: string;
+  email: string;
   exp: number;
 }
 
@@ -133,6 +143,7 @@ declare module "@fastify/jwt" {
       | PayloadSuporte
       | PayloadContaDoAgendamento
       | PayloadProvaDoEmail
+      | PayloadProvaDoCodigo
       | PayloadEstadoDoGoogle
       | PayloadEntregaDoGoogle
       | PayloadProvaDoGoogle;
@@ -165,6 +176,12 @@ export function registrarAuth(app: App): void {
 // cedo evitou retrofitar tratamento de 401 e novo login nas telas.
 const VALIDADE_DA_SESSAO = "7d";
 
+// A do cliente é longa (ADR-0016): quem corta todo mês entrava de novo a
+// cada visita. O que ela abre são os horários da própria pessoa, e a
+// troca de senha a derruba na hora. Igual ao cookie
+// (lib/sessao-por-cookie.ts).
+const VALIDADE_DA_SESSAO_DO_CLIENTE = "90d";
+
 // A do Suporte é curta: a conta confirma pagamentos, troca links e fala
 // com todos os donos, e o token mora no navegador. Sete dias era tempo
 // demais pra um token roubado valer (auditoria de 15/11, SEC-008). Duas
@@ -178,7 +195,11 @@ export function assinarSessao(
   app: Pick<App, "jwt">,
   payload: PayloadBarbeiro | PayloadCliente | PayloadSuporte
 ): string {
-  const validade = payload.tipo === "suporte" ? VALIDADE_DA_SESSAO_DO_SUPORTE : VALIDADE_DA_SESSAO;
+  const validade = {
+    barbeiro: VALIDADE_DA_SESSAO,
+    cliente: VALIDADE_DA_SESSAO_DO_CLIENTE,
+    suporte: VALIDADE_DA_SESSAO_DO_SUPORTE,
+  }[payload.tipo];
   return app.jwt.sign(payload, { expiresIn: validade });
 }
 
@@ -365,7 +386,7 @@ export function agendaVisivel(request: FastifyRequest): { barbeiroId?: string } 
 
 // Hook onRequest do escopo do cliente. Espelho do `autenticar`: recusa
 // o tipo que não é o seu antes de tocar no banco, e consulta o cadastro
-// pra que apagar um cliente invalide o token na hora, não em sete dias.
+// pra que apagar um cliente invalide o token na hora, não em 90 dias.
 export async function autenticarCliente(request: FastifyRequest, reply?: FastifyReply): Promise<void> {
   const { payload, pedido } = verificarSessao(request, reply, "cliente");
 

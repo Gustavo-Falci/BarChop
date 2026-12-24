@@ -39,7 +39,8 @@ export const CABECALHO_DA_BARBEARIA = "x-barchop-barbearia";
 const HORA = 60 * 60;
 const DURACAO: Record<TipoDeSessao, number> = {
   painel: 7 * 24 * HORA,
-  cliente: 7 * 24 * HORA,
+  // O mesmo prazo do token do cliente (plugins/auth.ts, ADR-0016).
+  cliente: 90 * 24 * HORA,
   // O mesmo prazo do token do suporte (plugins/auth.ts, SEC-008).
   suporte: 2 * HORA,
 };

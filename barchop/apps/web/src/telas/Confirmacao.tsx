@@ -23,6 +23,7 @@ import {
   lerHorarioConfirmado,
   limparHorarioConfirmado,
 } from "../fluxo/horarioConfirmado";
+import { useNavegadorEmbutido } from "../fluxo/entradaPeloGoogle";
 import { gerarIcs } from "../fluxo/ics";
 import { profissionaisQueFazem } from "../fluxo/profissionais";
 import { useContaDoCliente, validarDados } from "../fluxo/identificacao";
@@ -43,6 +44,7 @@ import { MarcaDeConfirmado } from "../componentes/MarcaDeConfirmado";
 import { DESLIZE, DURACAO } from "../movimento/tokens";
 import { CartaoDoLink } from "./CartaoDoLink";
 import { ConviteParaEntrar, NumeroComConta } from "./ConviteParaEntrar";
+import { ConvitePorCodigo } from "./ConvitePorCodigo";
 
 // O último passo, e também onde a pessoa diz quem é. Eram duas telas —
 // "Quem é você?" com dois botões, depois o resumo — e a pergunta
@@ -72,7 +74,9 @@ export function Confirmacao({ agora }: { agora?: Date } = {}) {
   const router = useRouter();
   const noHost = useNoHost();
   const api = useApi();
-  const { conta, esquecer } = useContaDoCliente(slug);
+  const { conta, esquecer, entrar } = useContaDoCliente(slug);
+  const embutido = useNavegadorEmbutido();
+  const [entrouAqui, setEntrouAqui] = useState(false);
 
   // O cartão do link do horário (06/11) volta depois de recarregar a
   // página, até o Concluir: lido uma vez, na montagem, só se a URL é a
@@ -197,7 +201,7 @@ export function Confirmacao({ agora }: { agora?: Date } = {}) {
   // abrir a outra antes de a primeira terminar de sair.
   function fecharJanela(tipo: "convite" | "numero") {
     setJanela((atual) => (atual?.tipo === tipo ? null : atual));
-    if (tipo === "numero" && focarTelefone.current) {
+    if (focarTelefone.current) {
       focarTelefone.current = false;
       formulario.current?.querySelector<HTMLInputElement>('input[name="telefone"]')?.focus();
     }
@@ -577,7 +581,7 @@ export function Confirmacao({ agora }: { agora?: Date } = {}) {
           que nenhuma tela do fluxo fazia. `noValidate` porque quem
           valida é o validarDados, com as mensagens deste produto. */}
       <form ref={formulario} className={estilos.formulario} onSubmit={confirmar} noValidate>
-        {recado === "entrou" && conta ? (
+        {(recado === "entrou" || entrouAqui) && conta ? (
           <Aviso tom="sucesso">Você entrou. Confira o horário e confirme.</Aviso>
         ) : null}
         {remarcar ? null : conta === null ? (
@@ -675,7 +679,24 @@ export function Confirmacao({ agora }: { agora?: Date } = {}) {
         ) : null}
       </form>
 
-      {janela?.tipo === "convite" ? (
+      {janela?.tipo === "convite" && embutido ? (
+        <ConvitePorCodigo
+          slug={slug}
+          cliente={janela.cliente}
+          email={email.trim()}
+          nomeDaBarbearia={perfil.dados?.nome}
+          aoEntrar={(sessao) => {
+            entrar(sessao);
+            setEntrouAqui(true);
+          }}
+          aoContinuar={() => void enviar(janela.cliente)}
+          aoTrocarNumero={() => {
+            focarTelefone.current = true;
+          }}
+          aoFechar={() => fecharJanela("convite")}
+        />
+      ) : null}
+      {janela?.tipo === "convite" && !embutido ? (
         <ConviteParaEntrar
           google={google}
           aoEntrar={irEntrar}

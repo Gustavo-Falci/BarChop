@@ -36,10 +36,9 @@ export function formatarCpf(cpf: string): string {
 }
 
 // A data em que a versão atual dos textos passou a valer. Muda junto com
-// qualquer mudança nos termos ou na privacidade (a última: a versão
-// final, sem o aviso de revisão, com bases legais, dados fora do Brasil,
-// cookies, prazos e foro), e a novidade do painel avisa.
-export const VIGENCIA = "12 de dezembro de 2026";
+// qualquer mudança nos termos ou na privacidade (a última: a conta do
+// cliente sem senha, que fica aberta por até 90 dias), e a novidade do painel avisa.
+export const VIGENCIA = "24 de dezembro de 2026";
 
 export function ouAPreencher(valor: string | null): string {
   return valor ?? "a preencher";

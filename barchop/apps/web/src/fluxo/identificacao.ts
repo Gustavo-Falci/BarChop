@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { normalizarTelefone, TelefoneInvalido } from "@barchop/formato";
-import type { ClienteSerializado } from "@barchop/types";
+import type { ClienteSerializado, SessaoCliente } from "@barchop/types";
 import { useApi } from "../api/ProvedorDaApi";
 import { sessaoDoCliente } from "../sessao/armazenamento";
 import type { DadosDoCliente } from "./dadosDoCliente";
@@ -57,6 +57,9 @@ export type Conta = ClienteSerializado | false | null;
 export function useContaDoCliente(slug: string): {
   conta: Conta;
   esquecer: () => void;
+  // Entrou sem sair da tela (o código no popup): a API já devolveu o
+  // cadastro.
+  entrar: (sessao: SessaoCliente) => void;
 } {
   const api = useApi();
   const [conta, setConta] = useState<Conta>(null);
@@ -87,6 +90,10 @@ export function useContaDoCliente(slug: string): {
 
   return {
     conta,
+    entrar: (sessao) => {
+      sessaoDoCliente(slug).gravar(sessao.token);
+      setConta(sessao.cliente);
+    },
     esquecer: () => {
       // Só a API apaga o cookie httpOnly. Falhar aqui não prende ninguém:
       // a marca sai do navegador e a tela volta ao login do mesmo jeito.

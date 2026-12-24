@@ -34,3 +34,17 @@
   outline-offset: 2px;
   border-radius: var(--raio-sm);
 }
+
+/* O código por e-mail dentro da folha (24/12). */
+.formulario { display: grid; gap: var(--espaco-md); }
+.formulario > button[type="submit"] { min-height: 48px; }
+.email { overflow-wrap: anywhere; }
+
+.saidas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--espaco-lg);
+}
+.saidas .link { padding: 0; }
+.link:disabled { opacity: 1; cursor: default; }

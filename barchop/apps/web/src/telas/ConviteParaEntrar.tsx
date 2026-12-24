@@ -3,7 +3,7 @@
 import { Botao } from "../componentes/Botao";
 import { Folha } from "../componentes/Folha";
 import estilos from "./ConviteParaEntrar.module.css";
-import { BotaoDoGoogleDoCliente, GoogleForaDoAplicativo } from "./GoogleDoCliente";
+import { BotaoDoGoogleDoCliente } from "./GoogleDoCliente";
 
 // O que o botão do Google precisa pra trazer a pessoa de volta.
 interface Google {
@@ -41,7 +41,6 @@ export function ConviteParaEntrar({
         <div className={estilos.acoes}>
           <BotaoDoGoogleDoCliente {...google} />
           <Botao onClick={aoEntrar}>Entrar ou criar conta</Botao>
-          <GoogleForaDoAplicativo />
           <button
             type="button"
             className={estilos.link}
@@ -87,7 +86,6 @@ export function NumeroComConta({
           </p>
           <BotaoDoGoogleDoCliente {...google} />
           <Botao onClick={aoEntrar}>Entrar na minha conta</Botao>
-          <GoogleForaDoAplicativo />
           <button
             type="button"
             className={estilos.link}

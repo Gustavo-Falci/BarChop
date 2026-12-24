@@ -155,7 +155,10 @@ import type {
   OpcoesDeAgendar,
   ConfirmacaoDoTelefone,
   DefinicaoDeSenhaDoCliente,
+  CadastroPorCodigo,
   EntradaPeloGoogle,
+  EntradaPorCodigo,
+  FaltaCadastro,
   FaltaTelefone,
   TelefoneAConfirmar,
   TelefoneDoGoogle,
@@ -284,6 +287,8 @@ export interface EstadoFalso {
   telefonesComHistorico?: string[];
   // Telefones (só os dígitos) que a API confirma por SMS antes de juntar.
   telefonesPorSms?: string[];
+  // E-mails que o código prova e que ainda não têm cadastro.
+  emailsSemConta?: string[];
   // A conta Google que ainda não tem cadastro. Sem semente, já tem.
   googleSemConta?: { email: string; nome: string | null };
   // A trilha do dono: quais passos já estão feitos. Sem semente, nenhum
@@ -574,6 +579,7 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
     lembretesVencidos: [...(semente.lembretesVencidos ?? [])],
     telefonesComHistorico: [...(semente.telefonesComHistorico ?? [])],
     telefonesPorSms: [...(semente.telefonesPorSms ?? [])],
+    emailsSemConta: [...(semente.emailsSemConta ?? [])],
     googleSemConta: semente.googleSemConta,
     proximosHorarios: semente.proximosHorarios,
     agendaCheia: semente.agendaCheia ?? false,
@@ -2013,6 +2019,31 @@ export function criarApiClientFalso(semente: SementeFalsa = {}) {
         }
         // O nome do cadastro fica, como na API.
         estado.cliente = { ...estado.cliente, temConta: true };
+        return { token: "jwt-falso-cliente", cliente: estado.cliente };
+      },
+      async entrarComCodigo(slug: string, entrada: EntradaPorCodigo): Promise<SessaoCliente | FaltaCadastro> {
+        exigirSlug(slug);
+        if (entrada.codigo !== CODIGO_DO_CLIENTE_FALSO) {
+          throw new ErroDaApi(422, "codigo_invalido", "código inválido ou vencido");
+        }
+        if (estado.emailsSemConta?.includes(entrada.email)) {
+          return { faltaCadastro: true, prova: "prova-do-codigo" };
+        }
+        return { token: "jwt-falso-cliente", cliente: estado.cliente };
+      },
+      async completarCadastroPorCodigo(
+        slug: string,
+        dados: CadastroPorCodigo
+      ): Promise<SessaoCliente | TelefoneAConfirmar> {
+        exigirSlug(slug);
+        const digitos = dados.telefone.replace(/\D/g, "");
+        if (estado.telefonesComHistorico?.includes(digitos)) {
+          throw new ErroDaApi(422, "telefone_ja_cadastrado", "este telefone já tem cadastro na barbearia");
+        }
+        if (estado.telefonesPorSms?.includes(digitos)) {
+          return { telefoneAConfirmar: true, prova: `prova-${digitos}` };
+        }
+        estado.cliente = { ...estado.cliente, nome: dados.nome, telefone: dados.telefone, temConta: true };
         return { token: "jwt-falso-cliente", cliente: estado.cliente };
       },
       async entrarComGoogle(slug: string, _entrada: EntradaPeloGoogle): Promise<SessaoCliente | FaltaTelefone> {

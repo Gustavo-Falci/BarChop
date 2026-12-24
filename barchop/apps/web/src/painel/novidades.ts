@@ -10,6 +10,12 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    data: "2026-12-24",
+    titulo: "Seu cliente entra sem senha pelo Instagram",
+    texto:
+      "Quem abre a sua página pelo Instagram ou pelo Facebook agora entra com um código que chega no e-mail, sem senha e sem sair do agendamento. E a conta do cliente fica aberta por até 90 dias, em vez de 7, em qualquer navegador. A política de privacidade fala dos novos prazos.",
+  },
+  {
     data: "2026-12-12",
     titulo: "Termos e privacidade na versão final",
     texto:

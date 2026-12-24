@@ -336,6 +336,21 @@ describe("api pública", () => {
     ]);
   });
 
+  it("entra com o código do e-mail e completa o cadastro com a prova", async () => {
+    const fetchFalso = vi.fn(async (_url: string, _init?: RequestInit) => respostaJson({ faltaCadastro: true }, 202));
+    const { publico } = clientComFetch(fetchFalso);
+    const cadastro = { prova: "p1", nome: "Ana", telefone: "(11) 99999-8888" };
+    await publico.entrarComCodigo("gr-barber", { email: "ana@gmail.com", codigo: "123456" });
+    await publico.completarCadastroPorCodigo("gr-barber", cadastro);
+
+    const base = "https://api.exemplo.br/barbearias/gr-barber/auth/cliente/entrar-com-codigo";
+    expect(fetchFalso.mock.calls.map(([url]) => url)).toEqual([base, `${base}/cadastro`]);
+    expect(fetchFalso.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
+      { email: "ana@gmail.com", codigo: "123456" },
+      cadastro,
+    ]);
+  });
+
   it("o login com Google e o telefone de quem veio dele", async () => {
     const fetchFalso = vi.fn(async (_url: string, _init?: RequestInit) => respostaJson({ faltaTelefone: true }, 202));
     const { publico } = clientComFetch(fetchFalso);

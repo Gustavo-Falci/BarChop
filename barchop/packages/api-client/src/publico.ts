@@ -79,8 +79,27 @@ export interface TelefoneAConfirmar {
 export interface ConfirmacaoDoTelefone {
   prova: string;
   codigo: string;
-  // Sem ela só quando quem provou o e-mail foi o Google.
+  // Sem ela só quando a prova veio do Google ou da entrada só com o código.
   senha?: string;
+}
+
+// Entrar com o código do e-mail, sem senha (ADR-0016).
+export interface EntradaPorCodigo {
+  email: string;
+  codigo: string;
+}
+
+// O e-mail foi provado e não tem cadastro. A `prova` vale 20 minutos.
+export interface FaltaCadastro {
+  faltaCadastro: true;
+  prova: string;
+}
+
+export interface CadastroPorCodigo {
+  prova: string;
+  nome: string;
+  telefone: string;
+  tokenDaConta?: string;
 }
 
 // O login com Google (ADR-0015): o que voltou no endereço, e o
@@ -269,6 +288,26 @@ export function criarApiPublica(requisicao: Requisicao) {
       return requisicao(`/barbearias/${slug}/auth/cliente/telefone/confirmar`, {
         metodo: "POST",
         corpo: confirmacao,
+        abreSessao: true,
+      });
+    },
+
+    entrarComCodigo(slug: string, entrada: EntradaPorCodigo): Promise<SessaoCliente | FaltaCadastro> {
+      return requisicao(`/barbearias/${slug}/auth/cliente/entrar-com-codigo`, {
+        metodo: "POST",
+        corpo: entrada,
+        abreSessao: true,
+      });
+    },
+
+    // Cria (ou junta) a conta de quem entrou com o código pela primeira vez.
+    completarCadastroPorCodigo(
+      slug: string,
+      dados: CadastroPorCodigo
+    ): Promise<SessaoCliente | TelefoneAConfirmar> {
+      return requisicao(`/barbearias/${slug}/auth/cliente/entrar-com-codigo/cadastro`, {
+        metodo: "POST",
+        corpo: dados,
         abreSessao: true,
       });
     },

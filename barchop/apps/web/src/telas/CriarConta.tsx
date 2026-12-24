@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import type { ErroDaApi } from "@barchop/api-client";
 import type { SessaoCliente } from "@barchop/types";
 import { useApi } from "../api/ProvedorDaApi";
@@ -45,13 +46,17 @@ import { EntradaComGoogle } from "./GoogleDoCliente";
 // Quem veio do Google (ADR-0015) já provou o e-mail e não cria senha:
 // começa em "telefone", a única coisa que falta, e segue dali igual.
 //
+// Quem entrou com o código do e-mail (ADR-0016) também: começa em
+// "quemE", com nome e telefone, e no meio de um agendamento volta direto
+// pra ele, sem a tela de conta criada.
+//
 // Duas colunas no desktop (11/12): título e etapas à esquerda, o
 // formulário à direita, os campos um embaixo do outro.
 //
 // Vindo do "Criar conta" da tela de sucesso, o formulário chega
 // preenchido com o que a pessoa digitou ao agendar, e o token daquele
 // agendamento vai junto pra API juntar o cadastro que nasceu nele.
-type Etapa = "dados" | "telefone" | "codigo" | "sms" | "pronta" | "historico" | "comConta";
+type Etapa = "dados" | "telefone" | "quemE" | "codigo" | "sms" | "pronta" | "historico" | "comConta";
 
 // O que foi pedido na etapa dos dados, já conferido: é o que vai pra API
 // na etapa do código, mesmo que a pessoa volte e mexa nos campos.
@@ -59,7 +64,7 @@ interface Pedido {
   nome: string;
   telefone: string;
   email: string;
-  // Quem veio do Google não tem.
+  // Quem veio do Google ou do código não tem.
   senha?: string;
 }
 
@@ -78,30 +83,35 @@ export function CriarConta({
   noAgendamento = null,
   query = "",
   google = null,
+  porCodigo = null,
   sugestao = null,
   aoEntrar,
-  aoVencerGoogle,
+  aoVencer,
 }: {
   slug: string;
   // A da página, pro botão do Google trazer a pessoa de volta.
   query?: string;
   google?: QuemVeioDoGoogle | null;
+  // O e-mail já provado pelo código, sem cadastro.
+  porCodigo?: { prova: string; email: string } | null;
   // Nome e e-mail do Google quando ele não basta como prova: só
   // preenchem os campos, e o código por e-mail segue valendo.
   sugestao?: { nome: string; email: string } | null;
-  aoVencerGoogle: (porque: string) => void;
+  // A prova do Google ou do código venceu.
+  aoVencer: (porque: string) => void;
   noAgendamento?: AgendamentoEmAndamento | null;
   // Pra onde o "Ver meus horários" leva: o mesmo destino do Entrar.
   destino: string;
   aoEntrar: () => void;
 }) {
   const api = useApi();
+  const router = useRouter();
   // Um horário confirmado antes, na mesma aba, não é o que está em
   // andamento agora: os dois nunca se misturam.
   const [doAgendamento] = useState(() => (noAgendamento ? null : lerCadastroDoAgendamento(slug)));
   const [inicial] = useState(() => (noAgendamento ? lerDadosDoCliente() : doAgendamento));
 
-  const inicio: Etapa = google ? "telefone" : "dados";
+  const inicio: Etapa = google ? "telefone" : porCodigo ? "quemE" : "dados";
   const [etapa, setEtapa] = useState<Etapa>(inicio);
   const [nome, setNome] = useState(inicial?.nome || sugestao?.nome || "");
   const [telefone, setTelefone] = useState(inicial?.telefone ?? "");
@@ -209,14 +219,45 @@ export function CriarConta({
     if (sessao) concluir(sessao);
   }
 
+  async function completarPorCodigo(quem: { prova: string; email: string }) {
+    limparErros();
+    const nomeAparado = nome.trim();
+    const numero = conferirTelefone(telefone);
+    if (nomeAparado.length < 2) setErroNome("Informe seu nome");
+    if (!numero.valor) setErroTelefone(numero.erro);
+    if (nomeAparado.length < 2 || !numero.valor) return;
+
+    setPedido({ nome: nomeAparado, telefone: numero.valor, email: quem.email });
+    setEnviando(true);
+    let sessao: SessaoCliente | undefined;
+    let aConfirmar: string | undefined;
+    try {
+      const resposta = await api.publico.completarCadastroPorCodigo(slug, {
+        prova: quem.prova,
+        nome: nomeAparado,
+        telefone: numero.valor,
+        ...tokenDoHorario(numero.valor),
+      });
+      if ("telefoneAConfirmar" in resposta) aConfirmar = resposta.prova;
+      else sessao = resposta;
+    } catch (causa) {
+      tratarRecusa(causa as ErroDaApi);
+    }
+    if (aConfirmar) await mandarPrimeiroSms(aConfirmar);
+    setEnviando(false);
+    if (sessao) concluir(sessao);
+  }
+
   // As recusas que o código do e-mail e o Google têm em comum.
   function tratarRecusa(erro: ErroDaApi) {
     if (erro.codigo === "telefone_ja_cadastrado") {
       setEtapa("historico");
     } else if (erro.codigo === "telefone_com_conta") {
       setEtapa("comConta");
+    } else if (erro.codigo === "prova_vencida") {
+      aoVencer(erro.mensagem || "A confirmação venceu. Comece de novo.");
     } else if (erro.codigo === "google_vencido" || erro.codigo === "google_de_outra_conta") {
-      aoVencerGoogle(erro.mensagem || "A entrada com o Google venceu. Tente de novo.");
+      aoVencer(erro.mensagem || "A entrada com o Google venceu. Tente de novo.");
     } else if (erro.codigo === "tentativas_excedidas") {
       setAviso(mensagemDoLimite(erro));
     } else {
@@ -280,7 +321,8 @@ export function CriarConta({
     // Com a conta, o cartão do link na tela de sucesso perdeu a razão
     // de existir: o horário está na Minha conta.
     limparHorarioConfirmado();
-    setEtapa("pronta");
+    if (porCodigo && noAgendamento) router.push(destino);
+    else setEtapa("pronta");
   }
 
   async function mandarPrimeiroSms(novaProva: string) {
@@ -330,8 +372,8 @@ export function CriarConta({
         titulo="Esse número já tem conta aqui"
         apoio={
           <>
-            Pra usar o <b className={estilos.semQuebra}>{pedido.telefone}</b>, entre com o e-mail e a
-            senha dessa conta.
+            Pra usar o <b className={estilos.semQuebra}>{pedido.telefone}</b>, entre com o e-mail
+            {porCodigo ? "" : " e a senha"} dessa conta.
           </>
         }
       >
@@ -404,6 +446,62 @@ export function CriarConta({
 
           <Botao type="submit" carregando={enviando}>
             Continuar
+          </Botao>
+        </form>
+      </Moldura>
+    );
+  }
+
+  if (etapa === "quemE" && porCodigo) {
+    return (
+      <Moldura
+        voltar={
+          <button type="button" className={estilos.voltar} onClick={aoEntrar}>
+            <IconeSeta width="16" height="16" className={estilos.setaDeVolta} />
+            Trocar e-mail
+          </button>
+        }
+        titulo="Falta só dizer quem é você"
+        apoio="É a sua primeira vez aqui. É pelo telefone que a barbearia te reconhece."
+      >
+        <form
+          className={estilos.formulario}
+          noValidate
+          onSubmit={(evento) => {
+            evento.preventDefault();
+            void completarPorCodigo(porCodigo);
+          }}
+        >
+          <Campo
+            rotulo="Nome"
+            autoComplete="name"
+            maxLength={NOME_MAX}
+            valor={nome}
+            onChange={(proximo) => {
+              setNome(proximo);
+              setErroNome(undefined);
+            }}
+            erro={erroNome}
+          />
+          <Campo
+            rotulo="Telefone (WhatsApp)"
+            formato="telefone"
+            inputMode="tel"
+            autoComplete="tel"
+            maxLength={TELEFONE_MAX}
+            apoio="Use o mesmo dos seus agendamentos: o histórico vem junto."
+            valor={telefone}
+            onChange={(proximo) => {
+              setTelefone(proximo);
+              setErroTelefone(undefined);
+            }}
+            erro={erroTelefone}
+          />
+
+          {aviso ? <Aviso>{aviso}</Aviso> : null}
+
+          <Botao type="submit" carregando={enviando}>
+            Criar conta e continuar
           </Botao>
         </form>
       </Moldura>

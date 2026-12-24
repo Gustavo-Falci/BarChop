@@ -59,13 +59,3 @@
   height: 1px;
   background: var(--cor-line-strong);
 }
-
-.nota {
-  margin: 0;
-  padding: 12px 14px;
-  border: var(--borda-padrao) solid var(--cor-line);
-  border-radius: var(--raio-md);
-  color: var(--cor-ink-soft);
-  font-size: var(--texto-sm);
-}
-.nota b { color: var(--cor-ink); }

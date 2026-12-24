@@ -55,7 +55,8 @@ export function Privacidade() {
           </li>
           <li>
             Dos clientes da barbearia: nome, telefone, e-mail (quando informado) e os agendamentos, com os serviços e
-            as observações. De quem cria uma conta na página da barbearia, também a senha, guardada só como hash.
+            as observações. De quem cria uma conta na página da barbearia, também a senha, se a pessoa criar uma,
+            guardada só como hash.
           </li>
           <li>
             Dos clientes que assinam um plano da barbearia: as assinaturas, as mensalidades recebidas e os usos de cada
@@ -182,8 +183,8 @@ export function Privacidade() {
       <SecaoLegal id="cookies" titulo="Cookies e o que fica no seu navegador">
         <p>
           O BarChop usa cookies de sessão: um que mantém você conectado ao painel e um para cada barbearia em que
-          você entrou na sua conta de cliente. Nenhum script da página consegue lê-los; duram até 7 dias e são
-          apagados quando você sai.
+          você entrou na sua conta de cliente. Nenhum script da página consegue lê-los. O do painel dura até 7 dias, e o da conta de
+          cliente, até 90; os dois são apagados quando você sai.
         </p>
         <p>
           No site do BarChop e na página de cadastro, os cookies do Google Ads entram só se você aceitar no aviso de
@@ -197,7 +198,8 @@ export function Privacidade() {
           a vista da agenda, as novidades já vistas, uma marca de que há sessão e, durante o agendamento, o nome, o
           telefone e o e-mail digitados, apagados quando o horário é marcado. Quem entra
           com o Google na página de uma barbearia tem também, só naquela aba, um código de segurança e o horário
-          escolhido, apagados na volta do Google.
+          escolhido, apagados na volta do Google. Quem entra com o código do e-mail tem, também só naquela aba, o
+          e-mail que espera o código, por até 10 minutos.
         </p>
         <p>
           A contagem de visitas da página inicial soma um ao total do dia, uma vez por visita, e não identifica

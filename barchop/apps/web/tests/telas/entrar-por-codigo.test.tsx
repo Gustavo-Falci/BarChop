@@ -167,6 +167,32 @@ describe("no popup da confirmação", () => {
     await waitFor(() => expect(screen.getByLabelText(/telefone/i)).toHaveFocus());
   });
 
+  it("trocar o número não pede outro código do e-mail", async () => {
+    const falso = criarApiClientFalso({ emailsSemConta: [EMAIL] });
+    const original = falso.publico.completarCadastroPorCodigo;
+    falso.publico.completarCadastroPorCodigo = async () => {
+      throw new ErroDaApi(422, "telefone_com_conta", "x");
+    };
+    const pedir = vi.spyOn(falso.publico, "pedirCodigoDoCliente");
+    await ateOCodigo(falso);
+    await digitarCodigo();
+    await clicar("Usar outro número");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    const completar = vi.fn(original);
+    falso.publico.completarCadastroPorCodigo = completar;
+    await userEvent.clear(screen.getByLabelText(/telefone/i));
+    await userEvent.type(screen.getByLabelText(/telefone/i), "11966665555");
+    await clicar("Confirmar agendamento");
+    expect(await screen.findByText(/Você entrou/)).toBeInTheDocument();
+    expect(pedir).toHaveBeenCalledTimes(1);
+    expect(completar).toHaveBeenCalledTimes(1);
+    expect(completar.mock.calls[0]![1]).toMatchObject({
+      prova: "prova-do-codigo",
+      telefone: expect.stringMatching(/96666-?5555/),
+    });
+  });
+
   it("SMS fora do ar: cai no aviso do histórico", async () => {
     const falso = criarApiClientFalso({ emailsSemConta: [EMAIL] });
     falso.publico.completarCadastroPorCodigo = async () => ({ telefoneAConfirmar: true, prova: "p" });
@@ -235,6 +261,28 @@ describe("na página de entrar", () => {
       nome: "Ana Lima",
       telefone: TELEFONE,
     });
+  });
+
+  it("quem acabou de agendar sem entrar leva o horário pra conta", async () => {
+    navegacaoFalsa.redefinir({ query: { criar: "1" } });
+    sessionStorage.setItem(
+      "agendamento.confirmado",
+      JSON.stringify({
+        slug: "gr-barber",
+        agendamento: { id: "a9", data: "2026-11-06", horaInicio: "14:30", servicos: [] },
+        linkDoHorario: "x",
+        nome: "Ana Lima",
+        telefone: TELEFONE,
+        tokenDaConta: "conta-a9",
+      })
+    );
+    const falso = montar(criarApiClientFalso({ emailsSemConta: [EMAIL] }));
+    const completar = vi.spyOn(falso.publico, "completarCadastroPorCodigo");
+    expect(screen.getByRole("heading", { name: "Criar conta" })).toBeInTheDocument();
+    await entrarComCodigo();
+    await clicar("Criar conta e continuar");
+    expect(await screen.findByRole("heading", { name: "Conta criada" })).toBeInTheDocument();
+    expect(completar).toHaveBeenCalledWith("gr-barber", expect.objectContaining({ tokenDaConta: "conta-a9" }));
   });
 
   it("prova vencida volta ao e-mail com o motivo", async () => {

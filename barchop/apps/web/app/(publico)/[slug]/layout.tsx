@@ -7,6 +7,7 @@ import { BarraDaBarbearia } from "../../../src/fluxo/BarraDaBarbearia";
 import { metadataDaBarbearia } from "../../../src/fluxo/metadataDaBarbearia";
 import { cssDaAparencia, scriptDoModo } from "../../../src/fluxo/aparenciaDaPagina";
 import { OuvinteDaPrevia } from "../../../src/fluxo/OuvinteDaPrevia";
+import { RetomarSessao } from "../../../src/fluxo/RetomarSessao";
 import { EntradaDaTela } from "../../../src/movimento/EntradaDaTela";
 import { ID_DA_PUBLICADA } from "../../../src/fluxo/previa";
 import { procurarBarbearia } from "../../../src/fluxo/slugAtual";
@@ -89,6 +90,7 @@ export default async function LayoutDaBarbearia({
           pelo rascunho. Fora dele, não faz nada. */}
       <OuvinteDaPrevia />
       {modo ? <script dangerouslySetInnerHTML={{ __html: modo }} /> : null}
+      <RetomarSessao />
       <ProvedorDaApi>
         {/* O wrapper só existe pra declarar as larguras do fluxo (ver o
             CSS): a barra e a coluna leem a mesma variável daqui. */}

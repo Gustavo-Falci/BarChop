@@ -7,6 +7,7 @@ import { useApi } from "../api/ProvedorDaApi";
 import { Aviso } from "../componentes/Aviso";
 import { Botao } from "../componentes/Botao";
 import { Campo } from "../componentes/Campo";
+import { Carregando } from "../componentes/Carregando";
 import { Folha } from "../componentes/Folha";
 import { mensagemDoLimite } from "../fluxo/contaDoCliente";
 import type { DadosDoCliente } from "../fluxo/dadosDoCliente";
@@ -18,6 +19,13 @@ import estilos from "./ConviteParaEntrar.module.css";
 // "Cliente: entrar pelo Instagram"). Tudo acontece na folha: e-mail,
 // código e, se for o caso, o SMS. Na primeira vez, o nome e o telefone são
 // os que a pessoa acabou de digitar, e nada mais é perguntado.
+// O e-mail que o código já provou, sem conta ainda. Quem abre a folha guarda:
+// trocar o número não pode pedir outro código.
+export interface EmailProvado {
+  prova: string;
+  email: string;
+}
+
 type Desvio = { tipo: "sms"; prova: string } | { tipo: "comConta" } | { tipo: "historico" };
 
 export function ConvitePorCodigo({
@@ -25,6 +33,8 @@ export function ConvitePorCodigo({
   cliente,
   email,
   nomeDaBarbearia,
+  provado,
+  aoProvar,
   aoEntrar,
   aoContinuar,
   aoTrocarNumero,
@@ -35,6 +45,8 @@ export function ConvitePorCodigo({
   // O do lembrete, se a pessoa digitou.
   email: string;
   nomeDaBarbearia?: string;
+  provado: EmailProvado | null;
+  aoProvar: (provado: EmailProvado | null) => void;
   aoEntrar: (sessao: SessaoCliente) => void;
   aoContinuar: () => void;
   aoTrocarNumero: () => void;
@@ -55,20 +67,36 @@ export function ConvitePorCodigo({
     slug,
     emailInicial: email,
     aoEntrar: concluir,
-    async aoFaltarCadastro({ prova }) {
-      try {
-        const resposta = await api.publico.completarCadastroPorCodigo(slug, {
-          prova,
-          nome: cliente.nome,
-          telefone: cliente.telefone,
-        });
-        if (!("telefoneAConfirmar" in resposta)) concluir(resposta);
-        else await mandarPrimeiroSms(resposta.prova);
-      } catch (causa) {
-        recusar(causa as ErroDaApi);
-      }
+    async aoFaltarCadastro(novo) {
+      aoProvar(novo);
+      await completar(novo.prova);
     },
   });
+
+  async function completar(prova: string) {
+    try {
+      const resposta = await api.publico.completarCadastroPorCodigo(slug, {
+        prova,
+        nome: cliente.nome,
+        telefone: cliente.telefone,
+      });
+      if (!("telefoneAConfirmar" in resposta)) concluir(resposta);
+      else await mandarPrimeiroSms(resposta.prova);
+    } catch (causa) {
+      recusar(causa as ErroDaApi);
+    }
+  }
+
+  // Voltou com outro número: o e-mail já está provado.
+  const continuando = useRef(false);
+  const [retomando, setRetomando] = useState(provado !== null);
+  useEffect(() => {
+    if (!provado || continuando.current) return;
+    continuando.current = true;
+    void completar(provado.prova).finally(() => setRetomando(false));
+    // Só ao abrir.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function recusar(erro: ErroDaApi) {
     if (erro.codigo === "telefone_com_conta") setDesvio({ tipo: "comConta" });
@@ -77,6 +105,7 @@ export function ConvitePorCodigo({
     } else {
       // O código já foi gasto: recomeça pelo e-mail, com o motivo.
       setDesvio(null);
+      aoProvar(null);
       entrada.trocarEmail(
         erro.codigo === "tentativas_excedidas"
           ? mensagemDoLimite(erro)
@@ -98,7 +127,7 @@ export function ConvitePorCodigo({
   }
 
   // Trocar de etapa tira do lugar o botão que tinha o foco.
-  const etapa = desvio?.tipo ?? (entrada.enviadoPara ? "codigo" : "email");
+  const etapa = desvio?.tipo ?? (retomando ? "retomando" : entrada.enviadoPara ? "codigo" : "email");
   const etapaAnterior = useRef(etapa);
   useEffect(() => {
     if (etapaAnterior.current === etapa) return;
@@ -108,6 +137,7 @@ export function ConvitePorCodigo({
 
   const titulo = {
     email: "Entre pra cuidar do seu horário",
+    retomando: "Entrando",
     codigo: "Digite o código",
     sms: "Confirme seu número",
     comConta: "Esse número já tem conta aqui",
@@ -139,6 +169,8 @@ export function ConvitePorCodigo({
         );
         return (
           <div className={estilos.acoes} ref={corpo}>
+            {etapa === "retomando" ? <Carregando /> : null}
+
             {etapa === "email" ? (
               <>
                 <p className={estilos.apoio}>
@@ -200,6 +232,7 @@ export function ConvitePorCodigo({
                 <Botao
                   onClick={() => {
                     setDesvio(null);
+                    aoProvar(null);
                     entrada.trocarEmail();
                   }}
                 >

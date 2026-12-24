@@ -44,7 +44,7 @@ import { MarcaDeConfirmado } from "../componentes/MarcaDeConfirmado";
 import { DESLIZE, DURACAO } from "../movimento/tokens";
 import { CartaoDoLink } from "./CartaoDoLink";
 import { ConviteParaEntrar, NumeroComConta } from "./ConviteParaEntrar";
-import { ConvitePorCodigo } from "./ConvitePorCodigo";
+import { ConvitePorCodigo, type EmailProvado } from "./ConvitePorCodigo";
 
 // O último passo, e também onde a pessoa diz quem é. Eram duas telas —
 // "Quem é você?" com dois botões, depois o resumo — e a pergunta
@@ -77,6 +77,7 @@ export function Confirmacao({ agora }: { agora?: Date } = {}) {
   const { conta, esquecer, entrar } = useContaDoCliente(slug);
   const embutido = useNavegadorEmbutido();
   const [entrouAqui, setEntrouAqui] = useState(false);
+  const [provado, setProvado] = useState<EmailProvado | null>(null);
 
   // O cartão do link do horário (06/11) volta depois de recarregar a
   // página, até o Concluir: lido uma vez, na montagem, só se a URL é a
@@ -685,7 +686,10 @@ export function Confirmacao({ agora }: { agora?: Date } = {}) {
           cliente={janela.cliente}
           email={email.trim()}
           nomeDaBarbearia={perfil.dados?.nome}
+          provado={provado}
+          aoProvar={setProvado}
           aoEntrar={(sessao) => {
+            setProvado(null);
             entrar(sessao);
             setEntrouAqui(true);
           }}

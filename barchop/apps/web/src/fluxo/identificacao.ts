@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { normalizarTelefone, TelefoneInvalido } from "@barchop/formato";
 import type { ClienteSerializado, SessaoCliente } from "@barchop/types";
 import { useApi } from "../api/ProvedorDaApi";
 import { sessaoDoCliente } from "../sessao/armazenamento";
+import { useTemSessaoDoCliente } from "../sessao/useSessaoDoCliente";
 import type { DadosDoCliente } from "./dadosDoCliente";
 
 const PEDE_DDD = "Informe o DDD e o número, como (11) 99999-8888";
@@ -63,9 +64,14 @@ export function useContaDoCliente(slug: string): {
 } {
   const api = useApi();
   const [conta, setConta] = useState<Conta>(null);
+  const temSessao = useTemSessaoDoCliente(slug);
+  // O cadastro veio com o login: não busca de novo.
+  const entrouAqui = useRef(false);
 
   useEffect(() => {
-    if (!sessaoDoCliente(slug).ler()) {
+    if (temSessao === undefined || (temSessao && entrouAqui.current)) return;
+    if (!temSessao) {
+      entrouAqui.current = false;
       setConta(false);
       return;
     }
@@ -86,11 +92,12 @@ export function useContaDoCliente(slug: string): {
     return () => {
       vivo = false;
     };
-  }, [api, slug]);
+  }, [api, slug, temSessao]);
 
   return {
     conta,
     entrar: (sessao) => {
+      entrouAqui.current = true;
       sessaoDoCliente(slug).gravar(sessao.token);
       setConta(sessao.cliente);
     },

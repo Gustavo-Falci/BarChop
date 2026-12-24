@@ -199,7 +199,7 @@ export function Privacidade() {
           telefone e o e-mail digitados, apagados quando o horário é marcado. Quem entra
           com o Google na página de uma barbearia tem também, só naquela aba, um código de segurança e o horário
           escolhido, apagados na volta do Google. Quem entra com o código do e-mail tem, também só naquela aba, o
-          e-mail que espera o código, por até 10 minutos.
+          e-mail que espera o código, apagado quando a pessoa entra ou fecha a aba.
         </p>
         <p>
           A contagem de visitas da página inicial soma um ao total do dia, uma vez por visita, e não identifica

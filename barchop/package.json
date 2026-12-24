@@ -25,7 +25,8 @@
   "pnpm": {
     "overrides": {
       "@prisma/config>effect": "^3.22.1",
-      "cross-spawn@<7.1.2": "^7.1.2"
+      "cross-spawn@<7.1.2": "^7.1.2",
+      "mysql2@<3.25.0": "^3.25.0"
     }
   }
 }

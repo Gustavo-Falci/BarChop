@@ -64,3 +64,12 @@ if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.sho
     this.dispatchEvent(new Event("close"));
   };
 }
+
+// O jsdom passou a ter `matchMedia` na 31.3, e a tela simulada dele cai
+// nas consultas de celular e liga a rolagem da home, que pede o
+// ResizeObserver que ele não tem. Sem ele, todo teste parte do
+// computador, como antes; quem precisa de outra tela põe o seu dublê
+// (tests/ajudantes/tela.ts).
+if (typeof window !== "undefined") {
+  Object.defineProperty(window, "matchMedia", { configurable: true, writable: true, value: undefined });
+}

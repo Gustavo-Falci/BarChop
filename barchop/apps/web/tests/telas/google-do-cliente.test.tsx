@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CODIGO_DO_SMS_FALSO, criarApiClientFalso, ErroDaApi } from "@barchop/api-client";
 import { ProvedorDaApi } from "../../src/api/ProvedorDaApi";
 import { gravarDadosDoCliente, lerDadosDoCliente } from "../../src/fluxo/dadosDoCliente";
-import { aplicativoQueEmbute, navegador } from "../../src/fluxo/entradaPeloGoogle";
+import { ehNavegadorEmbutido, navegador } from "../../src/fluxo/entradaPeloGoogle";
 import { sessaoDoCliente } from "../../src/sessao/armazenamento";
 import { Confirmacao } from "../../src/telas/Confirmacao";
 import { Entrar } from "../../src/telas/Entrar";
@@ -77,18 +77,18 @@ describe("a ida", () => {
     expect(botao()).toBeInTheDocument();
   });
 
-  it("dentro do Instagram, explica em vez de mostrar um botão que não funciona", () => {
+  it("dentro do Instagram, não aparece: ali quem entra é o código do e-mail", () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(INSTAGRAM);
     montar();
     expect(botao()).toBeNull();
-    expect(screen.getByText(/não abre dentro do Instagram/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Receber código" })).toBeInTheDocument();
   });
 
   it("reconhece os navegadores embutidos, e só eles", () => {
-    expect(aplicativoQueEmbute(INSTAGRAM)).toBe("do Instagram");
-    expect(aplicativoQueEmbute("Mozilla/5.0 [FBAN/FBIOS;FBAV/450.0]")).toBe("do Facebook");
-    expect(aplicativoQueEmbute("Mozilla/5.0 (Linux; Android 15; Pixel 9; wv) Chrome/130")).toBe("deste aplicativo");
-    expect(aplicativoQueEmbute("Mozilla/5.0 (Linux; Android 15; Pixel 9) Chrome/130 Mobile Safari/537.36")).toBeNull();
+    expect(ehNavegadorEmbutido(INSTAGRAM)).toBe(true);
+    expect(ehNavegadorEmbutido("Mozilla/5.0 [FBAN/FBIOS;FBAV/450.0]")).toBe(true);
+    expect(ehNavegadorEmbutido("Mozilla/5.0 (Linux; Android 15; Pixel 9; wv) Chrome/130")).toBe(true);
+    expect(ehNavegadorEmbutido("Mozilla/5.0 (Linux; Android 15; Pixel 9) Chrome/130 Mobile Safari/537.36")).toBe(false);
   });
 });
 

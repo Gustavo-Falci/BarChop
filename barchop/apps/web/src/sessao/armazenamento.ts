@@ -73,8 +73,27 @@ export const sessaoDoBarbeiro = sessaoNoCookie("sessao.barbeiro");
 
 // Por barbearia, porque o login do cliente é por barbearia: a sessão que
 // vale em /barbearias/gr-barber não vale na de ninguém mais.
+//
+// Sair deixa anotado que não há sessão, em vez de só apagar: sem nada
+// anotado, o site pergunta à API (retomarSessao.ts), e um "Sair" que não
+// chegou nela traria a conta de volta num celular emprestado.
+const SEM_SESSAO = "fora";
+const chaveDoCliente = (slug: string) => `sessao.cliente.${slug}`;
+
 export function sessaoDoCliente(slug: string): Sessao {
-  return sessaoNoCookie(`sessao.cliente.${slug}`);
+  const chave = chaveDoCliente(slug);
+  const base = sessaoNaChave(chave);
+  const noCookie = sessaoNoCookie(chave);
+  return {
+    ...noCookie,
+    ler: () => (base.ler() === SEM_SESSAO ? null : noCookie.ler()),
+    limpar: () => base.gravar(SEM_SESSAO),
+  };
+}
+
+// Nada anotado: ou nunca entrou, ou o navegador apagou a marca.
+export function nuncaSoubeDaSessao(slug: string): boolean {
+  return sessaoNaChave(chaveDoCliente(slug)).ler() === null;
 }
 
 // O slug não vem do GET /me, que devolve só barbeariaId — ele chega no

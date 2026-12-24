@@ -23,6 +23,7 @@ import {
 import {
   mensagemDaVolta,
   recolherVoltaDoGoogle,
+  useNavegadorEmbutido,
   type QuemVeioDoGoogle,
   type VoltaDoGoogle,
 } from "../fluxo/entradaPeloGoogle";
@@ -32,6 +33,7 @@ import { IconeSeta } from "../painel/icones";
 import { sessaoDoCliente } from "../sessao/armazenamento";
 import { CriarConta } from "./CriarConta";
 import estilos from "./Entrar.module.css";
+import { EntrarPorCodigo } from "./EntrarPorCodigo";
 import { EntradaComGoogle } from "./GoogleDoCliente";
 import { useNoHost } from "../tenant/ProvedorDoHost";
 
@@ -128,6 +130,11 @@ export function Entrar() {
   const [aviso, setAviso] = useState<string | undefined>();
   const [enviando, setEnviando] = useState(false);
   const [veioDoGoogle, setVeioDoGoogle] = useState<QuemVeioDoGoogle | null>(null);
+  // Dentro do Instagram, o código por e-mail no lugar do Google e da
+  // senha (ADR-0016), a não ser que a pessoa prefira a senha.
+  const embutido = useNavegadorEmbutido();
+  const [comSenha, setComSenha] = useState(false);
+  const [provado, setProvado] = useState<{ prova: string; email: string } | null>(null);
   const [sugestao, setSugestao] = useState<{ nome: string; email: string } | null>(null);
 
   // Só no navegador existe o fragmento do endereço, e ele é lido uma vez.
@@ -403,6 +410,42 @@ export function Entrar() {
     );
   }
 
+  if (provado) {
+    return (
+      <CriarConta
+        slug={slug}
+        destino={destino}
+        noAgendamento={noAgendamento}
+        porCodigo={provado}
+        aoEntrar={() => {
+          limparErros();
+          setProvado(null);
+        }}
+        aoVencer={(porque) => {
+          setProvado(null);
+          setAviso(porque);
+        }}
+      />
+    );
+  }
+
+  if (embutido && !comSenha && modo !== "recuperar") {
+    return (
+      <EntrarPorCodigo
+        slug={slug}
+        criando={modo === "criar"}
+        noAgendamento={noAgendamento}
+        avisoInicial={aviso}
+        aoEntrar={concluir}
+        aoFaltarCadastro={setProvado}
+        aoPreferirSenha={() => {
+          limparErros();
+          setComSenha(true);
+        }}
+      />
+    );
+  }
+
   if (modo === "entrar") {
     return (
       <main className={`${estilos.pagina} ${estilos.duasColunas}`}>
@@ -428,6 +471,18 @@ export function Entrar() {
 
         <div className={`${estilos.principal} ${estilos.cartao}`}>
           <EntradaComGoogle slug={slug} query={query.toString()} />
+          {embutido ? (
+            <button
+              type="button"
+              className={estilos.link}
+              onClick={() => {
+                limparErros();
+                setComSenha(false);
+              }}
+            >
+              Receber um código no e-mail
+            </button>
+          ) : null}
 
           {/* <form> e não um <div> com onClick: sem ele o Enter não envia,
               e o gerenciador de senhas do celular não reconhece o par
@@ -501,7 +556,7 @@ export function Entrar() {
           setVeioDoGoogle(null);
           trocarModo("entrar");
         }}
-        aoVencerGoogle={(porque) => {
+        aoVencer={(porque) => {
           setVeioDoGoogle(null);
           trocarModo("entrar");
           setAviso(porque);

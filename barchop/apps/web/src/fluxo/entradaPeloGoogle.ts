@@ -99,22 +99,22 @@ export function recolherVoltaDoGoogle(slug: string): VoltaDoGoogle | null {
 }
 
 // O Google recusa login no navegador embutido dos aplicativos, e é por
-// ele que se abre o link da bio. O nome do aplicativo, ou null.
-export function aplicativoQueEmbute(agente: string): string | null {
-  if (/Instagram/i.test(agente)) return "do Instagram";
-  if (/FBAN|FBAV|FB_IAB/.test(agente)) return "do Facebook";
-  // O WebView do Android se identifica assim, seja qual for o aplicativo.
-  if (/; wv\)/.test(agente)) return "deste aplicativo";
-  return null;
+// ele que se abre o link da bio: Instagram, Facebook e o WebView do
+// Android, que se identifica com `wv` seja qual for o aplicativo.
+export function ehNavegadorEmbutido(agente: string): boolean {
+  return /Instagram/i.test(agente) || /FBAN|FBAV|FB_IAB/.test(agente) || /; wv\)/.test(agente);
 }
 
 const semMudanca = () => () => {};
 
-// "botao": dá pra entrar com o Google. Um texto: o aplicativo que não
-// deixa. Null: desligado no build, ou ainda montando no servidor.
-export function useGoogleDoCliente(): { botao: true } | { aplicativo: string } | null {
-  const agente = useSyncExternalStore(semMudanca, () => navigator.userAgent, () => null);
-  if (!clienteDoGoogle() || agente === null) return null;
-  const aplicativo = aplicativoQueEmbute(agente);
-  return aplicativo ? { aplicativo } : { botao: true };
+// Null enquanto monta no servidor, que não sabe quem é o navegador.
+export function useNavegadorEmbutido(): boolean | null {
+  return useSyncExternalStore(semMudanca, () => ehNavegadorEmbutido(navigator.userAgent), () => null);
+}
+
+// Dá pra entrar com o Google? Não no build sem o Client ID, nem dentro de
+// um aplicativo: ali quem entra é o código por e-mail (ADR-0016).
+export function useGoogleDoCliente(): boolean {
+  const embutido = useNavegadorEmbutido();
+  return embutido === false && Boolean(clienteDoGoogle());
 }

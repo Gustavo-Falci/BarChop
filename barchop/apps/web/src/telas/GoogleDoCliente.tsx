@@ -19,7 +19,7 @@ interface Props {
 export function BotaoDoGoogleDoCliente({ slug, query, antesDeSair }: Props) {
   const google = useGoogleDoCliente();
   const [falhou, setFalhou] = useState(false);
-  if (!google || !("botao" in google)) return null;
+  if (!google) return null;
 
   return (
     <>
@@ -40,23 +40,10 @@ export function BotaoDoGoogleDoCliente({ slug, query, antesDeSair }: Props) {
   );
 }
 
-// Aberto dentro do Instagram (ou parecido): como chegar ao Google.
-export function GoogleForaDoAplicativo() {
-  const google = useGoogleDoCliente();
-  if (!google || !("aplicativo" in google)) return null;
-  return (
-    <p className={estilos.nota}>
-      Quer usar o Google? Ele não abre dentro {google.aplicativo}. Toque em <b>⋯</b> no alto da tela
-      e em <b>Abrir no navegador</b>.
-    </p>
-  );
-}
-
 // O bloco do alto do Entrar e do Criar conta.
 export function EntradaComGoogle(props: Props) {
   const google = useGoogleDoCliente();
   if (!google) return null;
-  if ("aplicativo" in google) return <GoogleForaDoAplicativo />;
   return (
     <div className={estilos.bloco}>
       <BotaoDoGoogleDoCliente {...props} />

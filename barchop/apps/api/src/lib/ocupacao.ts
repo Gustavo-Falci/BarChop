@@ -1,12 +1,12 @@
+import { db } from "@barchop/database";
 import type { OcupacaoDoDia } from "@barchop/types";
-import { dateParaHora } from "./horas";
+import { dataParaDate, dateParaHora, horaDoBanco } from "./horas";
 import {
   aplicarBloqueios,
-  INCLUIR_PAUSAS,
   janelaEfetiva,
   pausaComoOcupado,
-  PODE_ATENDER,
-  type ClientePrisma,
+  quemPodeAtender,
+  type DiaDaJornada,
   type IntervaloOcupado,
   type LinhaDeHorario,
 } from "./disponibilidade";
@@ -59,49 +59,96 @@ export function minutosAgendados(
     .reduce((total, agendamento) => total + emMinutos(agendamento.horaFim) - emMinutos(agendamento.horaInicio), 0);
 }
 
+// As contas de disponibilidade.ts pedem hora como Date; o Prisma 8 lê
+// texto. A conversão fica toda aqui, na saída do banco.
+function horaOuNada(hora: string | null): Date | null {
+  return hora === null ? null : horaDoBanco(hora);
+}
+
+function faixa(linha: { horaInicio: string; horaFim: string }): IntervaloOcupado {
+  return { horaInicio: horaDoBanco(linha.horaInicio), horaFim: horaDoBanco(linha.horaFim) };
+}
+
+function linhaDeHorario(
+  linha: { horaAbertura: string | null; horaFechamento: string | null; fechado: boolean } | null
+): LinhaDeHorario | null {
+  if (!linha) return null;
+  return {
+    horaAbertura: horaOuNada(linha.horaAbertura),
+    horaFechamento: horaOuNada(linha.horaFechamento),
+    fechado: linha.fechado,
+  };
+}
+
 // Uma consulta por tabela, como o `agendaDoPeriodo`, e o resto em
 // memória. `somente` restringe a um membro: o profissional vê só a dele.
-export async function ocupacaoDoDia(
-  db: ClientePrisma,
-  params: { barbeariaId: string; data: Date; dataIso: string; somente?: string }
-): Promise<OcupacaoDoDia> {
-  const { barbeariaId, data, dataIso, somente } = params;
+export async function ocupacaoDoDia(params: {
+  barbeariaId: string;
+  data: string;
+  somente?: string;
+}): Promise<OcupacaoDoDia> {
+  const { barbeariaId, data, somente } = params;
+  const dia = dataParaDate(data);
   // getUTCDay: a Date foi construída em UTC por dataParaDate.
-  const diaSemana = data.getUTCDay();
+  const diaSemana = dia.getUTCDay();
 
-  const membros = await db.barbeiro.findMany({
-    where: { barbeariaId, ...PODE_ATENDER, ...(somente ? { id: somente } : {}) },
-    orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
-    select: { id: true, nome: true },
-  });
+  const daCasa = quemPodeAtender(barbeariaId);
+  const membros = await (somente ? daCasa.where({ id: somente }) : daCasa)
+    .orderBy([(b) => b.criadoEm.asc(), (b) => b.id.asc()])
+    .select("id", "nome")
+    .all();
   const ids = membros.map((membro) => membro.id);
 
   const [funcionamento, excecao, jornadas, bloqueios, agendamentos] = await Promise.all([
-    db.horarioFuncionamento.findUnique({
-      where: { barbeariaId_diaSemana: { barbeariaId, diaSemana } },
-    }),
-    db.excecaoHorario.findUnique({
-      where: { barbeariaId_data: { barbeariaId, data } },
-      select: { horaAbertura: true, horaFechamento: true, fechado: true },
-    }),
-    db.jornadaProfissional.findMany({ where: { barbeiroId: { in: ids }, diaSemana }, include: INCLUIR_PAUSAS }),
-    db.bloqueio.findMany({
-      where: { barbeiroId: { in: ids }, dataInicio: { lte: data }, dataFim: { gte: data } },
-      select: { barbeiroId: true, dataInicio: true, dataFim: true, horaInicio: true, horaFim: true },
-    }),
-    db.agendamento.findMany({
-      where: { barbeariaId, barbeiroId: { in: ids }, data, status: { in: [...OCUPAM] } },
-      select: { barbeiroId: true, horaInicio: true, horaFim: true, status: true },
-    }),
+    db.orm.public.HorarioFuncionamento.where({ barbeariaId, diaSemana })
+      .select("horaAbertura", "horaFechamento", "fechado")
+      .first()
+      .then(linhaDeHorario),
+    db.orm.public.ExcecaoHorario.where({ barbeariaId, data })
+      .select("horaAbertura", "horaFechamento", "fechado")
+      .first()
+      .then(linhaDeHorario),
+    db.orm.public.JornadaProfissional.where({ diaSemana })
+      .where((j) => j.barbeiroId.in(ids))
+      .select("barbeiroId", "modo", "horaInicio", "horaFim")
+      .include("pausas", (pausas) =>
+        pausas.orderBy((p) => p.horaInicio.asc()).select("horaInicio", "horaFim")
+      )
+      .all(),
+    db.orm.public.Bloqueio.where((b) => b.barbeiroId.in(ids))
+      .where((b) => b.dataInicio.lte(data))
+      .where((b) => b.dataFim.gte(data))
+      .select("barbeiroId", "dataInicio", "dataFim", "horaInicio", "horaFim")
+      .all(),
+    db.orm.public.Agendamento.where({ barbeariaId, data })
+      .where((a) => a.barbeiroId.in(ids))
+      .where((a) => a.status.in([...OCUPAM]))
+      .select("barbeiroId", "horaInicio", "horaFim", "status")
+      .all(),
   ]);
 
   const profissionais = membros.map((membro) => {
-    const jornada = jornadas.find((dia) => dia.barbeiroId === membro.id) ?? null;
+    const lida = jornadas.find((linha) => linha.barbeiroId === membro.id);
+    const jornada: DiaDaJornada | null = lida
+      ? {
+          modo: lida.modo,
+          horaInicio: horaOuNada(lida.horaInicio),
+          horaFim: horaOuNada(lida.horaFim),
+          pausas: lida.pausas.map(faixa),
+        }
+      : null;
     const expediente = janelaEfetiva(excecao ?? funcionamento, jornada);
     const { janela, ocupados: bloqueados } = aplicarBloqueios(
       expediente,
-      bloqueios.filter((bloqueio) => bloqueio.barbeiroId === membro.id),
-      data
+      bloqueios
+        .filter((bloqueio) => bloqueio.barbeiroId === membro.id)
+        .map((bloqueio) => ({
+          dataInicio: dataParaDate(bloqueio.dataInicio),
+          dataFim: dataParaDate(bloqueio.dataFim),
+          horaInicio: horaOuNada(bloqueio.horaInicio),
+          horaFim: horaOuNada(bloqueio.horaFim),
+        })),
+      dia
     );
     const pausas = pausaComoOcupado(jornada);
     const aberto = !expediente.fechado && expediente.horaAbertura && expediente.horaFechamento;
@@ -113,7 +160,9 @@ export async function ocupacaoDoDia(
       nome: membro.nome,
       minutosDeTrabalho: minutosDeTrabalho(janela, [...bloqueados, ...pausas]),
       minutosAgendados: minutosAgendados(
-        agendamentos.filter((agendamento) => agendamento.barbeiroId === membro.id)
+        agendamentos
+          .filter((agendamento) => agendamento.barbeiroId === membro.id)
+          .map((agendamento) => ({ ...faixa(agendamento), status: agendamento.status }))
       ),
       // O expediente ANTES dos bloqueios: a agenda desenha o bloqueio
       // por cima, com o motivo, e sombreia só o que é fechado de fato.
@@ -125,7 +174,7 @@ export async function ocupacaoDoDia(
   });
 
   return {
-    data: dataIso,
+    data,
     casa: {
       minutosDeTrabalho: profissionais.reduce((total, p) => total + p.minutosDeTrabalho, 0),
       minutosAgendados: profissionais.reduce((total, p) => total + p.minutosAgendados, 0),

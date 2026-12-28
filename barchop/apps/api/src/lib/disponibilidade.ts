@@ -1,4 +1,4 @@
-import type { Prisma } from "@barchop/database";
+import { db as banco, type Prisma } from "@barchop/database";
 import { REGRAS_PADRAO, regraQueRecusa } from "@barchop/formato";
 import {
   calcularHorariosDisponiveis,
@@ -220,6 +220,14 @@ export const PODE_ATENDER = {
   atende: true,
   senhaHash: { not: null },
 } as const;
+
+// O mesmo critério no Prisma 8. Os dois ficam lado a lado até a agenda
+// mudar de cliente (.claude/plans/prisma-8.plan.md).
+export function quemPodeAtender(barbeariaId: string) {
+  return banco.orm.public.Barbeiro.where({ barbeariaId, ativo: true, atende: true }).where((b) =>
+    b.senhaHash.isNotNull()
+  );
+}
 
 // Os candidatos do "qualquer um": quem pode atender e faz todos os
 // serviços pedidos, na ordem de entrada na equipe (que desempata).

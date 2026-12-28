@@ -25,6 +25,11 @@ export function dateParaHora(d: Date): string {
   return `${h}:${m}`;
 }
 
+// `@db.Time` como o Prisma 8 devolve: texto com segundos ("10:00:00").
+export function horaDoBanco(hora: string): Date {
+  return horaParaDate(hora.slice(0, 5));
+}
+
 export function dataParaDate(data: string): Date {
   const partes = PADRAO_DATA.exec(data);
   if (!partes) throw new RangeError(`data inválida: ${data}`);

@@ -1,4 +1,4 @@
-import type { Prisma } from "@barchop/database";
+import { db } from "@barchop/database";
 import {
   contarAtendimentos,
   contarClientes,
@@ -32,7 +32,8 @@ import type {
 } from "@barchop/types";
 import { acertoNaTela, contarOAcerto } from "./caixa";
 import { ErroDeNegocio } from "./erro-negocio";
-import { agoraNaBarbearia, dataParaDate, dateParaData } from "./horas";
+import { agoraNaBarbearia } from "./horas";
+import { obrigatoria } from "./relacao";
 
 // Os relatórios de dinheiro (PRD relatorios, marco 1, plano
 // relatorios-dinheiro): o faturamento de um período e o histórico do
@@ -40,9 +41,10 @@ import { agoraNaBarbearia, dataParaDate, dateParaData } from "./horas";
 // mesmos do caixa do dia: o período é a soma dos caixas dos seus dias.
 // `somente` = o profissional logado, recortado como no caixa do dia.
 
+// As datas em texto (AAAA-MM-DD), como o Prisma 8 lê e grava `@db.Date`.
 export interface PeriodoDoRelatorio {
-  de: Date;
-  ate: Date;
+  de: string;
+  ate: string;
 }
 
 // O schema da rota já garante o formato; aqui, data que existe, fim
@@ -51,49 +53,65 @@ export function periodoDoRelatorio(de: string, ate: string): PeriodoDoRelatorio 
   if (!periodoValido(de, ate)) {
     throw new ErroDeNegocio("período inválido: o fim vem depois do começo, em até 366 dias", "periodo_invalido");
   }
-  return { de: dataParaDate(de), ate: dataParaDate(ate) };
+  return { de, ate };
 }
-
-const SELECT_PAGAMENTO = {
-  data: true,
-  forma: true,
-  atendenteId: true,
-  recebidoPorId: true,
-  servicosCentavos: true,
-  descontoCentavos: true,
-  gorjetaCentavos: true,
-  partes: { select: { beneficiarioId: true, motivo: true, valorCentavos: true } },
-} as const;
-
-const SELECT_MENSALIDADE = {
-  data: true,
-  forma: true,
-  recebidoPorId: true,
-  valorCentavos: true,
-  casaCentavos: true,
-  assinatura: { select: { plano: { select: { vendedorId: true } } } },
-} as const;
-
-type PagamentoLido = Prisma.PagamentoGetPayload<{ select: typeof SELECT_PAGAMENTO }>;
-type MensalidadeLida = Prisma.RecebimentoDoPlanoGetPayload<{ select: typeof SELECT_MENSALIDADE }>;
 
 // Os índices (barbearia_id, data) de `pagamento` e `recebimento_do_plano`
 // servem as duas consultas.
-async function lerOPeriodo(db: Prisma.TransactionClient, barbeariaId: string, periodo: PeriodoDoRelatorio) {
-  const where = { barbeariaId, data: { gte: periodo.de, lte: periodo.ate } };
+function pagamentosDoPeriodo(barbeariaId: string, { de, ate }: PeriodoDoRelatorio) {
+  return (
+    db.orm.public.Pagamento.where({ barbeariaId })
+      .where((p) => p.data.gte(de))
+      .where((p) => p.data.lte(ate))
+      // Na ordem de cada dia, como o caixa: o acerto aberto sai igual.
+      .orderBy([(p) => p.data.asc(), (p) => p.agendamento.horaInicio.asc(), (p) => p.id.asc()])
+      .select(
+        "data",
+        "forma",
+        "atendenteId",
+        "recebidoPorId",
+        "servicosCentavos",
+        "descontoCentavos",
+        "gorjetaCentavos"
+      )
+      .include("partes", (partes) => partes.select("beneficiarioId", "motivo", "valorCentavos"))
+      .all()
+  );
+}
+
+async function mensalidadesDoPeriodo(barbeariaId: string, { de, ate }: PeriodoDoRelatorio) {
+  const lidas = await db.orm.public.RecebimentoDoPlano.where({ barbeariaId })
+    .where((r) => r.data.gte(de))
+    .where((r) => r.data.lte(ate))
+    .orderBy([(r) => r.data.asc(), (r) => r.registradoEm.asc(), (r) => r.id.asc()])
+    .select("data", "forma", "recebidoPorId", "valorCentavos", "casaCentavos")
+    .include("assinatura", (assinatura) =>
+      assinatura.select("id").include("plano", (plano) => plano.select("vendedorId"))
+    )
+    .all();
+  return lidas.map((m) => ({ ...m, assinatura: { plano: obrigatoria(obrigatoria(m.assinatura).plano) } }));
+}
+
+type PagamentoLido = Awaited<ReturnType<typeof pagamentosDoPeriodo>>[number];
+type MensalidadeLida = Awaited<ReturnType<typeof mensalidadesDoPeriodo>>[number];
+
+function membrosDaCasa(barbeariaId: string) {
+  return db.orm.public.Barbeiro.where({ barbeariaId }).select("id", "nome").all();
+}
+
+// Os agendamentos do período, de todos ou de um profissional só.
+function agendamentosDoPeriodo(barbeariaId: string, { de, ate }: PeriodoDoRelatorio, somente?: string) {
+  const daCasa = db.orm.public.Agendamento.where({ barbeariaId })
+    .where((a) => a.data.gte(de))
+    .where((a) => a.data.lte(ate));
+  return somente === undefined ? daCasa : daCasa.where({ barbeiroId: somente });
+}
+
+async function lerOPeriodo(barbeariaId: string, periodo: PeriodoDoRelatorio) {
   const [pagamentos, mensalidades, membros] = await Promise.all([
-    // Na ordem de cada dia, como o caixa: o acerto aberto sai igual.
-    db.pagamento.findMany({
-      where,
-      select: SELECT_PAGAMENTO,
-      orderBy: [{ data: "asc" }, { agendamento: { horaInicio: "asc" } }, { id: "asc" }],
-    }),
-    db.recebimentoDoPlano.findMany({
-      where,
-      select: SELECT_MENSALIDADE,
-      orderBy: [{ data: "asc" }, { registradoEm: "asc" }, { id: "asc" }],
-    }),
-    db.barbeiro.findMany({ where: { barbeariaId }, select: { id: true, nome: true } }),
+    pagamentosDoPeriodo(barbeariaId, periodo),
+    mensalidadesDoPeriodo(barbeariaId, periodo),
+    membrosDaCasa(barbeariaId),
   ]);
   const nomes = new Map(membros.map((m) => [m.id, m.nome]));
   const membro = (id: string): MembroDoCaixa => ({ id, nome: nomes.get(id) ?? "" });
@@ -126,28 +144,28 @@ function mensalidadeNoRelatorio(m: MensalidadeLida): MensalidadeDoRelatorio {
   };
 }
 
-export async function faturamentoDoPeriodo(
-  db: Prisma.TransactionClient,
-  params: { barbeariaId: string; periodo: PeriodoDoRelatorio; somente?: string }
-): Promise<FaturamentoDoPeriodo> {
+export async function faturamentoDoPeriodo(params: {
+  barbeariaId: string;
+  periodo: PeriodoDoRelatorio;
+  somente?: string;
+}): Promise<FaturamentoDoPeriodo> {
   const { barbeariaId, periodo, somente } = params;
-  const { pagamentos, mensalidades, membro } = await lerOPeriodo(db, barbeariaId, periodo);
+  const { pagamentos, mensalidades, membro } = await lerOPeriodo(barbeariaId, periodo);
   const faturamento = somarFaturamento(pagamentos.map(paraORelatorio), mensalidades.map(mensalidadeNoRelatorio), somente);
   return {
-    de: dateParaData(periodo.de),
-    ate: dateParaData(periodo.ate),
+    de: periodo.de,
+    ate: periodo.ate,
     ...faturamento,
     pessoas: faturamento.pessoas.map((l) => ({ ...l, pessoa: l.pessoa === null ? null : membro(l.pessoa) })),
   };
 }
 
-function porDia<T extends { data: Date }>(itens: readonly T[]): Map<string, T[]> {
+function porDia<T extends { data: string }>(itens: readonly T[]): Map<string, T[]> {
   const dias = new Map<string, T[]>();
   for (const item of itens) {
-    const data = dateParaData(item.data);
-    const doDia = dias.get(data);
+    const doDia = dias.get(item.data);
     if (doDia) doDia.push(item);
-    else dias.set(data, [item]);
+    else dias.set(item.data, [item]);
   }
   return dias;
 }
@@ -155,21 +173,24 @@ function porDia<T extends { data: Date }>(itens: readonly T[]): Map<string, T[]>
 // Cada dia com movimento ou fechado, do mais recente. Fechado: a foto
 // gravada ao fechar; aberto: a conta de agora, como no caixa do dia. O
 // profissional não recebe os dias em que não entra.
-export async function historicoDoCaixa(
-  db: Prisma.TransactionClient,
-  params: { barbeariaId: string; periodo: PeriodoDoRelatorio; somente?: string }
-): Promise<HistoricoDoCaixa> {
+export async function historicoDoCaixa(params: {
+  barbeariaId: string;
+  periodo: PeriodoDoRelatorio;
+  somente?: string;
+}): Promise<HistoricoDoCaixa> {
   const { barbeariaId, periodo, somente } = params;
   const [{ pagamentos, mensalidades, membro }, fechamentos] = await Promise.all([
-    lerOPeriodo(db, barbeariaId, periodo),
-    db.fechamentoDoDia.findMany({
-      where: { barbeariaId, data: { gte: periodo.de, lte: periodo.ate } },
-      select: { data: true, fechadoEm: true, acerto: true, fechadoPor: { select: { id: true, nome: true } } },
-    }),
+    lerOPeriodo(barbeariaId, periodo),
+    db.orm.public.FechamentoDoDia.where({ barbeariaId })
+      .where((f) => f.data.gte(periodo.de))
+      .where((f) => f.data.lte(periodo.ate))
+      .select("data", "fechadoEm", "acerto")
+      .include("fechadoPor", (membro) => membro.select("id", "nome"))
+      .all(),
   ]);
   const pagamentosPorDia = porDia(pagamentos);
   const mensalidadesPorDia = porDia(mensalidades);
-  const fechamentoPorDia = new Map(fechamentos.map((f) => [dateParaData(f.data), f]));
+  const fechamentoPorDia = new Map(fechamentos.map((f) => [f.data, f]));
   const datas = [...new Set([...pagamentosPorDia.keys(), ...mensalidadesPorDia.keys(), ...fechamentoPorDia.keys()])];
   datas.sort((a, b) => (a < b ? 1 : -1));
 
@@ -192,11 +213,11 @@ export async function historicoDoCaixa(
     dias.push({
       data,
       entrouCentavos: entrou,
-      fechamento: fechamento ? { fechadoEm: fechamento.fechadoEm.toISOString(), fechadoPor: fechamento.fechadoPor } : null,
+      fechamento: fechamento ? { fechadoEm: fechamento.fechadoEm.toISOString(), fechadoPor: obrigatoria(fechamento.fechadoPor) } : null,
       acerto,
     });
   }
-  return { de: dateParaData(periodo.de), ate: dateParaData(periodo.ate), dias };
+  return { de: periodo.de, ate: periodo.ate, dias };
 }
 
 // ---------------------------------------------------------------------
@@ -206,32 +227,29 @@ export async function historicoDoCaixa(
 
 // Por quem atendeu: o profissional lê só os agendamentos dele (decisão 5).
 // O índice (barbearia_id, data) de `agendamento` serve a consulta.
-export async function atendimentosDoPeriodo(
-  db: Prisma.TransactionClient,
-  params: { barbeariaId: string; periodo: PeriodoDoRelatorio; hoje: string; somente?: string }
-): Promise<AtendimentosDoPeriodo> {
+export async function atendimentosDoPeriodo(params: {
+  barbeariaId: string;
+  periodo: PeriodoDoRelatorio;
+  hoje: string;
+  somente?: string;
+}): Promise<AtendimentosDoPeriodo> {
   const { barbeariaId, periodo, hoje, somente } = params;
   const [agendamentos, membros] = await Promise.all([
-    db.agendamento.findMany({
-      where: {
-        barbeariaId,
-        data: { gte: periodo.de, lte: periodo.ate },
-        ...(somente === undefined ? {} : { barbeiroId: somente }),
-      },
-      select: { barbeiroId: true, data: true, status: true },
-      orderBy: [{ data: "asc" }, { horaInicio: "asc" }, { id: "asc" }],
-    }),
-    db.barbeiro.findMany({ where: { barbeariaId }, select: { id: true, nome: true } }),
+    agendamentosDoPeriodo(barbeariaId, periodo, somente)
+      .orderBy([(a) => a.data.asc(), (a) => a.horaInicio.asc(), (a) => a.id.asc()])
+      .select("barbeiroId", "data", "status")
+      .all(),
+    membrosDaCasa(barbeariaId),
   ]);
   const nomes = new Map(membros.map((m) => [m.id, m.nome]));
   const conta = contarAtendimentos(
-    agendamentos.map((a) => ({ profissional: a.barbeiroId, data: dateParaData(a.data), status: a.status })),
+    agendamentos.map((a) => ({ profissional: a.barbeiroId, data: a.data, status: a.status })),
     hoje,
     somente
   );
   return {
-    de: dateParaData(periodo.de),
-    ate: dateParaData(periodo.ate),
+    de: periodo.de,
+    ate: periodo.ate,
     ...conta,
     pessoas: conta.pessoas.map((l) => ({ ...l, pessoa: { id: l.pessoa, nome: nomes.get(l.pessoa) ?? "" } })),
   };
@@ -239,59 +257,61 @@ export async function atendimentosDoPeriodo(
 
 // Visita = atendimento concluído. O profissional vê só os clientes de que
 // é dono no caixa (decisão 1); cliente sem dono, só o dono da barbearia.
-export async function clientesDoPeriodo(
-  db: Prisma.TransactionClient,
-  params: { barbeariaId: string; periodo: PeriodoDoRelatorio; hoje: string; somente?: string }
-): Promise<ClientesDoPeriodo> {
+export async function clientesDoPeriodo(params: {
+  barbeariaId: string;
+  periodo: PeriodoDoRelatorio;
+  hoje: string;
+  somente?: string;
+}): Promise<ClientesDoPeriodo> {
   const { barbeariaId, periodo, hoje, somente } = params;
-  const doCliente = somente === undefined ? {} : { cliente: { profissionalId: somente } };
-  const concluidos = { barbeariaId, status: "concluido" as const, ...doCliente };
+  const daCasa = db.orm.public.Agendamento.where({ barbeariaId });
+  const doCliente =
+    somente === undefined ? daCasa : daCasa.where((a) => a.cliente.some({ profissionalId: somente }));
+  const concluidos = doCliente.where({ status: "concluido" });
   const [visitas, noPeriodo, futuros] = await Promise.all([
-    db.agendamento.groupBy({
-      by: ["clienteId"],
-      where: concluidos,
-      _min: { data: true },
-      _max: { data: true },
-      _count: { _all: true },
-    }),
-    db.agendamento.groupBy({
-      by: ["clienteId"],
-      where: { ...concluidos, data: { gte: periodo.de, lte: periodo.ate } },
-      _count: { _all: true },
-    }),
-    db.agendamento.findMany({
-      where: { barbeariaId, status: { in: ["pendente", "confirmado"] }, data: { gte: dataParaDate(hoje) }, ...doCliente },
-      select: { clienteId: true },
-      distinct: ["clienteId"],
-    }),
+    concluidos.groupBy("clienteId").aggregate((conta) => ({
+      primeira: conta.min("data"),
+      ultima: conta.max("data"),
+      quantas: conta.count(),
+    })),
+    concluidos
+      .where((a) => a.data.gte(periodo.de))
+      .where((a) => a.data.lte(periodo.ate))
+      .groupBy("clienteId")
+      .aggregate((conta) => ({ quantas: conta.count() })),
+    doCliente
+      .where((a) => a.status.in(["pendente", "confirmado"]))
+      .where((a) => a.data.gte(hoje))
+      .select("clienteId")
+      .distinct("clienteId")
+      .all(),
   ]);
-  const cadastros = await db.cliente.findMany({
-    where: { barbeariaId, id: { in: visitas.map((v) => v.clienteId) } },
-    select: { id: true, nome: true, telefone: true },
-  });
+  const cadastros = await db.orm.public.Cliente.where({ barbeariaId })
+    .where((c) => c.id.in(visitas.map((v) => v.clienteId)))
+    .select("id", "nome", "telefone")
+    .all();
 
   const cadastro = new Map(cadastros.map((c) => [c.id, c]));
-  const quantasNoPeriodo = new Map(noPeriodo.map((v) => [v.clienteId, v._count._all]));
+  const quantasNoPeriodo = new Map(noPeriodo.map((v) => [v.clienteId, v.quantas]));
   const comFuturo = new Set(futuros.map((f) => f.clienteId));
   const clientes: ClienteDoRelatorio[] = visitas.flatMap((v) => {
     const c = cadastro.get(v.clienteId);
-    if (!c || !v._min.data || !v._max.data) return [];
+    if (!c || !v.primeira || !v.ultima) return [];
     return [
       {
         id: c.id,
         nome: c.nome,
         telefone: c.telefone,
-        primeiraVisita: dateParaData(v._min.data),
-        ultimaVisita: dateParaData(v._max.data),
-        visitas: v._count._all,
+        primeiraVisita: v.primeira,
+        ultimaVisita: v.ultima,
+        visitas: v.quantas,
         visitasNoPeriodo: quantasNoPeriodo.get(c.id) ?? 0,
         temFuturo: comFuturo.has(c.id),
       },
     ];
   });
 
-  const de = dateParaData(periodo.de);
-  const ate = dateParaData(periodo.ate);
+  const { de, ate } = periodo;
   return { de, ate, ...contarClientes(clientes, { de, ate }), ...quemSumiu(clientes, hoje) };
 }
 
@@ -303,11 +323,11 @@ type ParamsDoRelatorio = { barbeariaId: string; periodo: PeriodoDoRelatorio; hoj
 
 // Os números do topo de um período, com as contas dos marcos 1 e 2: o
 // mesmo faturamento, os mesmos atendimentos e os mesmos clientes novos.
-async function resumoDoPeriodo(db: Prisma.TransactionClient, params: ParamsDoRelatorio): Promise<ResumoDoPeriodo> {
+async function resumoDoPeriodo(params: ParamsDoRelatorio): Promise<ResumoDoPeriodo> {
   const [faturamento, atendimentos, clientes] = await Promise.all([
-    faturamentoDoPeriodo(db, params),
-    atendimentosDoPeriodo(db, params),
-    clientesDoPeriodo(db, params),
+    faturamentoDoPeriodo(params),
+    atendimentosDoPeriodo(params),
+    clientesDoPeriodo(params),
   ]);
   // Ticket médio (decisão 3): o que entrou nos atendimentos, sem as
   // mensalidades, ÷ atendimentos pagos. O profissional: a linha dele.
@@ -328,14 +348,11 @@ async function resumoDoPeriodo(db: Prisma.TransactionClient, params: ParamsDoRel
 }
 
 // Mês inteiro → o mês anterior; senão, os mesmos dias logo antes.
-export async function comparacaoDoPeriodo(
-  db: Prisma.TransactionClient,
-  params: ParamsDoRelatorio
-): Promise<ComparacaoDoPeriodo> {
-  const antes = periodoAnterior(dateParaData(params.periodo.de), dateParaData(params.periodo.ate));
+export async function comparacaoDoPeriodo(params: ParamsDoRelatorio): Promise<ComparacaoDoPeriodo> {
+  const antes = periodoAnterior(params.periodo.de, params.periodo.ate);
   const [atual, anterior] = await Promise.all([
-    resumoDoPeriodo(db, params),
-    resumoDoPeriodo(db, { ...params, periodo: { de: dataParaDate(antes.de), ate: dataParaDate(antes.ate) } }),
+    resumoDoPeriodo(params),
+    resumoDoPeriodo({ ...params, periodo: antes }),
   ]);
   return { atual, anterior };
 }
@@ -343,26 +360,18 @@ export async function comparacaoDoPeriodo(
 // Os serviços dos atendimentos concluídos, pelo preço no agendamento
 // (decisão 4). Pelo plano = há um uso do plano daquele serviço no
 // pagamento; cada uso marca um serviço só.
-export async function servicosDoPeriodo(
-  db: Prisma.TransactionClient,
-  params: ParamsDoRelatorio
-): Promise<ServicosDoPeriodo> {
+export async function servicosDoPeriodo(params: ParamsDoRelatorio): Promise<ServicosDoPeriodo> {
   const { barbeariaId, periodo, somente } = params;
   const [agendamentos, cadastro] = await Promise.all([
-    db.agendamento.findMany({
-      where: {
-        barbeariaId,
-        status: "concluido",
-        data: { gte: periodo.de, lte: periodo.ate },
-        ...(somente === undefined ? {} : { barbeiroId: somente }),
-      },
-      select: {
-        barbeiroId: true,
-        servicos: { select: { servicoId: true, precoNoMomento: true } },
-        pagamento: { select: { usosDoPlano: { select: { servicoId: true } } } },
-      },
-    }),
-    db.servico.findMany({ where: { barbeariaId }, select: { id: true, nome: true } }),
+    agendamentosDoPeriodo(barbeariaId, periodo, somente)
+      .where({ status: "concluido" })
+      .select("barbeiroId")
+      .include("servicos", (servicos) => servicos.select("servicoId", "precoNoMomento"))
+      .include("pagamento", (pagamento) =>
+        pagamento.select("id").include("usosDoPlano", (usos) => usos.select("servicoId"))
+      )
+      .all(),
+    db.orm.public.Servico.where({ barbeariaId }).select("id", "nome").all(),
   ]);
   const nomes = new Map(cadastro.map((s) => [s.id, s.nome]));
   const itens = agendamentos.flatMap((a) => {
@@ -374,15 +383,15 @@ export async function servicosDoPeriodo(
         servico: s.servicoId,
         profissional: a.barbeiroId,
         // Decimal(10,2): em centavos, a conta é exata.
-        precoCentavos: s.precoNoMomento.mul(100).toNumber(),
+        precoCentavos: s.precoNoMomento.times(100).toNumber(),
         peloPlano: uso >= 0,
       };
     });
   });
   const conta = somarServicos(itens);
   return {
-    de: dateParaData(periodo.de),
-    ate: dateParaData(periodo.ate),
+    de: periodo.de,
+    ate: periodo.ate,
     ...conta,
     servicos: conta.servicos.map((l) => ({ ...l, servico: { id: l.servico, nome: nomes.get(l.servico) ?? "" } })),
   };
@@ -390,34 +399,32 @@ export async function servicosDoPeriodo(
 
 // Os planos e o que aconteceu com eles (decisão 5). Criação e
 // cancelamento contam no dia da barbearia.
-export async function planosDoPeriodo(
-  db: Prisma.TransactionClient,
-  params: ParamsDoRelatorio
-): Promise<PlanosDoPeriodo> {
+export async function planosDoPeriodo(params: ParamsDoRelatorio): Promise<PlanosDoPeriodo> {
   const { barbeariaId, periodo, somente } = params;
-  const noPeriodo = { gte: periodo.de, lte: periodo.ate };
   const [planos, assinaturas, recebimentos, usos] = await Promise.all([
-    db.planoDeAssinatura.findMany({
-      where: { barbeariaId },
-      select: { id: true, nome: true, ativo: true, vendedor: { select: { id: true, nome: true } } },
-      orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }, { id: "asc" }],
-    }),
-    db.assinaturaDoCliente.findMany({
-      where: { barbeariaId },
-      select: { planoId: true, situacao: true, criadoEm: true, canceladaEm: true },
-    }),
-    db.recebimentoDoPlano.findMany({
-      where: { barbeariaId, data: noPeriodo },
-      select: { data: true, valorCentavos: true, assinatura: { select: { planoId: true } } },
-    }),
-    db.usoDoPlano.findMany({
-      where: { assinatura: { barbeariaId }, data: noPeriodo },
-      select: { data: true, assinatura: { select: { planoId: true } } },
-    }),
+    db.orm.public.PlanoDeAssinatura.where({ barbeariaId })
+      .orderBy([(p) => p.ordem.asc(), (p) => p.criadoEm.asc(), (p) => p.id.asc()])
+      .select("id", "nome", "ativo")
+      .include("vendedor", (vendedor) => vendedor.select("id", "nome"))
+      .all(),
+    db.orm.public.AssinaturaDoCliente.where({ barbeariaId })
+      .select("planoId", "situacao", "criadoEm", "canceladaEm")
+      .all(),
+    db.orm.public.RecebimentoDoPlano.where({ barbeariaId })
+      .where((r) => r.data.gte(periodo.de))
+      .where((r) => r.data.lte(periodo.ate))
+      .select("data", "valorCentavos")
+      .include("assinatura", (assinatura) => assinatura.select("planoId"))
+      .all(),
+    db.orm.public.UsoDoPlano.where((u) => u.assinatura.some({ barbeariaId }))
+      .where((u) => u.data.gte(periodo.de))
+      .where((u) => u.data.lte(periodo.ate))
+      .select("data")
+      .include("assinatura", (assinatura) => assinatura.select("planoId"))
+      .all(),
   ]);
   const diaDe = (instante: Date) => agoraNaBarbearia(instante).data;
-  const de = dateParaData(periodo.de);
-  const ate = dateParaData(periodo.ate);
+  const { de, ate } = periodo;
   const conta = resumirPlanos(
     planos.map((p) => ({ id: p.id, vendedor: p.vendedor?.id ?? null, ativo: p.ativo })),
     assinaturas.map((a) => ({
@@ -426,8 +433,8 @@ export async function planosDoPeriodo(
       criadaEm: diaDe(a.criadoEm),
       canceladaEm: a.canceladaEm ? diaDe(a.canceladaEm) : null,
     })),
-    recebimentos.map((r) => ({ plano: r.assinatura.planoId, data: dateParaData(r.data), valorCentavos: r.valorCentavos })),
-    usos.map((u) => ({ plano: u.assinatura.planoId, data: dateParaData(u.data) })),
+    recebimentos.map((r) => ({ plano: obrigatoria(r.assinatura).planoId, data: r.data, valorCentavos: r.valorCentavos })),
+    usos.map((u) => ({ plano: obrigatoria(u.assinatura).planoId, data: u.data })),
     { de, ate },
     somente
   );

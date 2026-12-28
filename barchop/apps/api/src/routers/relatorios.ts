@@ -48,7 +48,7 @@ export function registrarRotasRelatorios(app: App): void {
       const { barbeariaId } = request.user;
       await garantirRecurso(prisma, barbeariaId, "relatorios", new Date());
       const periodo = periodoDoRelatorio(request.query.de, request.query.ate);
-      return faturamentoDoPeriodo(prisma, { barbeariaId, periodo, somente: agendaVisivel(request).barbeiroId });
+      return faturamentoDoPeriodo({ barbeariaId, periodo, somente: agendaVisivel(request).barbeiroId });
     }
   );
 
@@ -59,7 +59,7 @@ export function registrarRotasRelatorios(app: App): void {
       const { barbeariaId } = request.user;
       await garantirRecurso(prisma, barbeariaId, "relatorios", new Date());
       const periodo = periodoDoRelatorio(request.query.de, request.query.ate);
-      return historicoDoCaixa(prisma, { barbeariaId, periodo, somente: agendaVisivel(request).barbeiroId });
+      return historicoDoCaixa({ barbeariaId, periodo, somente: agendaVisivel(request).barbeiroId });
     }
   );
 
@@ -71,7 +71,7 @@ export function registrarRotasRelatorios(app: App): void {
       const { barbeariaId } = request.user;
       await garantirRecurso(prisma, barbeariaId, "relatorios", new Date());
       const periodo = periodoDoRelatorio(request.query.de, request.query.ate);
-      return atendimentosDoPeriodo(prisma, {
+      return atendimentosDoPeriodo({
         barbeariaId,
         periodo,
         hoje: agoraNaBarbearia().data,
@@ -87,7 +87,7 @@ export function registrarRotasRelatorios(app: App): void {
       const { barbeariaId } = request.user;
       await garantirRecurso(prisma, barbeariaId, "relatorios", new Date());
       const periodo = periodoDoRelatorio(request.query.de, request.query.ate);
-      return clientesDoPeriodo(prisma, {
+      return clientesDoPeriodo({
         barbeariaId,
         periodo,
         hoje: agoraNaBarbearia().data,
@@ -111,7 +111,7 @@ export function registrarRotasRelatorios(app: App): void {
         const { barbeariaId } = request.user;
         await garantirRecurso(prisma, barbeariaId, "relatoriosCompletos", new Date());
         const periodo = periodoDoRelatorio(request.query.de, request.query.ate);
-        return ler(prisma, {
+        return ler({
           barbeariaId,
           periodo,
           hoje: agoraNaBarbearia().data,

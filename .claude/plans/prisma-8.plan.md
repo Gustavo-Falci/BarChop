@@ -19,6 +19,7 @@ O 8 é outro ORM: não há PrismaClient nem `generate`, e a consulta muda de sin
 | `undefined` em filtro | **recusado** (`ORM.ARGUMENT_INVALID`; no 7 era ignorado) |
 | `upsert` | só grava valor pronto, sem somar: contador que soma vai em `db.raw.sql` |
 | Listas (`String[]`) | o tipo aceita `null` na lista e nos itens; as colunas são NOT NULL |
+| Relação incluída | sempre anulável no tipo, mesmo com chave obrigatória: `obrigatoria`, em `lib/relacao.ts` |
 | Travas | `.forUpdate()`, `.forNoKeyUpdate()`; `pg_advisory_xact_lock` por `db.raw.sql` |
 | `timestamptz` | respeita o fuso da sessão; **o 7 não**. O pool fixa a sessão em UTC |
 | `ordem` (barbeiro, serviço) | o tipo exige no create; quem preenche é o trigger |
@@ -32,8 +33,8 @@ O 8 é outro ORM: não há PrismaClient nem `generate`, e a consulta muda de sin
 
 ## PRs
 - [x] **1. Fundação (#518, no ar em 28/12):** `prisma7` e `prisma` lado a lado, cliente `db`, pool único em UTC, erros dos dois formatos, imagem `migrar` no `prisma7`. Nenhuma consulta muda.
-- [ ] **2. Folhas sem transação compartilhada:** contagem do site, contador de limite, imagens, notificações (rotas), áreas. `regras` saiu daqui: `carregarRegras` recebe o `tx` de quem marca e remarca, então muda no PR 8.
-- [ ] **3. Relatórios e ocupação** (só leitura). Combinar com o marco 3 dos Relatórios.
+- [x] **2. Folhas sem transação compartilhada (#519, no ar em 28/12):** contagem do site, contador de limite, imagens, notificações (rotas), áreas. `regras` saiu daqui: `carregarRegras` recebe o `tx` de quem marca e remarca, então muda no PR 8.
+- [ ] **3. Relatórios e ocupação do Hoje** (só leitura). Comparado com a versão do 7 num ano sintético (8.651 agendamentos): JSON idêntico em 28 relatórios e 90 ocupações; o 8 leva de 1,3 a 2 vezes mais, 132 ms no pior caso. As telas e a ocupação do período (marco 3 dos Relatórios) seguem no plano delas, já escritas no 8.
 - [ ] **4. Barbearia:** cadastro, horários, serviços, bloqueios, onboarding, slug, troca de link, suporte.
 - [ ] **5. Contas:** auth, Google, código, clientes, juntar cadastro, equipe, titular, auditoria.
 - [ ] **6. Assinatura do BarChop:** Stripe, Pix, avisos.

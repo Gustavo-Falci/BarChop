@@ -1,4 +1,3 @@
-import { prisma } from "@barchop/database";
 import { ErroDeNegocio } from "../lib/erro-negocio";
 import { dataParaDate } from "../lib/horas";
 import { ocupacaoDoDia } from "../lib/ocupacao";
@@ -25,17 +24,15 @@ export function registrarRotasOcupacao(app: App): void {
     { schema: { querystring: filtroOcupacao } },
     async (request) => {
       const { data } = request.query;
-      let dia: Date;
       try {
-        dia = dataParaDate(data);
+        dataParaDate(data);
       } catch {
         throw new ErroDeNegocio(`a data ${data} não existe`, "data_invalida");
       }
 
-      return ocupacaoDoDia(prisma, {
+      return ocupacaoDoDia({
         barbeariaId: request.user.barbeariaId,
-        data: dia,
-        dataIso: data,
+        data,
         somente: agendaVisivel(request).barbeiroId,
       });
     }

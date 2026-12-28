@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { prisma } from "@barchop/database";
+import { db, param } from "@barchop/database";
 
 // O contador por conta dos limites (lib/limites.ts), guardado no banco.
 //
@@ -26,6 +26,10 @@ function resumoDaChave(chave: string): string {
   return createHash("sha256").update(chave).digest("hex");
 }
 
+function instante(data: Date) {
+  return param(data, { codecId: "pg/timestamptz-date@1" });
+}
+
 // Conta mais uma e devolve o estado. Uma instrução só: dois pedidos
 // simultâneos da mesma chave não podem, os dois, ler 9 e gravar 10.
 // A janela é fixa, como a do contador em memória: começa na primeira
@@ -38,16 +42,20 @@ export async function contarNaJanela(
   janelaMs: number,
   agora: Date = new Date()
 ): Promise<EstadoDoContador> {
-  const fimDaNova = new Date(agora.getTime() + janelaMs);
-  const linhas = await prisma.$queryRaw<{ contagem: number; expira_em: Date }[]>`
+  const fimDaNova = instante(new Date(agora.getTime() + janelaMs));
+  const deAgora = instante(agora);
+  const { contagem, expira_em } = db.sql.public.contador_de_limite.columns;
+  const plano = db.raw.sql`
     INSERT INTO "contador_de_limite" AS c ("chave", "contagem", "expira_em")
-    VALUES (${resumoDaChave(chave)}, 1, ${fimDaNova}::timestamptz)
+    VALUES (${resumoDaChave(chave)}, 1, ${fimDaNova})
     ON CONFLICT ("chave") DO UPDATE SET
-      "contagem" = CASE WHEN c."expira_em" <= ${agora}::timestamptz THEN 1 ELSE c."contagem" + 1 END,
-      "expira_em" = CASE WHEN c."expira_em" <= ${agora}::timestamptz THEN ${fimDaNova}::timestamptz ELSE c."expira_em" END
+      "contagem" = CASE WHEN c."expira_em" <= ${deAgora} THEN 1 ELSE c."contagem" + 1 END,
+      "expira_em" = CASE WHEN c."expira_em" <= ${deAgora} THEN ${fimDaNova} ELSE c."expira_em" END
     RETURNING "contagem", "expira_em"
-  `;
-  const linha = linhas[0];
+  `
+    .returnsRow({ contagem, expira_em })
+    .build();
+  const [linha] = await db.query(plano);
   return {
     contagem: linha.contagem,
     ttl: Math.max(0, linha.expira_em.getTime() - agora.getTime()),
@@ -58,8 +66,5 @@ export async function contarNaJanela(
 // reabriria a janela de qualquer jeito. A faxina diária chama isto pra
 // tabela não guardar pra sempre o rastro de quem tentou uma vez.
 export async function apagarContadoresVencidos(agora: Date = new Date()): Promise<number> {
-  const { count } = await prisma.contadorDeLimite.deleteMany({
-    where: { expiraEm: { lte: agora } },
-  });
-  return count;
+  return db.orm.public.ContadorDeLimite.where((c) => c.expiraEm.lte(agora)).deleteAndCount();
 }

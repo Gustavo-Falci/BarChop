@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyRequest } from "fastify";
-import { prisma } from "@barchop/database";
+import { db } from "@barchop/database";
 import { FORMATOS_DA_LOGO, type FormatoDaLogo } from "@barchop/formato";
 import { marcarAreas } from "../lib/areas";
 import { EXTENSAO_DO_TIPO, tipoPelosBytes } from "../lib/armazenamento";
 import { ErroDeNegocio } from "../lib/erro-negocio";
-import { ErroHttp, naoEncontrado } from "../lib/erro-http";
+import { ErroHttp, exigirLinha, naoEncontrado } from "../lib/erro-http";
 import { ImagemInvalida, semMetadados } from "../lib/metadados-de-imagem";
 import { PADRAO_UUID } from "../lib/padroes";
 import { exigirPapel } from "../plugins/auth";
@@ -93,6 +93,31 @@ async function apagarSemFalhar(app: App, chave: string | null): Promise<void> {
   }
 }
 
+function daBarbearia(id: string) {
+  return db.orm.public.Barbearia.where({ id });
+}
+
+// Membro e serviço de outra barbearia: 404, como em toda rota do painel.
+async function acharMembro(id: string, barbeariaId: string) {
+  const membro = await db.orm.public.Barbeiro.where({ id, barbeariaId }).select("id", "fotoChave").first();
+  return exigirLinha(membro, "membro não encontrado");
+}
+
+async function acharServico(id: string, barbeariaId: string) {
+  const servico = await db.orm.public.Servico.where({ id, barbeariaId }).select("id", "fotoChave").first();
+  return exigirLinha(servico, "serviço não encontrado");
+}
+
+async function gravarFotoDoMembro(id: string, fotoChave: string | null) {
+  const membro = await db.orm.public.Barbeiro.where({ id }).select("id").updateFirst({ fotoChave });
+  exigirLinha(membro, "membro não encontrado");
+}
+
+async function gravarFotoDoServico(id: string, fotoChave: string | null) {
+  const servico = await db.orm.public.Servico.where({ id }).select("id").updateFirst({ fotoChave });
+  exigirLinha(servico, "serviço não encontrado");
+}
+
 // Registradas num escopo que já tem o `autenticar` e o @fastify/multipart
 // (ver app.ts): nenhuma outra rota passa a aceitar multipart.
 export function registrarRotasImagens(app: App): void {
@@ -102,11 +127,8 @@ export function registrarRotasImagens(app: App): void {
     const chave = `barbearias/${barbeariaId}/capa/${randomUUID()}.${EXTENSAO_DO_TIPO[tipo]}`;
 
     await app.armazenamento.guardar(chave, bytes, tipo);
-    const antes = await prisma.barbearia.findUniqueOrThrow({
-      where: { id: barbeariaId },
-      select: { capaChave: true },
-    });
-    await prisma.barbearia.update({ where: { id: barbeariaId }, data: { capaChave: chave } });
+    const antes = await daBarbearia(barbeariaId).select("capaChave").firstOrThrow();
+    exigirLinha(await daBarbearia(barbeariaId).select("id").updateFirst({ capaChave: chave }));
     await apagarSemFalhar(app, antes.capaChave);
     // A capa é da aba Marca, em Dados do negócio (painel v2).
     await marcarAreas(barbeariaId, ["dados_do_negocio"]);
@@ -124,14 +146,8 @@ export function registrarRotasImagens(app: App): void {
       const formato = request.query.formato;
 
       await app.armazenamento.guardar(chave, bytes, tipo);
-      const antes = await prisma.barbearia.findUniqueOrThrow({
-        where: { id: barbeariaId },
-        select: { logoChave: true },
-      });
-      await prisma.barbearia.update({
-        where: { id: barbeariaId },
-        data: { logoChave: chave, logoFormato: formato },
-      });
+      const antes = await daBarbearia(barbeariaId).select("logoChave").firstOrThrow();
+      exigirLinha(await daBarbearia(barbeariaId).select("id").updateFirst({ logoChave: chave, logoFormato: formato }));
       await apagarSemFalhar(app, antes.logoChave);
       // A logo é da aba Marca, em Dados do negócio, como a capa.
       await marcarAreas(barbeariaId, ["dados_do_negocio"]);
@@ -142,25 +158,16 @@ export function registrarRotasImagens(app: App): void {
 
   app.delete("/barbearias/me/logo", { onRequest: exigirPapel("dono") }, async (request, reply) => {
     const barbeariaId = request.user.barbeariaId;
-    const antes = await prisma.barbearia.findUniqueOrThrow({
-      where: { id: barbeariaId },
-      select: { logoChave: true },
-    });
-    await prisma.barbearia.update({
-      where: { id: barbeariaId },
-      data: { logoChave: null, logoFormato: null },
-    });
+    const antes = await daBarbearia(barbeariaId).select("logoChave").firstOrThrow();
+    exigirLinha(await daBarbearia(barbeariaId).select("id").updateFirst({ logoChave: null, logoFormato: null }));
     await apagarSemFalhar(app, antes.logoChave);
     return reply.code(204).send();
   });
 
   app.delete("/barbearias/me/capa", { onRequest: exigirPapel("dono") }, async (request, reply) => {
     const barbeariaId = request.user.barbeariaId;
-    const antes = await prisma.barbearia.findUniqueOrThrow({
-      where: { id: barbeariaId },
-      select: { capaChave: true },
-    });
-    await prisma.barbearia.update({ where: { id: barbeariaId }, data: { capaChave: null } });
+    const antes = await daBarbearia(barbeariaId).select("capaChave").firstOrThrow();
+    exigirLinha(await daBarbearia(barbeariaId).select("id").updateFirst({ capaChave: null }));
     await apagarSemFalhar(app, antes.capaChave);
     return reply.code(204).send();
   });
@@ -170,18 +177,13 @@ export function registrarRotasImagens(app: App): void {
     { schema: { params: paramsComId }, onRequest: exigirPapel("dono") },
     async (request) => {
       const barbeariaId = request.user.barbeariaId;
-      // Membro de outra barbearia: 404, como em toda rota da equipe.
-      const membro = await prisma.barbeiro.findFirst({
-        where: { id: request.params.id, barbeariaId },
-        select: { id: true, fotoChave: true },
-      });
-      if (!membro) throw naoEncontrado("membro não encontrado");
+      const membro = await acharMembro(request.params.id, barbeariaId);
 
       const { bytes, tipo } = await lerImagem(request, LIMITE_DA_FOTO);
       const chave = `barbearias/${barbeariaId}/equipe/${membro.id}/${randomUUID()}.${EXTENSAO_DO_TIPO[tipo]}`;
 
       await app.armazenamento.guardar(chave, bytes, tipo);
-      await prisma.barbeiro.update({ where: { id: membro.id }, data: { fotoChave: chave } });
+      await gravarFotoDoMembro(membro.id, chave);
       await apagarSemFalhar(app, membro.fotoChave);
 
       return { fotoUrl: app.armazenamento.urlPublica(chave) };
@@ -192,12 +194,8 @@ export function registrarRotasImagens(app: App): void {
     "/equipe/:id/foto",
     { schema: { params: paramsComId }, onRequest: exigirPapel("dono") },
     async (request, reply) => {
-      const membro = await prisma.barbeiro.findFirst({
-        where: { id: request.params.id, barbeariaId: request.user.barbeariaId },
-        select: { id: true, fotoChave: true },
-      });
-      if (!membro) throw naoEncontrado("membro não encontrado");
-      await prisma.barbeiro.update({ where: { id: membro.id }, data: { fotoChave: null } });
+      const membro = await acharMembro(request.params.id, request.user.barbeariaId);
+      await gravarFotoDoMembro(membro.id, null);
       await apagarSemFalhar(app, membro.fotoChave);
       return reply.code(204).send();
     }
@@ -210,17 +208,13 @@ export function registrarRotasImagens(app: App): void {
     { schema: { params: paramsComId }, onRequest: exigirPapel("dono") },
     async (request) => {
       const barbeariaId = request.user.barbeariaId;
-      const servico = await prisma.servico.findFirst({
-        where: { id: request.params.id, barbeariaId },
-        select: { id: true, fotoChave: true },
-      });
-      if (!servico) throw naoEncontrado("serviço não encontrado");
+      const servico = await acharServico(request.params.id, barbeariaId);
 
       const { bytes, tipo } = await lerImagem(request, LIMITE_DA_FOTO);
       const chave = `barbearias/${barbeariaId}/servicos/${servico.id}/${randomUUID()}.${EXTENSAO_DO_TIPO[tipo]}`;
 
       await app.armazenamento.guardar(chave, bytes, tipo);
-      await prisma.servico.update({ where: { id: servico.id }, data: { fotoChave: chave } });
+      await gravarFotoDoServico(servico.id, chave);
       await apagarSemFalhar(app, servico.fotoChave);
 
       return { fotoUrl: app.armazenamento.urlPublica(chave) };
@@ -231,12 +225,8 @@ export function registrarRotasImagens(app: App): void {
     "/servicos/:id/foto",
     { schema: { params: paramsComId }, onRequest: exigirPapel("dono") },
     async (request, reply) => {
-      const servico = await prisma.servico.findFirst({
-        where: { id: request.params.id, barbeariaId: request.user.barbeariaId },
-        select: { id: true, fotoChave: true },
-      });
-      if (!servico) throw naoEncontrado("serviço não encontrado");
-      await prisma.servico.update({ where: { id: servico.id }, data: { fotoChave: null } });
+      const servico = await acharServico(request.params.id, request.user.barbeariaId);
+      await gravarFotoDoServico(servico.id, null);
       await apagarSemFalhar(app, servico.fotoChave);
       return reply.code(204).send();
     }

@@ -1,5 +1,6 @@
-import { prisma } from "@barchop/database";
+import { db } from "@barchop/database";
 import { juntarAreas, type AreaDeConfiguracao } from "@barchop/formato";
+import { exigirLinha } from "./erro-http";
 
 // Marca áreas das Configurações como decididas (painel v2, marco 2).
 // Chamada DEPOIS da escrita que a decide ter dado certo: um salvar
@@ -9,12 +10,12 @@ import { juntarAreas, type AreaDeConfiguracao } from "@barchop/formato";
 // O PATCH /barbearias/me não passa por aqui: ele já lê e grava a
 // barbearia, e junta as áreas no mesmo update.
 export async function marcarAreas(barbeariaId: string, novas: AreaDeConfiguracao[]): Promise<void> {
-  const { areasDecididas } = await prisma.barbearia.findUniqueOrThrow({
-    where: { id: barbeariaId },
-    select: { areasDecididas: true },
-  });
-  const juntas = juntarAreas(areasDecididas, novas);
-  if (juntas.length === areasDecididas.length) return;
+  const barbearia = db.orm.public.Barbearia.where({ id: barbeariaId });
+  const { areasDecididas } = await barbearia.select("areasDecididas").firstOrThrow();
+  // O contrato do Prisma 8 dá toda lista como anulável; a coluna não é.
+  const atuais = (areasDecididas ?? []).filter((area) => area !== null);
+  const juntas = juntarAreas(atuais, novas);
+  if (juntas.length === atuais.length) return;
 
-  await prisma.barbearia.update({ where: { id: barbeariaId }, data: { areasDecididas: juntas } });
+  exigirLinha(await barbearia.select("id").updateFirst({ areasDecididas: juntas }));
 }

@@ -449,3 +449,40 @@ describe("GET /arquivos/*", () => {
     }
   });
 });
+
+// No Prisma 8 o update de linha que não existe devolve null em vez de
+// lançar: sem conferir, a resposta seria 200 com uma foto que ninguém tem.
+describe("a linha some enquanto o arquivo sobe", () => {
+  // Apaga a linha entre o arquivo guardado e a gravação da chave.
+  function apagarDepoisDeGuardar(app: App, apagar: () => Promise<unknown>) {
+    const guardar = app.armazenamento.guardar.bind(app.armazenamento);
+    app.armazenamento.guardar = async (...argumentos) => {
+      await guardar(...argumentos);
+      await apagar();
+    };
+  }
+
+  it("foto do membro responde 404", async () => {
+    const app = buildApp();
+    const agenda = await prepararAgenda(app);
+    const { barbeiroId } = await criarMembroComToken(app, agenda.barbeariaId, "profissional", "some");
+    apagarDepoisDeGuardar(app, () => prisma.barbeiro.delete({ where: { id: barbeiroId } }));
+
+    const resposta = await enviar(app, `/equipe/${barbeiroId}/foto`, agenda.token, PNG);
+
+    expect([resposta.statusCode, resposta.json().erro]).toEqual([404, "nao_encontrado"]);
+  });
+
+  it("foto do serviço responde 404", async () => {
+    const app = buildApp();
+    const agenda = await prepararAgenda(app);
+    const { id } = await prisma.servico.create({
+      data: { barbeariaId: agenda.barbeariaId, nome: "Some", duracaoMinutos: 30, preco: "10.00" },
+    });
+    apagarDepoisDeGuardar(app, () => prisma.servico.delete({ where: { id } }));
+
+    const resposta = await enviar(app, `/servicos/${id}/foto`, agenda.token, PNG);
+
+    expect([resposta.statusCode, resposta.json().erro]).toEqual([404, "nao_encontrado"]);
+  });
+});

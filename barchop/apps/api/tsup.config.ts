@@ -33,6 +33,8 @@ export default defineConfig({
   // Prisma 7 é gerado em TS dentro do pacote e entra no bundle; o
   // runtime dele (@prisma/client/runtime, com o compilador de queries
   // em wasm), o adapter e o driver `pg` ficam no node_modules, que a
-  // imagem leva inteiro (infra/api.Dockerfile).
-  external: ["@prisma/client", "@prisma/adapter-pg", "pg"],
+  // imagem leva inteiro (infra/api.Dockerfile). Do Prisma 8 só o
+  // contract.json entra no bundle; as bibliotecas dele são ESM e chegam
+  // por require(esm), como o pg-boss.
+  external: ["@prisma/client", "@prisma/adapter-pg", /^@prisma\/orm-/, "temporal-polyfill", "pg"],
 });

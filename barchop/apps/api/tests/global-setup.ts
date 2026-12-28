@@ -37,7 +37,7 @@ export default function setup(): void {
   // argumentos: no Windows o pnpm é um .cmd, que o execFile só executa
   // com `shell: true` — e essa combinação (shell mais array) dispara o
   // aviso DEP0190 do Node em toda rodada de teste.
-  execSync("pnpm exec prisma migrate deploy", {
+  execSync("pnpm exec prisma7 migrate deploy", {
     cwd: pastaDatabase,
     env: { ...process.env },
     stdio: "inherit",

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { prisma } from "@barchop/database";
 import { buildApp } from "../../src/app";
-import { indiceDaUnica, mensagemDoBanco, sqlstate } from "../../src/lib/erro-do-banco";
+import { indiceDaUnica, sqlstate, violou } from "../../src/lib/erro-do-banco";
 import { criarBarbeariaComToken } from "../helpers/barbearia";
 import { prepararAgenda } from "../helpers/agenda";
 
 // Os erros saem do banco de verdade, e não montados à mão: o formato é o
-// do Prisma 7 com o driver adapter, e é ele que este módulo precisa ler.
+// do Prisma 7 (o do 8 está em tests/prisma-8.test.ts).
 async function erroDe(operacao: () => Promise<unknown>): Promise<unknown> {
   try {
     await operacao();
@@ -17,7 +17,7 @@ async function erroDe(operacao: () => Promise<unknown>): Promise<unknown> {
 }
 
 describe("erro-do-banco", () => {
-  it("lê o SQLSTATE e a mensagem da violação da sem_conflito_horario", async () => {
+  it("lê o SQLSTATE e o nome da restrição na violação da sem_conflito_horario", async () => {
     const app = buildApp();
     const agenda = await prepararAgenda(app);
     const linha = {
@@ -33,7 +33,7 @@ describe("erro-do-banco", () => {
     const erro = await erroDe(() => prisma.agendamento.create({ data: linha }));
 
     expect(sqlstate(erro)).toBe("23P01");
-    expect(mensagemDoBanco(erro)).toContain("sem_conflito_horario");
+    expect(violou(erro, "sem_conflito_horario")).toBe(true);
     await app.close();
   });
 
@@ -61,7 +61,7 @@ describe("erro-do-banco", () => {
     const erro = new Error("outra coisa");
 
     expect(sqlstate(erro)).toBeUndefined();
-    expect(mensagemDoBanco(erro)).toBeUndefined();
+    expect(violou(erro, "sem_conflito_horario")).toBe(false);
     expect(indiceDaUnica(erro)).toBeUndefined();
     expect(sqlstate("texto")).toBeUndefined();
   });

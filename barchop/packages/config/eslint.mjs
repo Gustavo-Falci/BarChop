@@ -20,6 +20,8 @@ export default tseslint.config(
       "**/*.tsbuildinfo",
       // Saída do gerador do Design System: pacote minificado e tipos gerados.
       "scripts/design-system/saida/**",
+      // Clientes do Prisma, gerados (packages/database).
+      "packages/database/src/generated/**",
     ],
   },
   js.configs.recommended,

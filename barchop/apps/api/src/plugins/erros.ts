@@ -1,6 +1,5 @@
 import type { FastifyError } from "fastify";
-import { Prisma } from "@barchop/database";
-import { mensagemDoBanco, sqlstate } from "../lib/erro-do-banco";
+import { ehNaoEncontrado, ehUnicaViolada, ehValorTorto, sqlstate, violou } from "../lib/erro-do-banco";
 import { ErroHttp } from "../lib/erro-http";
 import type { App } from "../tipos";
 
@@ -34,25 +33,19 @@ export function registrarTratamentoDeErros(app: App): void {
         .send({ erro: erro.codigo, mensagem: erro.message });
     }
 
-    if (erro instanceof Prisma.PrismaClientKnownRequestError) {
-      // P2025: findUniqueOrThrow/findFirstOrThrow/update não achou o
-      // registro. Nas rotas protegidas o `where` sempre carrega o
-      // barbeariaId do token, então "não achou" inclui "é de outra
-      // barbearia" — e a resposta é a mesma, de propósito.
-      if (erro.code === "P2025") {
-        return reply.code(404).send({ erro: "nao_encontrado" });
-      }
-      // P2002: violação de unique (slug, email, telefone do cliente).
-      if (erro.code === "P2002") {
-        return reply.code(409).send({ erro: "conflito" });
-      }
-      // P2007 (Prisma 7, SQLSTATE 22P02) e P2023: valor que a coluna não
-      // aceita — na prática, um id que não é UUID. Erro de quem chamou,
-      // não bug nosso: 400. A mensagem crua traz nome de coluna e SQL,
-      // então não é repassada.
-      if (erro.code === "P2007" || erro.code === "P2023") {
-        return reply.code(400).send({ erro: "requisicao_invalida" });
-      }
+    // O registro não existe. Nas rotas protegidas o `where` sempre
+    // carrega o barbeariaId do token, então "não achou" inclui "é de
+    // outra barbearia" — e a resposta é a mesma, de propósito.
+    if (ehNaoEncontrado(erro)) {
+      return reply.code(404).send({ erro: "nao_encontrado" });
+    }
+    if (ehUnicaViolada(erro)) {
+      return reply.code(409).send({ erro: "conflito" });
+    }
+    // Erro de quem chamou, não bug nosso: 400. A mensagem crua traz nome
+    // de coluna e SQL, então não é repassada.
+    if (ehValorTorto(erro)) {
+      return reply.code(400).send({ erro: "requisicao_invalida" });
     }
 
     // A EXCLUDE USING gist `sem_conflito_horario` é a única garantia real
@@ -60,19 +53,12 @@ export function registrarTratamentoDeErros(app: App): void {
     // validação por calcularHorariosDisponiveis, que roda antes, tem uma
     // janela entre a leitura e a escrita.
     //
-    // O Prisma não tem código P próprio pra violação de EXCLUDE: no 7 ela
-    // chega como P2039, com o SQLSTATE e a mensagem do Postgres no `meta`
-    // (lib/erro-do-banco.ts).
-    //
     // Os dois pedaços, e não só um: o `23P01` porque é o código do
     // Postgres e não é traduzido — a prosa da mensagem vem no idioma do
     // servidor —, e o nome da constraint porque uma EXCLUDE constraint
     // futura traria o mesmo código e viraria "horário ocupado" por
     // engano.
-    if (
-      sqlstate(erro) === "23P01" &&
-      (mensagemDoBanco(erro) ?? "").includes("sem_conflito_horario")
-    ) {
+    if (sqlstate(erro) === "23P01" && violou(erro, "sem_conflito_horario")) {
       // Mensagem nossa, nunca a do Postgres: a crua carrega o caminho do
       // arquivo que fez a query e os valores da chave em conflito, que
       // incluem a data e a hora do agendamento de outra pessoa.

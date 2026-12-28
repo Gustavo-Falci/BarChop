@@ -68,7 +68,7 @@ jobs:
       - name: Instalar
         run: pnpm install --frozen-lockfile
 
-      - name: Gerar o cliente do Prisma
+      - name: Gerar os clientes do Prisma (7 e 8)
         run: pnpm --filter @barchop/database build
 
       - name: Tipos

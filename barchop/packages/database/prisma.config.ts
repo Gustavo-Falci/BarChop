@@ -1,22 +1,23 @@
 import "dotenv/config";
-import { defineConfig } from "prisma/config";
+import {
+  defineConfig,
+  postgres18,
+  postgresDriver,
+  prisma7Schema,
+} from "@prisma/orm-postgres/config";
+import { definePrismaConfig } from "prisma/config";
 
-// Configuração do CLI do Prisma (generate, migrate, studio). O app não
-// lê este arquivo: o PrismaClient recebe a URL em src/index.ts.
-//
-// O `dotenv/config` lê o .env da pasta de onde o CLI roda (este pacote)
-// e não sobrescreve variável que já existe — o DATABASE_URL do banco de
-// teste, que o global-setup da API repassa, continua valendo.
-//
-// `process.env` e não o `env()` do prisma/config: o `env()` lança sem a
-// variável, e o `prisma generate` do Docker e do CI roda sem banco. Sem
-// URL, quem precisa dela (migrate, studio) falha na conexão.
-export default defineConfig({
-  schema: "prisma/schema.prisma",
-  migrations: {
-    path: "prisma/migrations",
-  },
-  datasource: {
-    url: process.env.DATABASE_URL ?? "",
-  },
+// Configuração do CLI do Prisma 8 (`prisma contract emit`). O Prisma 7
+// segue no prisma7.config.ts e é dono das migrations até o fim da troca.
+// Os dois leem o mesmo schema.prisma.
+export default definePrismaConfig({
+  orm: defineConfig({
+    contract: prisma7Schema("prisma/schema.prisma", {
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+    }),
+    output: "src/generated/prisma8",
+    db: {
+      connection: process.env.DATABASE_URL,
+    },
+  }),
 });

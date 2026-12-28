@@ -18,6 +18,7 @@ import {
   type NomeDoProvedor,
   type ProvedorRecorrente,
 } from "./provedores";
+import { ehUnicaViolada } from "./erro-do-banco";
 
 // O que o webhook dos planos faz com o evento, igual pra todos os
 // provedores (plano pagamentos-online-stripe, PRs 1 e 4). A rota de cada
@@ -269,7 +270,7 @@ export async function receberEvento(params: {
   } catch (erro) {
     // Duas entregas do mesmo evento ao mesmo tempo: a segunda bate na
     // chave e já foi aplicada pela primeira.
-    if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === "P2002") return;
+    if (ehUnicaViolada(erro)) return;
     throw erro;
   }
 }

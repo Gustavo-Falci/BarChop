@@ -21,6 +21,7 @@ import {
 import { chaveSecretaDeProducaoDaStripe } from "../lib/provedores/stripe";
 import { membroDoToken, type Membro } from "../plugins/auth";
 import type { App } from "../tipos";
+import { ehUnicaViolada } from "../lib/erro-do-banco";
 
 // Conectar a conta de quem vende no provedor (Onda 2, marco 3, PR 9 do
 // plano planos-de-assinatura; decisões 6 e 10). Cada membro tem a sua;
@@ -223,7 +224,7 @@ async function conectarInfinitePay(dados: {
     });
     return serializar(daCasa, fabrica.modoAceito, criada);
   } catch (erro) {
-    if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === "P2002") {
+    if (ehUnicaViolada(erro)) {
       throw conflito("a conta acabou de ser conectada por outro pedido");
     }
     throw erro;
@@ -367,7 +368,7 @@ export function registrarRotasPagamentosOnline(app: App): void {
         await provedor.apagarWebhook(idExternoWebhook).catch((falha: unknown) => {
           request.log.warn({ falha: String(falha) }, `webhook ${nome.do} sem conexão ficou no provedor`);
         });
-        if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === "P2002") {
+        if (ehUnicaViolada(erro)) {
           throw conflito("a conta acabou de ser conectada por outro pedido");
         }
         throw erro;

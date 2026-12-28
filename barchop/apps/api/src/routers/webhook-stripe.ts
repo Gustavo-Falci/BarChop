@@ -11,6 +11,7 @@ import { ErroHttp } from "../lib/erro-http";
 import { notificarDonos } from "../lib/notificacoes";
 import { PADRAO_UUID } from "../lib/padroes";
 import type { App } from "../tipos";
+import { ehUnicaViolada } from "../lib/erro-do-banco";
 
 // O webhook da Stripe (PR 4 do plano cobranca-do-barchop): mantém a
 // cópia da situação da assinatura. Sem login — quem prova a origem é a
@@ -195,7 +196,7 @@ export function registrarRotaWebhookStripe(app: App): void {
     } catch (erro) {
       // Duas entregas do mesmo evento ao mesmo tempo: a segunda bate na
       // chave e já foi aplicada pela primeira.
-      if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === "P2002") {
+      if (ehUnicaViolada(erro)) {
         return reply.send({ recebido: true });
       }
       throw erro;

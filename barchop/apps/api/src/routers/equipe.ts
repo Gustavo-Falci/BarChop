@@ -1,4 +1,4 @@
-import { Prisma, prisma, type PapelMembro } from "@barchop/database";
+import { prisma, type PapelMembro } from "@barchop/database";
 import { normalizarEmail, valorDaDiferenca } from "@barchop/formato";
 import type { PreviaDaInclusao } from "@barchop/types";
 import {
@@ -23,6 +23,7 @@ import { normalizarTelefone } from "../lib/telefone";
 import { exigirPapel } from "../plugins/auth";
 import type { LimitesDaEquipe } from "../lib/limites";
 import type { App } from "../tipos";
+import { ehUnicaViolada } from "../lib/erro-do-banco";
 
 // A equipe da barbearia. A tabela continua `barbeiro` (decisão 1 do
 // plano da Onda 1): o nome é histórico, o conceito é "membro".
@@ -390,7 +391,7 @@ export function registrarRotasEquipe(app: App, limites: LimitesDaEquipe): void {
         // O e-mail é a chave do login, única na plataforma: no piloto um
         // profissional não está em duas barbearias. Código próprio, e não
         // o `conflito` genérico, pra tela dizer qual campo bateu.
-        if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === "P2002") {
+        if (ehUnicaViolada(erro)) {
           throw new ErroHttp(409, "email_em_uso", "esse e-mail já tem conta no BarChop");
         }
         throw erro;

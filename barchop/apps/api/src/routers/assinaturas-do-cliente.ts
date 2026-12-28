@@ -36,6 +36,7 @@ import {
 } from "../lib/provedores";
 import { clienteDoToken } from "../plugins/auth";
 import type { App } from "../tipos";
+import { ehUnicaViolada } from "../lib/erro-do-banco";
 
 // O cliente assina online, vê e cancela as assinaturas dele (Onda 2,
 // marco 3, PR 10c do plano planos-de-assinatura; decisão 8). Logado na
@@ -273,7 +274,7 @@ export function registrarRotasAssinaturasDoCliente(app: App): void {
           if (link) {
             request.log.warn({ orderNsu: link.orderNsu }, "link da InfinitePay sem assinatura no BarChop ficou no provedor");
           }
-          if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === "P2002") throw jaAssina();
+          if (ehUnicaViolada(erro)) throw jaAssina();
           throw erro;
         }
         // A assinatura foi lida antes do link entrar na transação: o link a
@@ -365,7 +366,7 @@ export function registrarRotasAssinaturasDoCliente(app: App): void {
         });
         // O duplo clique: o índice de uma viva por cliente e plano deixa
         // um gravar.
-        if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === "P2002") throw jaAssina();
+        if (ehUnicaViolada(erro)) throw jaAssina();
         throw erro;
       }
       return reply.code(201).send({ assinatura: await serializar(prisma, gravada), linkDaFatura: criada.linkDaFatura });

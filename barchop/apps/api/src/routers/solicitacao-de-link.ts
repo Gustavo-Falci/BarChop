@@ -1,5 +1,6 @@
 import { prisma, type SolicitacaoTrocaLink } from "@barchop/database";
 import { slugReservado } from "@barchop/formato";
+import { ehUnicaViolada } from "../lib/erro-do-banco";
 import { conflito, ErroHttp, naoEncontrado } from "../lib/erro-http";
 import { ErroDeNegocio } from "../lib/erro-negocio";
 import { PADRAO_SLUG } from "../lib/padroes";
@@ -37,7 +38,7 @@ const corpoDoPedido = {
 // Violação do índice parcial "uma pendente por barbearia": dois pedidos
 // ao mesmo tempo, o segundo bate aqui em vez de passar na conferência.
 function pendenteJaExiste(erro: unknown): boolean {
-  return (erro as { code?: string } | null)?.code === "P2002";
+  return ehUnicaViolada(erro);
 }
 
 export function registrarRotasSolicitacaoDeLink(app: App): void {

@@ -8,7 +8,7 @@ import { sqlstate } from "./erro-do-banco";
 // própria tupla antes de a constraint conferir a outra, e aí cada uma
 // passa a esperar a transação da outra.
 //
-// Sem tratar, o 40P01 (P2034 no Prisma 7) chega no tratador sem
+// Sem tratar, o 40P01 chega no tratador sem
 // tradução e vira 500 — dois clientes confirmando o mesmo horário no
 // mesmo instante receberiam "erro interno" em vez de "esse horário já
 // está ocupado".

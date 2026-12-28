@@ -1,6 +1,6 @@
-import { prisma } from "@barchop/database";
+import { db } from "@barchop/database";
 import type { NumerosDoDia, NumerosDoSite } from "@barchop/types";
-import { agoraNaBarbearia, dataParaDate, dateParaData, somarDias } from "./horas";
+import { agoraNaBarbearia, somarDias } from "./horas";
 
 // Contagens agregadas do site (home nova, marco 1: a linha de base de
 // visita → cadastro). Só o total por dia e evento: nada que identifique
@@ -20,16 +20,22 @@ export async function contar(
   {
     log,
     instante = new Date(),
-    banco = prisma,
-  }: { log: Log; instante?: Date; banco?: Pick<typeof prisma, "contagemDoSite"> }
+    banco = db,
+  }: { log: Log; instante?: Date; banco?: Pick<typeof db, "execute"> }
 ): Promise<void> {
-  const dia = dataParaDate(agoraNaBarbearia(instante).data);
+  const dia = agoraNaBarbearia(instante).data;
   try {
-    await banco.contagemDoSite.upsert({
-      where: { dia_evento: { dia, evento } },
-      create: { dia, evento, total: 1 },
-      update: { total: { increment: 1 } },
-    });
+    // SQL cru: o `upsert` do Prisma 8 só grava valor pronto, e somar em
+    // cima do que foi lido perderia visita simultânea.
+    await banco.execute(
+      db.raw.sql`
+        INSERT INTO "contagem_do_site" AS c ("dia", "evento", "total")
+        VALUES (${dia}::date, ${evento}, 1)
+        ON CONFLICT ("dia", "evento") DO UPDATE SET "total" = c."total" + 1
+      `
+        .affectedCount()
+        .build()
+    );
   } catch (erro) {
     log.error({ err: erro, evento }, "contagem do site não gravada");
   }
@@ -48,13 +54,13 @@ const CAMPO_DO_EVENTO: Record<EventoDoSite, keyof Omit<NumerosDoDia, "dia">> = {
 // cadastros vindos da home por visita da home.
 export async function numerosDoSite(
   dias: number,
-  { instante = new Date(), banco = prisma }: { instante?: Date; banco?: Pick<typeof prisma, "contagemDoSite"> } = {}
+  { instante = new Date() }: { instante?: Date } = {}
 ): Promise<NumerosDoSite> {
   const hoje = agoraNaBarbearia(instante).data;
   const inicio = somarDias(hoje, -(dias - 1));
-  const linhas = await banco.contagemDoSite.findMany({
-    where: { dia: { gte: dataParaDate(inicio), lte: dataParaDate(hoje) } },
-  });
+  const linhas = await db.orm.public.ContagemDoSite.where((c) => c.dia.gte(inicio))
+    .where((c) => c.dia.lte(hoje))
+    .all();
 
   const porDia = new Map<string, NumerosDoDia>();
   for (let i = 0; i < dias; i++) {
@@ -63,7 +69,7 @@ export async function numerosDoSite(
   }
   for (const linha of linhas) {
     const campo = CAMPO_DO_EVENTO[linha.evento as EventoDoSite];
-    const doDia = porDia.get(dateParaData(linha.dia));
+    const doDia = porDia.get(linha.dia);
     // Evento que não é mais contado (renomeado, retirado) fica de fora.
     if (campo && doDia) doDia[campo] += linha.total;
   }

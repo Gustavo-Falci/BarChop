@@ -1,4 +1,4 @@
-import { prisma, type Prisma } from "@barchop/database";
+import { db } from "@barchop/database";
 import { naoEncontrado } from "../lib/erro-http";
 import { PADRAO_UUID } from "../lib/padroes";
 import type { App } from "../tipos";
@@ -27,10 +27,15 @@ const paramsComId = {
 // As 50 mais novas bastam pro sino; histórico mais longo é pra outra tela.
 const LIMITE = 50;
 
-function ondeDoFiltro(barbeiroId: string, filtro: Filtro): Prisma.NotificacaoWhereInput {
-  if (filtro === "nao-lidas") return { barbeiroId, lidaEm: null };
-  if (filtro === "avisos") return { barbeiroId, tipo: "plataforma" };
-  return { barbeiroId };
+function doMembro(barbeiroId: string) {
+  return db.orm.public.Notificacao.where({ barbeiroId });
+}
+
+function doFiltro(barbeiroId: string, filtro: Filtro) {
+  const todas = doMembro(barbeiroId);
+  if (filtro === "nao-lidas") return todas.where({ lidaEm: null });
+  if (filtro === "avisos") return todas.where({ tipo: "plataforma" });
+  return todas;
 }
 
 export function registrarRotasNotificacoes(app: App): void {
@@ -39,11 +44,10 @@ export function registrarRotasNotificacoes(app: App): void {
     { schema: { querystring: consultaDaLista } },
     async (request) => {
       const filtro = request.query.filtro ?? "todas";
-      const linhas = await prisma.notificacao.findMany({
-        where: ondeDoFiltro(request.user.barbeiroId, filtro),
-        orderBy: [{ criadaEm: "desc" }, { id: "desc" }],
-        take: LIMITE,
-      });
+      const linhas = await doFiltro(request.user.barbeiroId, filtro)
+        .orderBy([(n) => n.criadaEm.desc(), (n) => n.id.desc()])
+        .limit(LIMITE)
+        .all();
       return {
         notificacoes: linhas.map((linha) => ({
           id: linha.id,
@@ -61,25 +65,21 @@ export function registrarRotasNotificacoes(app: App): void {
   // A conta do número no sino: roda a cada minuto em cada painel aberto,
   // e cai no índice parcial das não lidas (migration 20261013120000).
   app.get("/me/notificacoes/contagem", async (request) => {
-    const naoLidas = await prisma.notificacao.count({
-      where: { barbeiroId: request.user.barbeiroId, lidaEm: null },
-    });
-    return { naoLidas };
+    return doMembro(request.user.barbeiroId)
+      .where({ lidaEm: null })
+      .aggregate((conta) => ({ naoLidas: conta.count() }));
   });
 
   app.post(
     "/me/notificacoes/:id/lida",
     { schema: { params: paramsComId } },
     async (request, reply) => {
-      const onde = { id: request.params.id, barbeiroId: request.user.barbeiroId };
+      const notificacao = doMembro(request.user.barbeiroId).where({ id: request.params.id });
       // `lidaEm: null` no WHERE: ler de novo não troca a hora da leitura.
-      const { count } = await prisma.notificacao.updateMany({
-        where: { ...onde, lidaEm: null },
-        data: { lidaEm: new Date() },
-      });
+      const marcadas = await notificacao.where({ lidaEm: null }).updateAndCount({ lidaEm: new Date() });
       // 404 só pra a de outro membro (ou id que não existe); a já lida
       // responde como a recém-lida.
-      if (count === 0 && (await prisma.notificacao.count({ where: onde })) === 0) {
+      if (marcadas === 0 && !(await notificacao.select("id").first())) {
         throw naoEncontrado("notificação não encontrada");
       }
       return reply.code(204).send();
@@ -87,10 +87,9 @@ export function registrarRotasNotificacoes(app: App): void {
   );
 
   app.post("/me/notificacoes/ler-todas", async (request) => {
-    const { count } = await prisma.notificacao.updateMany({
-      where: { barbeiroId: request.user.barbeiroId, lidaEm: null },
-      data: { lidaEm: new Date() },
-    });
-    return { lidas: count };
+    const lidas = await doMembro(request.user.barbeiroId)
+      .where({ lidaEm: null })
+      .updateAndCount({ lidaEm: new Date() });
+    return { lidas };
   });
 }

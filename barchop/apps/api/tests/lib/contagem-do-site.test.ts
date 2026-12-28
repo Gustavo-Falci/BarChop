@@ -27,6 +27,13 @@ describe("contar", () => {
     expect(await linhas()).toEqual([{ dia: "2026-11-12", evento: "visita_home", total: 2 }]);
   });
 
+  it("visitas simultâneas contam todas", async () => {
+    const instante = new Date("2026-11-12T15:00:00Z");
+    await Promise.all(Array.from({ length: 30 }, () => contar("visita_home", { log, instante })));
+
+    expect(await linhas()).toEqual([{ dia: "2026-11-12", evento: "visita_home", total: 30 }]);
+  });
+
   it("conta no dia de São Paulo, não no de UTC", async () => {
     // 02:30 de 13/11 em UTC são 23:30 de 12/11 em São Paulo.
     await contar("cadastro", { log, instante: new Date("2026-11-13T02:30:00Z") });
@@ -47,7 +54,7 @@ describe("contar", () => {
   });
 
   it("falha no banco não lança: vai pro log e quem chamou segue", async () => {
-    const banco = { contagemDoSite: { upsert: vi.fn().mockRejectedValue(new Error("fora do ar")) } };
+    const banco = { execute: vi.fn().mockRejectedValue(new Error("fora do ar")) };
     const logDoErro = { error: vi.fn() };
 
     await expect(contar("cadastro", { log: logDoErro, banco: banco as never })).resolves.toBeUndefined();

@@ -61,4 +61,8 @@ if (process.env.NODE_ENV !== "production") {
 export const prisma: Clientes["prisma"] = clientes.prisma;
 export const db: Clientes["db"] = clientes.db;
 
+// Pra levar uma Date (ou outro tipo que não é texto nem número) a um
+// `db.raw.sql`. Sai daqui porque só este pacote depende do Prisma.
+export { param } from "@prisma/orm-postgres/runtime";
+
 export * from "./generated/prisma/client";

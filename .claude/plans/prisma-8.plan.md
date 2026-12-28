@@ -17,26 +17,28 @@ O 8 é outro ORM: não há PrismaClient nem `generate`, e a consulta muda de sin
 | `updateFirst` / `deleteFirst` sem linha | **devolve `null`, não lança** (no 7, P2025 → 404) |
 | `undefined` em create/update | ignorado, como no 7 |
 | `undefined` em filtro | **recusado** (`ORM.ARGUMENT_INVALID`; no 7 era ignorado) |
+| `upsert` | só grava valor pronto, sem somar: contador que soma vai em `db.raw.sql` |
+| Listas (`String[]`) | o tipo aceita `null` na lista e nos itens; as colunas são NOT NULL |
 | Travas | `.forUpdate()`, `.forNoKeyUpdate()`; `pg_advisory_xact_lock` por `db.raw.sql` |
 | `timestamptz` | respeita o fuso da sessão; **o 7 não**. O pool fixa a sessão em UTC |
 | `ordem` (barbeiro, serviço) | o tipo exige no create; quem preenche é o trigger |
 
 ## Regras de cada PR
 1. **Cortar por transação, não por rota.** O `tx` do 7 e o do 8 são conexões diferentes: misturar perde a atomicidade e pode travar num `FOR UPDATE`. Função que recebe `tx` muda junto com todos que a chamam.
-2. Todo `update`/`delete` que contava com o P2025 ganha conferência do `null`.
+2. Todo `update`/`delete` que contava com o P2025 ganha conferência do `null` (`exigirLinha`, em `lib/erro-http.ts`).
 3. Data e hora se convertem num lugar só, na borda do banco. As contas puras e o JSON das respostas não mudam.
 4. Filtro que pode ser `undefined` é reescrito.
 5. Os testes seguem criando e conferindo dados pelo 7 até o último PR: é a prova independente.
 
 ## PRs
-- [ ] **1. Fundação:** `prisma7` e `prisma` lado a lado, cliente `db`, pool único em UTC, erros dos dois formatos, imagem `migrar` no `prisma7`. Nenhuma consulta muda.
-- [ ] **2. Folhas sem transação compartilhada:** contagem do site, contador de limite, imagens, notificações (rotas), regras, áreas.
+- [x] **1. Fundação (#518, no ar em 28/12):** `prisma7` e `prisma` lado a lado, cliente `db`, pool único em UTC, erros dos dois formatos, imagem `migrar` no `prisma7`. Nenhuma consulta muda.
+- [ ] **2. Folhas sem transação compartilhada:** contagem do site, contador de limite, imagens, notificações (rotas), áreas. `regras` saiu daqui: `carregarRegras` recebe o `tx` de quem marca e remarca, então muda no PR 8.
 - [ ] **3. Relatórios e ocupação** (só leitura). Combinar com o marco 3 dos Relatórios.
 - [ ] **4. Barbearia:** cadastro, horários, serviços, bloqueios, onboarding, slug, troca de link, suporte.
 - [ ] **5. Contas:** auth, Google, código, clientes, juntar cadastro, equipe, titular, auditoria.
 - [ ] **6. Assinatura do BarChop:** Stripe, Pix, avisos.
 - [ ] **7. Planos dos clientes:** provedores, ciclos, webhooks, assinantes.
-- [ ] **8. Agenda e caixa:** disponibilidade, agendamentos, caixa, lembretes, agenda cheia.
+- [ ] **8. Agenda e caixa:** disponibilidade, agendamentos, regras, caixa, lembretes, agenda cheia.
 - [ ] **9. Migrations pro 8:** ver abaixo.
 - [ ] **10. Sair do 7:** testes no 8, remover `@prisma/client`, `@prisma/adapter-pg`, `@prisma/prisma7`, `.pnpmfile.cjs` e o formato antigo em `erro-do-banco.ts`.
 

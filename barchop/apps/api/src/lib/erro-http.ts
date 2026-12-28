@@ -22,6 +22,13 @@ export function naoEncontrado(mensagem = "recurso não encontrado"): ErroHttp {
   return new ErroHttp(404, "nao_encontrado", mensagem);
 }
 
+// O `updateFirst` e o `deleteFirst` do Prisma 8 devolvem null quando a
+// linha não existe, sem lançar: sem conferir, um 404 viraria sucesso.
+export function exigirLinha<T>(linha: T | null, mensagem?: string): T {
+  if (linha === null) throw naoEncontrado(mensagem);
+  return linha;
+}
+
 // Estado do banco impede a escrita: telefone repetido na barbearia,
 // slug já usado, horário já ocupado.
 export function conflito(mensagem: string): ErroHttp {

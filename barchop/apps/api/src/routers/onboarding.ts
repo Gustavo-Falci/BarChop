@@ -1,4 +1,5 @@
-import { prisma } from "@barchop/database";
+import { db } from "@barchop/database";
+import { exigirLinha } from "../lib/erro-http";
 import { exigirPapel } from "../plugins/auth";
 import type { App } from "../tipos";
 
@@ -13,27 +14,26 @@ type Passo = (typeof ORDEM)[number];
 // copiado e "trabalho sozinho", migration 20261004190000_onboarding).
 // Cinco consultas pequenas e independentes, em paralelo.
 async function estadoDaTrilha(barbeariaId: string) {
-  const [barbearia, horarios, servicos, membros, reservas] = await Promise.all([
-    prisma.barbearia.findUniqueOrThrow({
-      where: { id: barbeariaId },
-      select: { linkCompartilhadoEm: true, trabalhaSozinho: true },
-    }),
-    prisma.horarioFuncionamento.count({
-      where: { barbeariaId, fechado: false, horaAbertura: { not: null }, horaFechamento: { not: null } },
-    }),
-    prisma.servico.count({ where: { barbeariaId, ativo: true } }),
-    prisma.barbeiro.count({ where: { barbeariaId, ativo: true } }),
+  const { Agendamento, Barbearia, Barbeiro, HorarioFuncionamento, Servico } = db.orm.public;
+  const [barbearia, horarios, servicos, membros, reserva] = await Promise.all([
+    Barbearia.where({ id: barbeariaId }).select("linkCompartilhadoEm", "trabalhaSozinho").firstOrThrow(),
+    HorarioFuncionamento.where({ barbeariaId, fechado: false })
+      .where((h) => h.horaAbertura.isNotNull())
+      .where((h) => h.horaFechamento.isNotNull())
+      .aggregate((conta) => ({ total: conta.count() })),
+    Servico.where({ barbeariaId, ativo: true }).aggregate((conta) => ({ total: conta.count() })),
+    Barbeiro.where({ barbeariaId, ativo: true }).aggregate((conta) => ({ total: conta.count() })),
     // Só a do cliente: agendamento lançado pelo barbeiro não prova que o
     // link funciona.
-    prisma.agendamento.count({ where: { barbeariaId, origem: "cliente" }, take: 1 }),
+    Agendamento.where({ barbeariaId, origem: "cliente" }).select("id").first(),
   ]);
 
   const feito: Record<Passo, boolean> = {
-    horarios: horarios > 0,
-    servicos: servicos > 0,
-    equipe: membros > 1 || barbearia.trabalhaSozinho,
+    horarios: horarios.total > 0,
+    servicos: servicos.total > 0,
+    equipe: membros.total > 1 || barbearia.trabalhaSozinho,
     link: barbearia.linkCompartilhadoEm !== null,
-    primeira_reserva: reservas > 0,
+    primeira_reserva: reserva !== null,
   };
 
   return {
@@ -64,10 +64,11 @@ export function registrarRotasOnboarding(app: App): void {
     "/barbearias/me/onboarding",
     { schema: { body: corpoDaTrilha }, onRequest: exigirPapel("dono") },
     async (request) => {
-      await prisma.barbearia.update({
-        where: { id: request.user.barbeariaId },
-        data: { trabalhaSozinho: request.body.trabalhoSozinho },
-      });
+      exigirLinha(
+        await db.orm.public.Barbearia.where({ id: request.user.barbeariaId })
+          .select("id")
+          .updateFirst({ trabalhaSozinho: request.body.trabalhoSozinho })
+      );
       return estadoDaTrilha(request.user.barbeariaId);
     }
   );
@@ -76,10 +77,10 @@ export function registrarRotasOnboarding(app: App): void {
   // ser o profissional. Guarda a primeira vez — o passo é "já
   // compartilhou", e copiar de novo não muda nada.
   app.post("/barbearias/me/link-copiado", async (request, reply) => {
-    await prisma.barbearia.updateMany({
-      where: { id: request.user.barbeariaId, linkCompartilhadoEm: null },
-      data: { linkCompartilhadoEm: new Date() },
-    });
+    await db.orm.public.Barbearia.where({
+      id: request.user.barbeariaId,
+      linkCompartilhadoEm: null,
+    }).updateAndCount({ linkCompartilhadoEm: new Date() });
     return reply.code(204).send();
   });
 }

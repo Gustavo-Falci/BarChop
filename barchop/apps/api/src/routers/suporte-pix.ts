@@ -1,7 +1,7 @@
 import { prisma } from "@barchop/database";
 import type { AntesDoPix, PixNaFila } from "@barchop/types";
 import { PLANOS, formatarReais } from "@barchop/formato";
-import { registrarAuditoria } from "../lib/auditoria";
+import { registrarAuditoriaNoSete } from "../lib/auditoria";
 import { notificarDonos } from "../lib/notificacoes";
 import { PADRAO_UUID } from "../lib/padroes";
 import { pagamentoAguardando, serializarPagamentoPix, voltarAoQueEra } from "../lib/pix";
@@ -83,7 +83,7 @@ export function registrarRotasSuportePix(app: App): void {
         where: { id: pagamento.id },
         data: { situacao: "confirmado", decididoEm: new Date(), decididoPor: operadorId },
       });
-      await registrarAuditoria(tx, {
+      await registrarAuditoriaNoSete(tx, {
         ator: { tipo: "suporte", id: operadorId },
         acao: "suporte.pix.confirmar",
         alvo: { tipo: "pagamento_pix", id: pagamento.id },
@@ -116,7 +116,7 @@ export function registrarRotasSuportePix(app: App): void {
           where: { id: pagamento.id },
           data: { situacao: "recusado", resposta, decididoEm: new Date(), decididoPor: operadorId },
         });
-        await registrarAuditoria(tx, {
+        await registrarAuditoriaNoSete(tx, {
           ator: { tipo: "suporte", id: operadorId },
           acao: "suporte.pix.recusar",
           alvo: { tipo: "pagamento_pix", id: pagamento.id },

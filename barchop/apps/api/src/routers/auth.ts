@@ -4,7 +4,7 @@ import { fimDoTeste } from "../lib/assinatura";
 import { consumirCodigo, emitirCodigo } from "../lib/codigos";
 import { contar } from "../lib/contagem-do-site";
 import { ErroDeNegocio } from "../lib/erro-negocio";
-import { garantirSlugLivre } from "../lib/slug";
+import { garantirSlugLivreNoSete } from "../lib/slug";
 import type { LimitesDeAuth } from "../lib/limites";
 import { PADRAO_EMAIL, PADRAO_SLUG } from "../lib/padroes";
 import {
@@ -104,7 +104,7 @@ export function registrarRotasAuth(app: App, limites: LimitesDeAuth): void {
         // O link é único pra sempre (F4): um nome que outra barbearia já
         // teve continua dela. Lança aqui dentro de propósito — o rollback
         // devolve o código, e o dono só escolhe outro link.
-        await garantirSlugLivre(tx, barbearia.slug, null);
+        await garantirSlugLivreNoSete(tx, barbearia.slug);
 
         // Convite nunca aceito não prende o e-mail de ninguém (auditoria
         // de 15/11, SEC-011): qualquer dono convidava o endereço de um

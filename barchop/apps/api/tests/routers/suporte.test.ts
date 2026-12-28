@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { prisma } from "@barchop/database";
+import { db, prisma } from "@barchop/database";
 import { buildApp } from "../../src/app";
 import { assinarTokenDoLembrete } from "../../src/lib/lembrete";
 import { criarOperadorDeSuporte } from "../../src/lib/suporte";
@@ -279,6 +279,42 @@ describe("avaliar os pedidos", () => {
     expect(aprovado.statusCode).toBe(422);
     expect(aprovado.json().erro).toBe("solicitacao_decidida");
 
+    await app.close();
+  });
+
+  it("enquanto outra decisão segura o pedido, a segunda espera e é recusada", async () => {
+    // Dois operadores no mesmo pedido. Sem o FOR UPDATE, o segundo leria
+    // "pendente" antes do commit do primeiro e decidiria por cima.
+    const app = buildApp();
+    const um = await criarBarbeariaComToken(app, "um");
+    const pedido = await pedir(app, um.token, "gr-barber-centro");
+    const token = await entrarNoSuporte(app);
+
+    let soltar!: () => void;
+    const segurando = new Promise<void>((resolver) => (soltar = resolver));
+    let travou!: () => void;
+    const comATrava = new Promise<void>((resolver) => (travou = resolver));
+
+    const primeira = db.transaction(async (tx) => {
+      const linha = tx.orm.public.SolicitacaoTrocaLink.where({ id: pedido.id });
+      await linha.forUpdate().first();
+      await linha.updateFirst({ status: "recusada", resposta: "não", decididoEm: new Date() });
+      travou();
+      await segurando;
+    });
+
+    await comATrava;
+    const segunda = app.inject({
+      method: "POST",
+      url: `/suporte/solicitacoes/${pedido.id}/aprovar`,
+      headers: auth(token),
+    });
+    await new Promise((resolver) => setTimeout(resolver, 300));
+    soltar();
+    await primeira;
+
+    expect((await segunda).statusCode).toBe(422);
+    expect((await prisma.barbearia.findUniqueOrThrow({ where: { id: um.barbeariaId } })).slug).toBe("barbearia-um");
     await app.close();
   });
 

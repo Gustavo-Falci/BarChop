@@ -35,3 +35,8 @@ export function garantirMesmoConjunto(enviados: readonly string[], daBarbearia: 
 export function ordemNaPosicao(indice: number): number {
   return (indice + 1) * 10;
 }
+
+// Quem nasce, nasce no fim: o trigger `nasce_no_fim_da_ordem` só preenche
+// a ordem que chega vazia, e o tipo do Prisma 8 exige um número no create.
+// Um 0 aqui poria o novo na frente de todos.
+export const NO_FIM = undefined as unknown as number;

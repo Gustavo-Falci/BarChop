@@ -1,7 +1,7 @@
-import { prisma, type SolicitacaoTrocaLink } from "@barchop/database";
+import { db } from "@barchop/database";
 import { slugReservado } from "@barchop/formato";
 import { ehUnicaViolada } from "../lib/erro-do-banco";
-import { conflito, ErroHttp, naoEncontrado } from "../lib/erro-http";
+import { conflito, ErroHttp, exigirLinha } from "../lib/erro-http";
 import { ErroDeNegocio } from "../lib/erro-negocio";
 import { PADRAO_SLUG } from "../lib/padroes";
 import { slugDeOutra, travarSlugs } from "../lib/slug";
@@ -13,7 +13,15 @@ import type { App } from "../tipos";
 // (routers/suporte.ts). O pedido já confere o que dá pra conferir agora
 // (formato, reservado, livre); a aprovação confere de novo.
 
-export function serializarSolicitacao(solicitacao: SolicitacaoTrocaLink) {
+export function serializarSolicitacao(solicitacao: {
+  id: string;
+  slugPedido: string;
+  motivo: string | null;
+  status: string;
+  resposta: string | null;
+  criadoEm: Date;
+  decididoEm: Date | null;
+}) {
   return {
     id: solicitacao.id,
     slugPedido: solicitacao.slugPedido,
@@ -48,10 +56,11 @@ export function registrarRotasSolicitacaoDeLink(app: App): void {
     "/barbearias/me/solicitacao-de-link",
     { onRequest: exigirPapel("dono") },
     async (request) => {
-      const solicitacao = await prisma.solicitacaoTrocaLink.findFirst({
-        where: { barbeariaId: request.user.barbeariaId },
-        orderBy: { criadoEm: "desc" },
-      });
+      const solicitacao = await db.orm.public.SolicitacaoTrocaLink.where({
+        barbeariaId: request.user.barbeariaId,
+      })
+        .orderBy((s) => s.criadoEm.desc())
+        .first();
       return { solicitacao: solicitacao ? serializarSolicitacao(solicitacao) : null };
     }
   );
@@ -69,15 +78,15 @@ export function registrarRotasSolicitacaoDeLink(app: App): void {
       }
 
       try {
-        const criada = await prisma.$transaction(async (tx) => {
-          const atual = await tx.barbearia.findUniqueOrThrow({ where: { id: barbeariaId } });
+        const criada = await db.transaction(async (tx) => {
+          const atual = await tx.orm.public.Barbearia.where({ id: barbeariaId }).select("slug").firstOrThrow();
           if (atual.slug === slug) {
             throw new ErroDeNegocio("esse já é o link da barbearia", "slug_igual_ao_atual");
           }
-          const pendente = await tx.solicitacaoTrocaLink.count({
-            where: { barbeariaId, status: "pendente" },
-          });
-          if (pendente > 0) {
+          const pendente = await tx.orm.public.SolicitacaoTrocaLink.where({ barbeariaId, status: "pendente" })
+            .select("id")
+            .first();
+          if (pendente) {
             throw new ErroHttp(409, "solicitacao_pendente", "já existe um pedido aguardando o suporte");
           }
           // A trava só pra ler com consistência: o pedido não grava slug,
@@ -86,9 +95,7 @@ export function registrarRotasSolicitacaoDeLink(app: App): void {
           if (await slugDeOutra(tx, slug, barbeariaId)) {
             throw conflito("esse endereço já está em uso");
           }
-          return tx.solicitacaoTrocaLink.create({
-            data: { barbeariaId, slugPedido: slug, motivo },
-          });
+          return tx.orm.public.SolicitacaoTrocaLink.create({ barbeariaId, slugPedido: slug, motivo });
         });
         return reply.code(201).send(serializarSolicitacao(criada));
       } catch (erro) {
@@ -104,21 +111,20 @@ export function registrarRotasSolicitacaoDeLink(app: App): void {
     "/barbearias/me/solicitacao-de-link/cancelar",
     { onRequest: exigirPapel("dono") },
     async (request) => {
-      const pendente = await prisma.solicitacaoTrocaLink.findFirst({
-        where: { barbeariaId: request.user.barbeariaId, status: "pendente" },
-      });
-      if (!pendente) throw naoEncontrado("nenhum pedido aguardando o suporte");
+      const pendente = await db.orm.public.SolicitacaoTrocaLink.where({
+        barbeariaId: request.user.barbeariaId,
+        status: "pendente",
+      })
+        .select("id")
+        .first();
+      const { id } = exigirLinha(pendente, "nenhum pedido aguardando o suporte");
 
       // Status no predicado: se o suporte decidiu no meio, não sobrescreve.
-      const { count } = await prisma.solicitacaoTrocaLink.updateMany({
-        where: { id: pendente.id, status: "pendente" },
-        data: { status: "cancelada", decididoEm: new Date() },
-      });
-      if (count === 0) throw naoEncontrado("nenhum pedido aguardando o suporte");
-
-      return serializarSolicitacao(
-        await prisma.solicitacaoTrocaLink.findUniqueOrThrow({ where: { id: pendente.id } })
-      );
+      const cancelada = await db.orm.public.SolicitacaoTrocaLink.where({
+        id,
+        status: "pendente",
+      }).updateFirst({ status: "cancelada", decididoEm: new Date() });
+      return serializarSolicitacao(exigirLinha(cancelada, "nenhum pedido aguardando o suporte"));
     }
   );
 }

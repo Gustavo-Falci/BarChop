@@ -1,5 +1,5 @@
 import { prisma } from "@barchop/database";
-import { registrarAuditoria } from "../lib/auditoria";
+import { registrarAuditoriaNoSete } from "../lib/auditoria";
 import { origemPermitida, origensPermitidas } from "../lib/borda";
 import { ErroDeNegocio } from "../lib/erro-negocio";
 import { operadorDoToken } from "../plugins/auth";
@@ -87,7 +87,7 @@ export function registrarRotasAvisos(app: App): void {
           avisoId: aviso.id,
         })),
       });
-      await registrarAuditoria(tx, {
+      await registrarAuditoriaNoSete(tx, {
         ator: { tipo: "suporte", id: operadorId },
         acao: "suporte.aviso.publicar",
         alvo: { tipo: "aviso", id: aviso.id },

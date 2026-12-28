@@ -11,7 +11,7 @@ import { gastarTentativaDaConta, type LimitesDeAuth } from "../lib/limites";
 import { PADRAO_SLUG } from "../lib/padroes";
 import { conferirSenha, hashSorteado, obterHashDescartavel } from "../lib/senha";
 import { gravarSessao } from "../lib/sessao-por-cookie";
-import { garantirSlugLivre } from "../lib/slug";
+import { garantirSlugLivreNoSete } from "../lib/slug";
 import { assinarSessao } from "../plugins/auth";
 import type { App } from "../tipos";
 
@@ -321,7 +321,7 @@ export function registrarRotasAuthGoogle(app: App, limites: LimitesDeAuth): void
       // A mesma transação do signup (routers/auth.ts), sem o código: o
       // Google já provou o e-mail.
       const criado = await prisma.$transaction(async (tx) => {
-        await garantirSlugLivre(tx, barbearia.slug, null);
+        await garantirSlugLivreNoSete(tx, barbearia.slug);
         const convites = await tx.barbeiro.updateMany({
           where: { email, senhaHash: null },
           data: { email: null },

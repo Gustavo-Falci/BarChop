@@ -1,11 +1,12 @@
-import { prisma } from "@barchop/database";
+import { db, type Transacao } from "@barchop/database";
 import { normalizarEmail } from "@barchop/formato";
 import { registrarAuditoria } from "../lib/auditoria";
 import { numerosDoSite } from "../lib/contagem-do-site";
-import { ErroHttp } from "../lib/erro-http";
+import { exigirLinha } from "../lib/erro-http";
 import { ErroDeNegocio } from "../lib/erro-negocio";
 import type { LimitesDeAuth } from "../lib/limites";
 import { PADRAO_EMAIL, PADRAO_UUID } from "../lib/padroes";
+import { obrigatoria } from "../lib/relacao";
 import { conferirSenha, obterHashDescartavel, regravarSeMaisFraco } from "../lib/senha";
 import { trocarSlug } from "../lib/slug";
 import { apagarSessao, gravarSessao } from "../lib/sessao-por-cookie";
@@ -44,9 +45,9 @@ export function registrarRotasLoginDoSuporte(app: App, limites: LimitesDeAuth): 
     "/suporte/login",
     { schema: { body: corpoLogin }, preHandler: limites.loginDoSuporte },
     async (request, reply) => {
-      const operador = await prisma.operadorSuporte.findUnique({
-        where: { email: normalizarEmail(request.body.email)! },
-      });
+      const operador = await db.orm.public.OperadorSuporte.where({
+        email: normalizarEmail(request.body.email)!,
+      }).first();
 
       // O mesmo cuidado do login do painel: e-mail desconhecido, conta
       // desativada e senha errada custam o mesmo scrypt e respondem igual.
@@ -64,7 +65,9 @@ export function registrarRotasLoginDoSuporte(app: App, limites: LimitesDeAuth): 
       await regravarSeMaisFraco(
         autorizado.senhaHash,
         request.body.senha,
-        (senhaHash) => prisma.operadorSuporte.update({ where: { id: autorizado.id }, data: { senhaHash } }),
+        async (senhaHash) => {
+          await db.orm.public.OperadorSuporte.where({ id: autorizado.id }).select("id").updateFirst({ senhaHash });
+        },
         request.log
       );
 
@@ -76,7 +79,7 @@ export function registrarRotasLoginDoSuporte(app: App, limites: LimitesDeAuth): 
       // foi dele (auditoria de 15/11, SEC-008). A trilha é aguardada — a
       // sessão não nasce sem registro. O e-mail não: provedor fora do ar
       // não pode trancar o Suporte do lado de fora.
-      await registrarAuditoria(prisma, {
+      await registrarAuditoria(db, {
         ator: { tipo: "suporte", id: autorizado.id },
         acao: "suporte.login",
         ip: request.ip,
@@ -118,17 +121,25 @@ const corpoRecusa = {
 
 // Lê e trava a linha do pedido: duas decisões ao mesmo tempo (dois
 // operadores, ou o dono cancelando) esperam uma pela outra.
-async function pedidoPendente(
-  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
-  id: string
-) {
-  const [linha] = await tx.$queryRaw<{ status: string }[]>`
-    SELECT status FROM solicitacao_troca_link WHERE id = ${id}::uuid FOR UPDATE`;
-  if (!linha) throw new ErroHttp(404, "nao_encontrado", "pedido não encontrado");
-  if (linha.status !== "pendente") {
+async function pedidoPendente(tx: Transacao, id: string) {
+  const linha = await tx.orm.public.SolicitacaoTrocaLink.where({ id }).forUpdate().first();
+  const pedido = exigirLinha(linha, "pedido não encontrado");
+  if (pedido.status !== "pendente") {
     throw new ErroDeNegocio("esse pedido já foi decidido", "solicitacao_decidida");
   }
-  return tx.solicitacaoTrocaLink.findUniqueOrThrow({ where: { id } });
+  return pedido;
+}
+
+async function decidir(
+  tx: Transacao,
+  id: string,
+  decisao: { status: "aprovada" | "recusada"; decididoPor: string; resposta?: string }
+) {
+  const decidido = await tx.orm.public.SolicitacaoTrocaLink.where({ id }).updateFirst({
+    ...decisao,
+    decididoEm: new Date(),
+  });
+  return exigirLinha(decidido, "pedido não encontrado");
 }
 
 // A janela dos números do site: padrão 30 dias, até 90 (home nova,
@@ -152,15 +163,14 @@ export function registrarRotasSuporte(app: App): void {
   // A fila: os pendentes, do mais antigo pro mais novo, com a barbearia.
   app.get("/suporte/solicitacoes", async (request) => {
     operadorDoToken(request);
-    const pendentes = await prisma.solicitacaoTrocaLink.findMany({
-      where: { status: "pendente" },
-      orderBy: { criadoEm: "asc" },
-      include: { barbearia: { select: { id: true, nome: true, slug: true } } },
-    });
+    const pendentes = await db.orm.public.SolicitacaoTrocaLink.where({ status: "pendente" })
+      .orderBy((s) => s.criadoEm.asc())
+      .include("barbearia", (barbearia) => barbearia.select("id", "nome", "slug"))
+      .all();
     return {
       solicitacoes: pendentes.map((pedido) => ({
         ...serializarSolicitacao(pedido),
-        barbearia: pedido.barbearia,
+        barbearia: obrigatoria(pedido.barbearia),
       })),
     };
   });
@@ -174,12 +184,11 @@ export function registrarRotasSuporte(app: App): void {
     { schema: { params: paramsComId } },
     async (request) => {
       const { operadorId } = operadorDoToken(request);
-      const decidido = await prisma.$transaction(async (tx) => {
+      const decidido = await db.transaction(async (tx) => {
         const pedido = await pedidoPendente(tx, request.params.id);
-        const { slug: de } = await tx.barbearia.findUniqueOrThrow({
-          where: { id: pedido.barbeariaId },
-          select: { slug: true },
-        });
+        const { slug: de } = await tx.orm.public.Barbearia.where({ id: pedido.barbeariaId })
+          .select("slug")
+          .firstOrThrow();
         await trocarSlug(tx, pedido.barbeariaId, pedido.slugPedido);
         await registrarAuditoria(tx, {
           ator: { tipo: "suporte", id: operadorId },
@@ -189,10 +198,7 @@ export function registrarRotasSuporte(app: App): void {
           detalhe: { de, para: pedido.slugPedido },
           ip: request.ip,
         });
-        return tx.solicitacaoTrocaLink.update({
-          where: { id: pedido.id },
-          data: { status: "aprovada", decididoEm: new Date(), decididoPor: operadorId },
-        });
+        return decidir(tx, pedido.id, { status: "aprovada", decididoPor: operadorId });
       });
       return serializarSolicitacao(decidido);
     }
@@ -203,7 +209,7 @@ export function registrarRotasSuporte(app: App): void {
     { schema: { params: paramsComId, body: corpoRecusa } },
     async (request) => {
       const { operadorId } = operadorDoToken(request);
-      const decidido = await prisma.$transaction(async (tx) => {
+      const decidido = await db.transaction(async (tx) => {
         const pedido = await pedidoPendente(tx, request.params.id);
         await registrarAuditoria(tx, {
           ator: { tipo: "suporte", id: operadorId },
@@ -213,14 +219,10 @@ export function registrarRotasSuporte(app: App): void {
           detalhe: { pedido: pedido.slugPedido },
           ip: request.ip,
         });
-        return tx.solicitacaoTrocaLink.update({
-          where: { id: pedido.id },
-          data: {
-            status: "recusada",
-            resposta: request.body.resposta.trim(),
-            decididoEm: new Date(),
-            decididoPor: operadorId,
-          },
+        return decidir(tx, pedido.id, {
+          status: "recusada",
+          resposta: request.body.resposta.trim(),
+          decididoPor: operadorId,
         });
       });
       return serializarSolicitacao(decidido);

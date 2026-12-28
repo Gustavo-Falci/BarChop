@@ -30,6 +30,11 @@ export function horaDoBanco(hora: string): Date {
   return horaParaDate(hora.slice(0, 5));
 }
 
+// O mesmo texto no formato do contrato HTTP ("10:00").
+export function semSegundos(hora: string): string {
+  return hora.slice(0, 5);
+}
+
 export function dataParaDate(data: string): Date {
   const partes = PADRAO_DATA.exec(data);
   if (!partes) throw new RangeError(`data inválida: ${data}`);

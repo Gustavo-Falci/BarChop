@@ -1,4 +1,4 @@
-import { Prisma, prisma } from "@barchop/database";
+import { db, or, prisma } from "@barchop/database";
 import {
   ANTECEDENCIAS_MINUTOS,
   BOTOES,
@@ -25,12 +25,12 @@ import {
   type Aparencia,
 } from "@barchop/formato";
 import { pedirConferenciaDaAgenda } from "../lib/agenda-cheia-avisos";
-import { conflito } from "../lib/erro-http";
+import { conflito, exigirLinha } from "../lib/erro-http";
 import { foraDoLink } from "../lib/assinatura";
-import { PODE_ATENDER } from "../lib/disponibilidade";
 import { enfileirarLembretesFuturos } from "../lib/lembrete";
 import { normalizarTelefone } from "../lib/telefone";
 import { PADRAO_SLUG, PADRAO_TELEFONE } from "../lib/padroes";
+import { listaDeTextos } from "../lib/relacao";
 import { serializarBarbearia, serializarBarbeariaDoPainel } from "../lib/serializar";
 import { completarSemana } from "./horarios";
 import { exigirPapel } from "../plugins/auth";
@@ -162,6 +162,21 @@ const corpoAparencia = {
 
 // Comparar duas aparências: normalizadas, as chaves saem sempre na mesma
 // ordem, e o JSON basta.
+function daBarbearia(id: string) {
+  return db.orm.public.Barbearia.where({ id });
+}
+
+type MudancaDaBarbearia = Parameters<ReturnType<typeof daBarbearia>["updateFirst"]>[0];
+
+async function gravarBarbearia(id: string, mudanca: MudancaDaBarbearia) {
+  return exigirLinha(await daBarbearia(id).updateFirst(mudanca));
+}
+
+// A coluna é JSON livre; quem lê normaliza.
+function emJson(aparencia: Aparencia) {
+  return { ...aparencia };
+}
+
 function mesmaAparencia(a: unknown, b: unknown): boolean {
   return JSON.stringify(normalizarAparencia(a)) === JSON.stringify(normalizarAparencia(b));
 }
@@ -171,9 +186,7 @@ export function registrarRotasBarbeariasProtegidas(app: App): void {
   // barbearia pela rota pública por slug — o painel dependia de uma
   // rota aberta pra exibir o que ele mesmo escreve.
   app.get("/barbearias/me", async (request) => {
-    const barbearia = await prisma.barbearia.findUniqueOrThrow({
-      where: { id: request.user.barbeariaId },
-    });
+    const barbearia = await daBarbearia(request.user.barbeariaId).firstOrThrow();
 
     return serializarBarbeariaDoPainel(barbearia, app.armazenamento.urlPublica);
   });
@@ -189,22 +202,16 @@ export function registrarRotasBarbeariasProtegidas(app: App): void {
       // há campo editável ali.
       const { telefone, whatsapp, ...resto } = request.body;
 
-      const antes = await prisma.barbearia.findUniqueOrThrow({
-        where: { id: request.user.barbeariaId },
-        select: { lembreteAtivo: true, areasDecididas: true },
-      });
-      const barbearia = await prisma.barbearia.update({
-        where: { id: request.user.barbeariaId },
-        data: {
-          ...resto,
-          // Cada campo enviado decide a área dele (painel v2), no mesmo
-          // update: um PATCH recusado pelo schema nem chega aqui.
-          areasDecididas: juntarAreas(antes.areasDecididas, areasTocadas(request.body)),
-          ...(telefone !== undefined
-            ? { telefone: normalizarTelefone(telefone) }
-            : {}),
-          ...(whatsapp !== undefined ? { whatsapp: normalizarTelefone(whatsapp) } : {}),
-        },
+      const antes = await daBarbearia(request.user.barbeariaId).select("lembreteAtivo", "areasDecididas").firstOrThrow();
+      const barbearia = await gravarBarbearia(request.user.barbeariaId, {
+        ...resto,
+        // Cada campo enviado decide a área dele (painel v2), no mesmo
+        // update: um PATCH recusado pelo schema nem chega aqui.
+        areasDecididas: juntarAreas(listaDeTextos(antes.areasDecididas), areasTocadas(request.body)),
+        ...(telefone !== undefined
+          ? { telefone: normalizarTelefone(telefone) }
+          : {}),
+        ...(whatsapp !== undefined ? { whatsapp: normalizarTelefone(whatsapp) } : {}),
       });
 
       // Só na virada de desligado pra ligado, e depois de gravar: os
@@ -247,10 +254,7 @@ export function registrarRotasBarbeariasProtegidas(app: App): void {
       onRequest: exigirPapel("dono"),
     },
     async (request) => {
-      const barbearia = await prisma.barbearia.update({
-        where: { id: request.user.barbeariaId },
-        data: { ordemCategorias: request.body.categorias },
-      });
+      const barbearia = await gravarBarbearia(request.user.barbeariaId, { ordemCategorias: request.body.categorias });
       return serializarBarbeariaDoPainel(barbearia, app.armazenamento.urlPublica);
     }
   );
@@ -263,17 +267,14 @@ export function registrarRotasBarbeariasProtegidas(app: App): void {
     { schema: { body: corpoAparencia }, onRequest: exigirPapel("dono") },
     async (request) => {
       const id = request.user.barbeariaId;
-      const { aparencia } = await prisma.barbearia.findUniqueOrThrow({ where: { id }, select: { aparencia: true } });
+      const { aparencia } = await daBarbearia(id).select("aparencia").firstOrThrow();
       // Hex em maiúsculas e as chaves na ordem de sempre. Igual ao que
       // está no ar = nada pendente.
       const rascunho = normalizarAparencia(request.body);
-      const barbearia = await prisma.barbearia.update({
-        where: { id },
-        data: {
-          aparenciaRascunho: mesmaAparencia(rascunho, aparencia)
-            ? Prisma.DbNull
-            : (rascunho as unknown as Prisma.InputJsonObject),
-        },
+      const barbearia = await gravarBarbearia(id, {
+        aparenciaRascunho: mesmaAparencia(rascunho, aparencia)
+          ? null
+          : emJson(rascunho),
       });
       return serializarBarbeariaDoPainel(barbearia, app.armazenamento.urlPublica);
     }
@@ -284,19 +285,15 @@ export function registrarRotasBarbeariasProtegidas(app: App): void {
     { onRequest: exigirPapel("dono") },
     async (request) => {
       const id = request.user.barbeariaId;
-      const { aparenciaRascunho, areasDecididas } = await prisma.barbearia.findUniqueOrThrow({
-        where: { id },
-        select: { aparenciaRascunho: true, areasDecididas: true },
-      });
+      const { aparenciaRascunho, areasDecididas } = await daBarbearia(id)
+        .select("aparenciaRascunho", "areasDecididas")
+        .firstOrThrow();
       if (aparenciaRascunho === null) throw conflito("não há rascunho da aparência para publicar");
-      const barbearia = await prisma.barbearia.update({
-        where: { id },
-        data: {
-          aparencia: normalizarAparencia(aparenciaRascunho) as unknown as Prisma.InputJsonObject,
-          aparenciaRascunho: Prisma.DbNull,
-          // Publicar é decidir a área (como salvar, nas outras).
-          areasDecididas: juntarAreas(areasDecididas, ["aparencia"]),
-        },
+      const barbearia = await gravarBarbearia(id, {
+        aparencia: emJson(normalizarAparencia(aparenciaRascunho)),
+        aparenciaRascunho: null,
+        // Publicar é decidir a área (como salvar, nas outras).
+        areasDecididas: juntarAreas(listaDeTextos(areasDecididas), ["aparencia"]),
       });
       return serializarBarbeariaDoPainel(barbearia, app.armazenamento.urlPublica);
     }
@@ -307,23 +304,17 @@ export function registrarRotasBarbeariasProtegidas(app: App): void {
   // rascunho pendente, ele também leva a mudança: o rascunho é a
   // aparência inteira, e publicar depois traria o valor antigo de volta.
   async function salvarNaHora(barbeariaId: string, mudanca: Partial<Aparencia>) {
-    const antes = await prisma.barbearia.findUniqueOrThrow({
-      where: { id: barbeariaId },
-      select: { aparencia: true, aparenciaRascunho: true, areasDecididas: true },
-    });
+    const antes = await daBarbearia(barbeariaId).select("aparencia", "aparenciaRascunho", "areasDecididas").firstOrThrow();
     const noAr = { ...normalizarAparencia(antes.aparencia), ...mudanca };
     const rascunho =
       antes.aparenciaRascunho === null ? null : { ...normalizarAparencia(antes.aparenciaRascunho), ...mudanca };
-    const barbearia = await prisma.barbearia.update({
-      where: { id: barbeariaId },
-      data: {
-        aparencia: noAr as unknown as Prisma.InputJsonObject,
-        aparenciaRascunho:
-          rascunho === null || mesmaAparencia(rascunho, noAr)
-            ? Prisma.DbNull
-            : (rascunho as unknown as Prisma.InputJsonObject),
-        areasDecididas: juntarAreas(antes.areasDecididas, ["aparencia"]),
-      },
+    const barbearia = await gravarBarbearia(barbeariaId, {
+      aparencia: emJson(noAr),
+      aparenciaRascunho:
+        rascunho === null || mesmaAparencia(rascunho, noAr)
+          ? null
+          : emJson(rascunho),
+      areasDecididas: juntarAreas(listaDeTextos(antes.areasDecididas), ["aparencia"]),
     });
     return serializarBarbeariaDoPainel(barbearia, app.armazenamento.urlPublica);
   }
@@ -372,10 +363,7 @@ export function registrarRotasBarbeariasProtegidas(app: App): void {
     "/barbearias/me/aparencia/rascunho",
     { onRequest: exigirPapel("dono") },
     async (request) => {
-      const barbearia = await prisma.barbearia.update({
-        where: { id: request.user.barbeariaId },
-        data: { aparenciaRascunho: Prisma.DbNull },
-      });
+      const barbearia = await gravarBarbearia(request.user.barbeariaId, { aparenciaRascunho: null });
       return serializarBarbeariaDoPainel(barbearia, app.armazenamento.urlPublica);
     }
   );
@@ -402,30 +390,31 @@ export function registrarRotasBarbeariasPublicas(app: App): void {
       // redireciona. Os dois nunca acham barbearias diferentes: um slug,
       // atual ou antigo, nunca vai pra outra barbearia (lib/slug.ts).
       //
-      // findFirstOrThrow: slug inexistente vira P2025, que o tratador
+      // firstOrThrow: slug inexistente vira "não achei", que o tratador
       // central traduz pra 404.
       const { slug } = request.params;
-      const barbearia = await prisma.barbearia.findFirstOrThrow({
-        where: { OR: [{ slug }, { slugsAntigos: { some: { slug } } }] },
-        include: {
-          horariosFuncionamento: true,
-          // Só id e nome, e só quem atende cliente: ativo, que não é
-          // recepção, e que já aceitou o convite (com senha). O select
-          // explícito é o que impede o senhaHash de sair numa rota
-          // pública — o filtro por ele não o devolve.
-          //
-          // A ordem que o dono arrastou (PUT /equipe/ordem). Só
-          // exibição: quem recebe o "qualquer um" e quem fica fora do
-          // link no Grátis seguem por `criadoEm` (lib/disponibilidade.ts,
-          // lib/assinatura.ts).
-          barbeiros: {
-            // O mesmo critério do "qualquer um" (lib/disponibilidade.ts).
-            where: PODE_ATENDER,
-            select: { id: true, nome: true, fotoChave: true, servicos: { select: { servicoId: true } } },
-            orderBy: [{ ordem: "asc" }, { id: "asc" }],
-          },
-        },
-      });
+      const barbearia = await db.orm.public.Barbearia.where((b) =>
+        or(b.slug.eq(slug), b.slugsAntigos.some({ slug }))
+      )
+        .include("horariosFuncionamento")
+        // Só id e nome, e só quem atende cliente: ativo, que não é
+        // recepção, e que já aceitou o convite (com senha). O select
+        // explícito é o que impede o senhaHash de sair numa rota
+        // pública — o filtro por ele não o devolve.
+        //
+        // A ordem que o dono arrastou (PUT /equipe/ordem). Só exibição:
+        // quem recebe o "qualquer um" e quem fica fora do link no Grátis
+        // seguem por `criadoEm` (lib/disponibilidade.ts, lib/assinatura.ts).
+        .include("barbeiros", (barbeiros) =>
+          barbeiros
+            // O mesmo critério de `quemPodeAtender` (lib/disponibilidade.ts).
+            .where({ ativo: true, atende: true })
+            .where((b) => b.senhaHash.isNotNull())
+            .orderBy([(b) => b.ordem.asc(), (b) => b.id.asc()])
+            .select("id", "nome", "fotoChave")
+            .include("servicos", (servicos) => servicos.select("servicoId"))
+        )
+        .firstOrThrow();
       // No Grátis acima do limite, quem ficou fora não aparece no link
       // (lib/assinatura.ts).
       const ocultos = await foraDoLink(prisma, barbearia.id, new Date());

@@ -7,7 +7,7 @@
 # novo na hora, e um módulo trocado na origem entrava no binário que
 # segura o certificado de todo mundo. Quem propõe digest novo é o
 # Dependabot (.github/dependabot.yml); a versão do módulo sobe à mão.
-FROM caddy:2-builder@sha256:cda07fe9d82728c7ac44d844306d435e98131423dc7b114f05a8a8ecfff94707 AS build
+FROM caddy:2-builder@sha256:409a9e515de42fb07fda78ac23b0c37f75d6a039858c399cad3de5c1c97eeeeb AS build
 RUN xcaddy build --with github.com/caddy-dns/cloudflare@v0.2.4
 
 FROM caddy:2@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7

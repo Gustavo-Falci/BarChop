@@ -1,4 +1,4 @@
-import type { Prisma } from "@barchop/database";
+import type { BigNumber, Prisma } from "@barchop/database";
 import type {
   AgendamentoComCliente,
   AgendamentoSerializado,
@@ -13,8 +13,9 @@ import type {
   ServicoSerializado,
 } from "@barchop/types";
 import { juntarAreas, normalizarAparencia, ordenarCategorias } from "@barchop/formato";
-import { dateParaData, dateParaHora } from "./horas";
+import { dateParaData, dateParaHora, semSegundos } from "./horas";
 import { regrasDe } from "./regras";
+import { listaDeTextos } from "./relacao";
 
 // Reexportados porque routers/horarios.ts e os testes importam daqui. A
 // declaração agora mora em @barchop/types, junto do que as telas
@@ -32,10 +33,12 @@ export type {
 
 // O que sai pelo HTTP não é o registro do Prisma. Dois motivos, os dois
 // silenciosos se ninguém cuidar: `Decimal` vira `{}` no JSON.stringify
-// (o preço sumiria da resposta), e coluna @db.Time chega como Date, que
-// serializa como "1970-01-01T09:00:00.000Z" em vez de "09:00". De
+// (o preço sumiria da resposta), e coluna @db.Time chega como Date (no
+// Prisma 7: "1970-01-01T09:00:00.000Z") ou com segundos (no 8). De
 // quebra, montar a resposta campo a campo é o que garante que
 // `senhaHash` nunca escape por um spread distraído.
+
+type ListaDoBanco = Parameters<typeof listaDeTextos>[0];
 
 export function serializarBarbearia(barbearia: {
   id: string;
@@ -48,12 +51,12 @@ export function serializarBarbearia(barbearia: {
   sobre: string | null;
   whatsapp: string | null;
   instagram: string | null;
-  comodidades: string[];
-  formasDePagamento: string[];
+  comodidades: ListaDoBanco;
+  formasDePagamento: ListaDoBanco;
   capaChave: string | null;
   // JSON da coluna; quem lê normaliza (pode vir de um formato antigo).
   aparencia: unknown;
-  ordemCategorias: string[];
+  ordemCategorias: ListaDoBanco;
 } & Parameters<typeof regrasDe>[0],
 // A URL pública de uma chave do armazenamento (app.armazenamento.urlPublica).
 urlDaImagem: (chave: string) => string
@@ -73,13 +76,13 @@ urlDaImagem: (chave: string) => string
     sobre: barbearia.sobre,
     whatsapp: barbearia.whatsapp,
     instagram: barbearia.instagram,
-    comodidades: barbearia.comodidades,
-    formasDePagamento: barbearia.formasDePagamento,
+    comodidades: listaDeTextos(barbearia.comodidades),
+    formasDePagamento: listaDeTextos(barbearia.formasDePagamento),
     capaUrl: barbearia.capaChave ? urlDaImagem(barbearia.capaChave) : null,
     // Sempre inteira: sem nada publicado, o padrão (o tema BarChop).
     aparencia: normalizarAparencia(barbearia.aparencia),
     // Inteira: vazia no banco = a ordem padrão.
-    ordemCategorias: ordenarCategorias(barbearia.ordemCategorias),
+    ordemCategorias: ordenarCategorias(listaDeTextos(barbearia.ordemCategorias)),
     // As regras de agendamento (painel v2, marco 3): a página pública
     // também lê — a tela do cliente mostra os prazos.
     ...regrasDe(barbearia),
@@ -92,7 +95,7 @@ export function serializarBarbeariaDoPainel(
   barbearia: Parameters<typeof serializarBarbearia>[0] & {
     lembreteAntecedenciaHoras: number;
     lembreteAtivo: boolean;
-    areasDecididas: string[];
+    areasDecididas: ListaDoBanco;
     aparenciaRascunho: unknown;
   },
   urlDaImagem: (chave: string) => string
@@ -103,7 +106,7 @@ export function serializarBarbeariaDoPainel(
     lembreteAntecedenciaHoras: barbearia.lembreteAntecedenciaHoras as AntecedenciaDoLembrete,
     lembreteAtivo: barbearia.lembreteAtivo,
     // juntarAreas com nada: ordem do índice e só nomes que ainda são área.
-    areasDecididas: juntarAreas(barbearia.areasDecididas, []),
+    areasDecididas: juntarAreas(listaDeTextos(barbearia.areasDecididas), []),
     // O rascunho é só do painel: a página pública não o recebe.
     aparenciaRascunho:
       barbearia.aparenciaRascunho == null ? null : normalizarAparencia(barbearia.aparenciaRascunho),
@@ -112,19 +115,15 @@ export function serializarBarbeariaDoPainel(
 
 export function serializarHorario(horario: {
   diaSemana: number;
-  horaAbertura: Date | null;
-  horaFechamento: Date | null;
+  horaAbertura: string | null;
+  horaFechamento: string | null;
   fechado: boolean;
   porChegada: boolean;
 }): HorarioSerializado {
   return {
     diaSemana: horario.diaSemana,
-    horaAbertura: horario.horaAbertura
-      ? dateParaHora(horario.horaAbertura)
-      : null,
-    horaFechamento: horario.horaFechamento
-      ? dateParaHora(horario.horaFechamento)
-      : null,
+    horaAbertura: horario.horaAbertura && semSegundos(horario.horaAbertura),
+    horaFechamento: horario.horaFechamento && semSegundos(horario.horaFechamento),
     fechado: horario.fechado,
     porChegada: horario.porChegada,
   };
@@ -134,7 +133,7 @@ export function serializarServico(servico: {
   id: string;
   nome: string;
   duracaoMinutos: number;
-  preco: Prisma.Decimal;
+  preco: BigNumber;
   ativo: boolean;
   categoria: string | null;
   descricao: string | null;
@@ -147,7 +146,7 @@ urlDaImagem: (chave: string) => string
     id: servico.id,
     nome: servico.nome,
     duracaoMinutos: servico.duracaoMinutos,
-    // toFixed(2) do decimal.js, não do Number: arredonda em decimal e
+    // toFixed(2) do BigNumber, não do Number: arredonda em decimal e
     // não passa por float em momento nenhum.
     preco: servico.preco.toFixed(2),
     ativo: servico.ativo,

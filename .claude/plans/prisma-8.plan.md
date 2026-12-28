@@ -22,7 +22,10 @@ O 8 é outro ORM: não há PrismaClient nem `generate`, e a consulta muda de sin
 | Relação incluída | sempre anulável no tipo, mesmo com chave obrigatória: `obrigatoria`, em `lib/relacao.ts` |
 | Travas | `.forUpdate()`, `.forNoKeyUpdate()`; `pg_advisory_xact_lock` por `db.raw.sql` |
 | `timestamptz` | respeita o fuso da sessão; **o 7 não**. O pool fixa a sessão em UTC |
-| `ordem` (barbeiro, serviço) | o tipo exige no create; quem preenche é o trigger |
+| `ordem` (barbeiro, serviço) | o tipo exige no create; quem preenche é o trigger, e só se chegar vazia: `NO_FIM`, em `lib/ordem.ts` (um 0 poria o novo na frente) |
+| Coluna `Json` | `null` grava NULL do banco (no 7, `Prisma.DbNull`) |
+| Ordenar por booleano | não existe: ordenar em memória |
+| Dentro do `tx` | escritas em sequência, sem `Promise.all` |
 
 ## Regras de cada PR
 1. **Cortar por transação, não por rota.** O `tx` do 7 e o do 8 são conexões diferentes: misturar perde a atomicidade e pode travar num `FOR UPDATE`. Função que recebe `tx` muda junto com todos que a chamam.
@@ -34,8 +37,8 @@ O 8 é outro ORM: não há PrismaClient nem `generate`, e a consulta muda de sin
 ## PRs
 - [x] **1. Fundação (#518, no ar em 28/12):** `prisma7` e `prisma` lado a lado, cliente `db`, pool único em UTC, erros dos dois formatos, imagem `migrar` no `prisma7`. Nenhuma consulta muda.
 - [x] **2. Folhas sem transação compartilhada (#519, no ar em 28/12):** contagem do site, contador de limite, imagens, notificações (rotas), áreas. `regras` saiu daqui: `carregarRegras` recebe o `tx` de quem marca e remarca, então muda no PR 8.
-- [ ] **3. Relatórios e ocupação do Hoje** (só leitura). Comparado com a versão do 7 num ano sintético (8.651 agendamentos): JSON idêntico em 28 relatórios e 90 ocupações; o 8 leva de 1,3 a 2 vezes mais, 132 ms no pior caso. As telas e a ocupação do período (marco 3 dos Relatórios) seguem no plano delas, já escritas no 8.
-- [ ] **4. Barbearia:** cadastro, horários, serviços, bloqueios, onboarding, slug, troca de link, suporte.
+- [x] **3. Relatórios e ocupação do Hoje (#520, no ar em 28/12)** (só leitura). Comparado com a versão do 7 num ano sintético (8.651 agendamentos): JSON idêntico em 28 relatórios e 90 ocupações; o 8 leva de 1,3 a 2 vezes mais, 132 ms no pior caso. As telas e a ocupação do período (marco 3 dos Relatórios) seguem no plano delas, já escritas no 8.
+- [ ] **4. Barbearia:** cadastro, horários, serviços, bloqueios, onboarding, slug, troca de link, suporte. Duas funções ficam com uma versão do 7 até quem as chama mudar: `garantirSlugLivreNoSete` (cadastro, sai no PR 5) e `registrarAuditoriaNoSete` (titular sai no PR 5; avisos e Pix do suporte, no 6). A trava do slug é a mesma nos dois clientes, com teste.
 - [ ] **5. Contas:** auth, Google, código, clientes, juntar cadastro, equipe, titular, auditoria.
 - [ ] **6. Assinatura do BarChop:** Stripe, Pix, avisos.
 - [ ] **7. Planos dos clientes:** provedores, ciclos, webhooks, assinantes.

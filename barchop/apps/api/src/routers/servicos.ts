@@ -1,15 +1,16 @@
-import { prisma } from "@barchop/database";
+import { BigNumber, db } from "@barchop/database";
 import { CATEGORIAS_DE_SERVICO } from "@barchop/formato";
 import { pedirConferenciaDaAgenda } from "../lib/agenda-cheia-avisos";
-import { corpoDaOrdem, garantirMesmoConjunto, ordemNaPosicao } from "../lib/ordem";
+import { exigirLinha } from "../lib/erro-http";
+import { corpoDaOrdem, garantirMesmoConjunto, NO_FIM, ordemNaPosicao } from "../lib/ordem";
 import { PADRAO_PRECO, PADRAO_SLUG, PADRAO_UUID } from "../lib/padroes";
 import { serializarServico } from "../lib/serializar";
 import { exigirPapel } from "../plugins/auth";
 import type { App } from "../tipos";
 
 // Preço entra como string pelo mesmo motivo que sai como string: number
-// aqui passaria por float e perderia centavo. O Prisma aceita string
-// direto numa coluna Decimal.
+// aqui passaria por float e perderia centavo. O BigNumber lê o texto sem
+// passar por float.
 //
 // A duração tem teto: um serviço de 2000 minutos faria o hora_fim do
 // agendamento passar da meia-noite na fase 4, e `somarMinutos` recusa —
@@ -86,10 +87,12 @@ export function registrarRotasServicos(app: App): void {
   // inativos vêm depois dos ativos; dentro de cada parte, a ordem que o
   // dono arrastou.
   async function listaDoPainel(barbeariaId: string) {
-    const servicos = await prisma.servico.findMany({
-      where: { barbeariaId },
-      orderBy: [{ ativo: "desc" }, { ordem: "asc" }, { id: "asc" }],
-    });
+    const servicos = await db.orm.public.Servico.where({ barbeariaId })
+      .orderBy([(s) => s.ordem.asc(), (s) => s.id.asc()])
+      .all();
+    // O Prisma 8 não ordena por booleano. O sort é estável: dentro de
+    // cada parte fica a ordem do banco.
+    servicos.sort((a, b) => Number(b.ativo) - Number(a.ativo));
     return { servicos: servicos.map((servico) => serializarServico(servico, app.armazenamento.urlPublica)) };
   }
 
@@ -103,11 +106,12 @@ export function registrarRotasServicos(app: App): void {
     async (request) => {
       const { barbeariaId } = request.user;
       const { ids } = request.body;
-      await prisma.$transaction(async (tx) => {
-        const daBarbearia = await tx.servico.findMany({ where: { barbeariaId }, select: { id: true } });
+      await db.transaction(async (tx) => {
+        const daBarbearia = await tx.orm.public.Servico.where({ barbeariaId }).select("id").all();
         garantirMesmoConjunto(ids, daBarbearia.map((servico) => servico.id), "todos os serviços");
         for (const [indice, id] of ids.entries()) {
-          await tx.servico.update({ where: { id, barbeariaId }, data: { ordem: ordemNaPosicao(indice) } });
+          const servico = tx.orm.public.Servico.where({ id, barbeariaId }).select("id");
+          exigirLinha(await servico.updateFirst({ ordem: ordemNaPosicao(indice) }));
         }
       });
       return listaDoPainel(barbeariaId);
@@ -118,14 +122,14 @@ export function registrarRotasServicos(app: App): void {
     "/servicos",
     { schema: { body: corpoNovoServico }, onRequest: exigirPapel("dono") },
     async (request, reply) => {
-      const servico = await prisma.servico.create({
+      const servico = await db.orm.public.Servico.create({
         // barbeariaId do token, sempre. O corpo não tem como mandar o
         // dele: additionalProperties: false recusa antes.
-        data: {
-          barbeariaId: request.user.barbeariaId,
-          ...request.body,
-          descricao: limparTextoOpcional(request.body.descricao) ?? null,
-        },
+        barbeariaId: request.user.barbeariaId,
+        ...request.body,
+        preco: new BigNumber(request.body.preco),
+        descricao: limparTextoOpcional(request.body.descricao) ?? null,
+        ordem: NO_FIM,
       });
       // A lotação "parada" (plano agenda-cheia-lotacao-parada): o serviço
       // novo, mais curto ou desativado muda os horários do link.
@@ -142,17 +146,20 @@ export function registrarRotasServicos(app: App): void {
       onRequest: exigirPapel("dono"),
     },
     async (request) => {
-      const servico = await prisma.servico.update({
-        // O barbeariaId vai no MESMO where da escrita. Conferir a posse
-        // numa consulta separada antes deixaria uma janela entre a
-        // checagem e o update; aqui, se a barbearia não casa, o Prisma
-        // lança P2025 e o tratador central devolve 404.
-        where: { id: request.params.id, barbeariaId: request.user.barbeariaId },
-        data: {
-          ...request.body,
+      const { preco, ...resto } = request.body;
+      // O barbeariaId vai no MESMO where da escrita. Conferir a posse
+      // numa consulta separada antes deixaria uma janela entre a checagem
+      // e o update; aqui, se a barbearia não casa, não volta linha: 404.
+      const servico = exigirLinha(
+        await db.orm.public.Servico.where({
+          id: request.params.id,
+          barbeariaId: request.user.barbeariaId,
+        }).updateFirst({
+          ...resto,
+          preco: preco === undefined ? undefined : new BigNumber(preco),
           descricao: limparTextoOpcional(request.body.descricao),
-        },
-      });
+        })
+      );
       // Nome, preço, categoria e descrição não mudam os horários.
       if (request.body.ativo !== undefined || request.body.duracaoMinutos !== undefined) {
         await pedirConferenciaDaAgenda({ fila: app.fila, log: request.log }, request.user.barbeariaId);
@@ -169,10 +176,12 @@ export function registrarRotasServicos(app: App): void {
       // Soft delete: AgendamentoServico tem FK ON DELETE RESTRICT pro
       // serviço — apagar de verdade quebraria o histórico de quem já foi
       // atendido. Some da listagem pública, continua na do barbeiro.
-      const servico = await prisma.servico.update({
-        where: { id: request.params.id, barbeariaId: request.user.barbeariaId },
-        data: { ativo: false },
-      });
+      const servico = exigirLinha(
+        await db.orm.public.Servico.where({
+          id: request.params.id,
+          barbeariaId: request.user.barbeariaId,
+        }).updateFirst({ ativo: false })
+      );
       await pedirConferenciaDaAgenda({ fila: app.fila, log: request.log }, request.user.barbeariaId);
 
       return serializarServico(servico, app.armazenamento.urlPublica);
@@ -187,14 +196,13 @@ export function registrarRotasServicosPublicas(app: App): void {
     "/barbearias/:slug/servicos",
     { schema: { params: paramsSlug } },
     async (request) => {
-      const barbearia = await prisma.barbearia.findUniqueOrThrow({
-        where: { slug: request.params.slug },
-      });
+      const barbearia = await db.orm.public.Barbearia.where({ slug: request.params.slug })
+        .select("id")
+        .firstOrThrow();
 
-      const servicos = await prisma.servico.findMany({
-        where: { barbeariaId: barbearia.id, ativo: true },
-        orderBy: [{ ordem: "asc" }, { id: "asc" }],
-      });
+      const servicos = await db.orm.public.Servico.where({ barbeariaId: barbearia.id, ativo: true })
+        .orderBy([(s) => s.ordem.asc(), (s) => s.id.asc()])
+        .all();
 
       return { servicos: servicos.map((servico) => serializarServico(servico, app.armazenamento.urlPublica)) };
     }

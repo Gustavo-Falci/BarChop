@@ -63,6 +63,26 @@ describe("PUT /servicos/ordem", () => {
     await app.close();
   });
 
+  it("serviço novo nasce no fim da ordem", async () => {
+    // Quem numera é o trigger do banco, e só quando a ordem chega vazia.
+    const app = buildApp();
+    const dono = await criarBarbeariaComToken(app);
+    await tresServicos(app, dono.token);
+
+    const ordens = await prisma.servico.findMany({
+      where: { barbeariaId: dono.barbeariaId },
+      select: { nome: true, ordem: true },
+      orderBy: { ordem: "asc" },
+    });
+
+    expect(ordens).toEqual([
+      { nome: "Corte", ordem: 10 },
+      { nome: "Barba", ordem: 20 },
+      { nome: "Sobrancelha", ordem: 30 },
+    ]);
+    await app.close();
+  });
+
   it("no painel, os inativos continuam depois dos ativos", async () => {
     // A tela de Serviços é onde o dono reativa o que desativou: o que
     // está fora do ar não se mistura com o que o cliente vê.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Prisma } from "@barchop/database";
+import { BigNumber, Prisma } from "@barchop/database";
 import { APARENCIA_PADRAO, REGRAS_PADRAO } from "@barchop/formato";
 import { dataParaDate, horaParaDate } from "../../src/lib/horas";
 import {
@@ -18,7 +18,7 @@ describe("serializarServico", () => {
       id: "s1",
       nome: "Corte",
       duracaoMinutos: 30,
-      preco: new Prisma.Decimal("40"),
+      preco: new BigNumber("40"),
       ativo: true,
       categoria: null,
       descricao: "Máquina e tesoura",
@@ -38,16 +38,15 @@ describe("serializarServico", () => {
       id: "s1",
       nome: "Corte",
       duracaoMinutos: 45,
-      preco: new Prisma.Decimal("45"),
+      preco: new BigNumber("45"),
       ativo: true,
       categoria: null,
       descricao: null,
       fotoChave: null,
     }, url);
 
-    // O motivo de existir deste módulo: `new Prisma.Decimal("45")` sai
-    // como `{}` no JSON.stringify, e o preço sumiria da resposta sem
-    // erro nenhum.
+    // O motivo de existir deste módulo: `new BigNumber("45")` sai
+    // como "45" no JSON.stringify, sem as duas casas.
     expect(servico.preco).toBe("45.00");
     expect(JSON.parse(JSON.stringify(servico)).preco).toBe("45.00");
   });
@@ -58,7 +57,7 @@ describe("serializarServico", () => {
         id: "s1",
         nome: "Barba",
         duracaoMinutos: 20,
-        preco: new Prisma.Decimal("30.5"),
+        preco: new BigNumber("30.5"),
         ativo: true,
         categoria: null,
         descricao: null,
@@ -73,7 +72,7 @@ describe("serializarServico", () => {
         id: "s1",
         nome: "Antigo",
         duracaoMinutos: 30,
-        preco: new Prisma.Decimal("10"),
+        preco: new BigNumber("10"),
         ativo: false,
         categoria: null,
         descricao: null,
@@ -84,11 +83,11 @@ describe("serializarServico", () => {
 });
 
 describe("serializarHorario", () => {
-  it("converte as colunas @db.Time pra HH:mm", () => {
+  it("tira os segundos das colunas @db.Time", () => {
     const horario = serializarHorario({
       diaSemana: 1,
-      horaAbertura: horaParaDate("09:00"),
-      horaFechamento: horaParaDate("18:30"),
+      horaAbertura: "09:00:00",
+      horaFechamento: "18:30:00",
       fechado: false,
       porChegada: true,
     });

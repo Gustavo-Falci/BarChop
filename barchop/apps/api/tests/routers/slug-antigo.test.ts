@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { prisma } from "@barchop/database";
+import { db } from "@barchop/database";
 import { buildApp } from "../../src/app";
 import { ErroHttp } from "../../src/lib/erro-http";
 import { travarSlugs, trocarSlug as trocarNaLib } from "../../src/lib/slug";
@@ -13,7 +13,7 @@ import { criarBarbeariaComToken, comCodigo } from "../helpers/barbearia";
 // direto pela lib, numa transação, que é o que a aprovação faz.
 async function trocarSlug(barbeariaId: string, slug: string): Promise<{ statusCode: number }> {
   try {
-    await prisma.$transaction((tx) => trocarNaLib(tx, barbeariaId, slug));
+    await db.transaction((tx) => trocarNaLib(tx, barbeariaId, slug));
     return { statusCode: 200 };
   } catch (erro) {
     if (erro instanceof ErroHttp) return { statusCode: erro.status };
@@ -130,7 +130,9 @@ describe("slug antigo", () => {
     // A corrida que só a trava fecha: o suporte troca o link da "um"
     // (o antigo vai pra slug_antigo) ao mesmo tempo que alguém se
     // cadastra com ele. Sem a trava, o cadastro leria slug_antigo antes
-    // do commit, não veria nada e criaria — o nome ficaria das duas.
+    // do commit, não veria nada e criaria — o nome ficaria das duas. A
+    // troca é do Prisma 8 e o cadastro ainda é do 7: a trava é do
+    // Postgres e vale entre os dois.
     const app = buildApp();
     const um = await criarBarbeariaComToken(app, "um");
 
@@ -139,10 +141,10 @@ describe("slug antigo", () => {
     let travou!: () => void;
     const comATrava = new Promise<void>((resolver) => (travou = resolver));
 
-    const troca = prisma.$transaction(
+    const troca = db.transaction(
       async (tx) => {
         await travarSlugs(tx);
-        await tx.slugAntigo.create({ data: { slug: "nome-disputado", barbeariaId: um.barbeariaId } });
+        await tx.orm.public.SlugAntigo.create({ slug: "nome-disputado", barbeariaId: um.barbeariaId });
         travou();
         await segurando;
       },

@@ -1,8 +1,8 @@
-import { prisma } from "@barchop/database";
+import { db } from "@barchop/database";
 import { pedirConferenciaDaAgenda } from "../lib/agenda-cheia-avisos";
 import { ErroHttp, naoEncontrado } from "../lib/erro-http";
 import { ErroDeNegocio } from "../lib/erro-negocio";
-import { dataParaDate, dateParaData, dateParaHora, horaParaDate } from "../lib/horas";
+import { dataParaDate, semSegundos } from "../lib/horas";
 import { PADRAO_DATA, PADRAO_HORA, PADRAO_UUID } from "../lib/padroes";
 import { membroDoToken } from "../plugins/auth";
 import type { App } from "../tipos";
@@ -52,9 +52,10 @@ const paramsComId = {
 } as const;
 
 // O pattern garante a forma, não que a data exista ("2037-02-31").
-function data(valor: string): Date {
+function data(valor: string): string {
   try {
-    return dataParaDate(valor);
+    dataParaDate(valor);
+    return valor;
   } catch {
     throw new ErroDeNegocio(`a data ${valor} não existe`, "data_invalida");
   }
@@ -63,19 +64,19 @@ function data(valor: string): Date {
 function serializarBloqueio(bloqueio: {
   id: string;
   barbeiroId: string;
-  dataInicio: Date;
-  dataFim: Date;
-  horaInicio: Date | null;
-  horaFim: Date | null;
+  dataInicio: string;
+  dataFim: string;
+  horaInicio: string | null;
+  horaFim: string | null;
   motivo: string | null;
 }) {
   return {
     id: bloqueio.id,
     barbeiroId: bloqueio.barbeiroId,
-    dataInicio: dateParaData(bloqueio.dataInicio),
-    dataFim: dateParaData(bloqueio.dataFim),
-    horaInicio: bloqueio.horaInicio ? dateParaHora(bloqueio.horaInicio) : null,
-    horaFim: bloqueio.horaFim ? dateParaHora(bloqueio.horaFim) : null,
+    dataInicio: bloqueio.dataInicio,
+    dataFim: bloqueio.dataFim,
+    horaInicio: bloqueio.horaInicio && semSegundos(bloqueio.horaInicio),
+    horaFim: bloqueio.horaFim && semSegundos(bloqueio.horaFim),
     motivo: bloqueio.motivo,
   };
 }
@@ -89,15 +90,12 @@ export function registrarRotasBloqueios(app: App): void {
     const ate = data(request.query.ate);
     const soDele = membro.papel === "profissional" ? membro.id : request.query.barbeiroId;
 
-    const bloqueios = await prisma.bloqueio.findMany({
-      where: {
-        barbeariaId: membro.barbeariaId,
-        ...(soDele ? { barbeiroId: soDele } : {}),
-        dataInicio: { lte: ate },
-        dataFim: { gte: de },
-      },
-      orderBy: [{ dataInicio: "asc" }, { horaInicio: "asc" }],
-    });
+    const daCasa = db.orm.public.Bloqueio.where({ barbeariaId: membro.barbeariaId });
+    const bloqueios = await (soDele ? daCasa.where({ barbeiroId: soDele }) : daCasa)
+      .where((b) => b.dataInicio.lte(ate))
+      .where((b) => b.dataFim.gte(de))
+      .orderBy([(b) => b.dataInicio.asc(), (b) => b.horaInicio.asc()])
+      .all();
 
     return { bloqueios: bloqueios.map(serializarBloqueio) };
   });
@@ -117,7 +115,7 @@ export function registrarRotasBloqueios(app: App): void {
     if (dataInicio > dataFim) {
       throw new ErroDeNegocio("o fim do período vem antes do início", "periodo_invalido");
     }
-    if ((dataFim.getTime() - dataInicio.getTime()) / DIA_MS >= MAX_DIAS_DO_PERIODO) {
+    if ((dataParaDate(dataFim).getTime() - dataParaDate(dataInicio).getTime()) / DIA_MS >= MAX_DIAS_DO_PERIODO) {
       throw new ErroDeNegocio("o bloqueio pode durar no máximo um ano", "periodo_invalido");
     }
     // As duas horas ou nenhuma: só uma não diz qual faixa fica fechada.
@@ -128,24 +126,21 @@ export function registrarRotasBloqueios(app: App): void {
       throw new ErroDeNegocio("o início do horário precisa ser antes do fim", "intervalo_invalido");
     }
 
-    const alvo = await prisma.barbeiro.findFirst({
-      where: { id: barbeiroId, barbeariaId: membro.barbeariaId },
-      select: { id: true },
-    });
+    const alvo = await db.orm.public.Barbeiro.where({ id: barbeiroId, barbeariaId: membro.barbeariaId })
+      .select("id")
+      .first();
     if (!alvo) {
       throw new ErroDeNegocio("membro não encontrado nesta barbearia", "barbeiro_invalido");
     }
 
-    const bloqueio = await prisma.bloqueio.create({
-      data: {
-        barbeariaId: membro.barbeariaId,
-        barbeiroId,
-        dataInicio,
-        dataFim,
-        horaInicio: horaInicio ? horaParaDate(horaInicio) : null,
-        horaFim: horaFim ? horaParaDate(horaFim) : null,
-        motivo: motivo?.trim() || null,
-      },
+    const bloqueio = await db.orm.public.Bloqueio.create({
+      barbeariaId: membro.barbeariaId,
+      barbeiroId,
+      dataInicio,
+      dataFim,
+      horaInicio: horaInicio || null,
+      horaFim: horaFim || null,
+      motivo: motivo?.trim() || null,
     });
     // A lotação "parada" (plano agenda-cheia-lotacao-parada): a folga
     // enche a agenda sem agendamento mudar.
@@ -159,14 +154,15 @@ export function registrarRotasBloqueios(app: App): void {
 
     // A barbearia e, pro profissional, o próprio id no MESMO where da
     // escrita: o bloqueio do colega não existe pra ele.
-    const apagados = await prisma.bloqueio.deleteMany({
-      where: {
-        id: request.params.id,
-        barbeariaId: membro.barbeariaId,
-        ...(membro.papel === "profissional" ? { barbeiroId: membro.id } : {}),
-      },
+    const bloqueio = db.orm.public.Bloqueio.where({
+      id: request.params.id,
+      barbeariaId: membro.barbeariaId,
     });
-    if (apagados.count === 0) throw naoEncontrado();
+    const apagados = await (membro.papel === "profissional"
+      ? bloqueio.where({ barbeiroId: membro.id })
+      : bloqueio
+    ).deleteAndCount();
+    if (apagados === 0) throw naoEncontrado();
     await pedirConferenciaDaAgenda({ fila: app.fila, log: request.log }, membro.barbeariaId);
 
     return reply.code(204).send();

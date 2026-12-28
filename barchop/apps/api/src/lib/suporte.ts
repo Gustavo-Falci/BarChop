@@ -1,4 +1,4 @@
-import { prisma } from "@barchop/database";
+import { db } from "@barchop/database";
 import { normalizarEmail } from "@barchop/formato";
 import { gerarHashSenha } from "./senha";
 
@@ -24,8 +24,9 @@ export async function criarOperadorDeSuporte({
     throw new Error(`a senha do suporte precisa de pelo menos ${SENHA_MINIMA_DO_SUPORTE} caracteres`);
   }
 
-  return prisma.operadorSuporte.create({
-    data: { nome: nome.trim(), email: normalizado, senhaHash: await gerarHashSenha(senha) },
-    select: { id: true, nome: true, email: true },
+  return db.orm.public.OperadorSuporte.select("id", "nome", "email").create({
+    nome: nome.trim(),
+    email: normalizado,
+    senhaHash: await gerarHashSenha(senha),
   });
 }

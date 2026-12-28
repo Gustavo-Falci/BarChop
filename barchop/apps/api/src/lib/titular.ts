@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { prisma } from "@barchop/database";
 import type { Armazenamento } from "./armazenamento";
-import { registrarAuditoria } from "./auditoria";
+import { registrarAuditoriaNoSete } from "./auditoria";
 import { lerCpf } from "./cpf";
 import { dateParaData, dateParaHora } from "./horas";
 
@@ -36,7 +36,7 @@ export async function exportarCliente(clienteId: string) {
     },
   });
 
-  await registrarAuditoria(prisma, {
+  await registrarAuditoriaNoSete(prisma, {
     ator: { tipo: "sistema" },
     acao: "titular.exportar",
     alvo: { tipo: "cliente", id: cliente.id },
@@ -131,7 +131,7 @@ export async function anonimizarCliente(clienteId: string): Promise<void> {
       },
     });
 
-    await registrarAuditoria(tx, {
+    await registrarAuditoriaNoSete(tx, {
       ator: { tipo: "sistema" },
       acao: "titular.anonimizar",
       alvo: { tipo: "cliente", id: cliente.id },
@@ -204,7 +204,7 @@ export async function encerrarBarbearia(
     const contagem = { membros, clientes, agendamentos, imagens: chaves.length };
 
     // A trilha não tem chave estrangeira: esta linha fica.
-    await registrarAuditoria(tx, {
+    await registrarAuditoriaNoSete(tx, {
       ator: { tipo: "sistema" },
       acao: "barbearia.encerrar",
       alvo: { tipo: "barbearia", id: barbearia.id },

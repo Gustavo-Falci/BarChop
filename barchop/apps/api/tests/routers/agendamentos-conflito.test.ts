@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { prisma } from "@barchop/database";
 import { buildApp } from "../../src/app";
-import { mensagemDoBanco, sqlstate } from "../../src/lib/erro-do-banco";
+import { violou, sqlstate } from "../../src/lib/erro-do-banco";
 import { auth, criarBarbeariaComToken } from "../helpers/barbearia";
 import { QUINTA } from "../helpers/datas";
 import type { App } from "../../src/tipos";
@@ -249,7 +249,7 @@ describe("conflito de horário", () => {
     // mensagem não cita o 40P01.
     const violouAExclusao =
       sqlstate(erro) === "23P01" &&
-      (mensagemDoBanco(erro) ?? "").includes("sem_conflito_horario");
+      violou(erro, "sem_conflito_horario");
     const deuImpasse = sqlstate(erro) === "40P01";
 
     expect(violouAExclusao || deuImpasse).toBe(true);

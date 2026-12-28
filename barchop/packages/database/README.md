@@ -1,6 +1,7 @@
 # @barchop/database
 
-ORM: **Prisma**. `prisma/schema.prisma` é a fonte da verdade dos
+ORM: **Prisma**, em troca do 7 pro 8 (`.claude/plans/prisma-8.plan.md`,
+na raiz do repositório). `prisma/schema.prisma` é a fonte da verdade dos
 modelos; `schema.sql` na raiz deste pacote fica só como referência
 legível — não é mais o que roda.
 
@@ -21,13 +22,25 @@ recursos avançados demais do PostgreSQL. A migration inicial em
 adicionado à mão no final do arquivo, claramente marcado.
 
 **Ao criar novas migrations depois desta**, se você rodar
-`prisma migrate dev` normalmente ele vai gerar SQL baseado só no
+`prisma7 migrate dev` normalmente ele vai gerar SQL baseado só no
 `schema.prisma` — o que não inclui a constraint. Ela já existe no
 banco desde a migration inicial, então isso não é problema pra
 migrations futuras que não mexem na tabela `agendamento`. Se
 precisar alterar essa tabela, gere a migration com
 `--create-only`, confira se a constraint não foi afetada, e edite
 à mão se precisar.
+
+## Dois clientes, por enquanto
+
+`prisma` é o cliente do Prisma 7 e `db` é o do 8, no mesmo pool de
+conexões. `pnpm --filter @barchop/database generate` gera os dois.
+
+- O CLI do 7 é `prisma7` (config em `prisma7.config.ts`) e segue dono das
+  migrations. O comando `prisma` é o 8, e não tem `migrate`.
+- Uma transação é de um cliente só: função que recebe `tx` muda de
+  cliente junto com todos que a chamam.
+- Nunca rodar `prisma db update`, `db init` ou `db migrate`: o 8 não
+  conhece a EXCLUDE constraint, e ainda não assumiu o banco.
 
 ## Usando o client
 
@@ -37,6 +50,10 @@ import { prisma } from "@barchop/database";
 const servicos = await prisma.servico.findMany({
   where: { barbeariaId, ativo: true },
 });
+
+import { db } from "@barchop/database";
+
+const servicos = await db.orm.public.Servico.where({ barbeariaId, ativo: true }).all();
 ```
 
 Os tipos (`Barbearia`, `Agendamento`, etc.) vêm do

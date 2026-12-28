@@ -23,5 +23,5 @@ web-build/
 # Saída do gerador do Design System (scripts/design-system/gerar.mts).
 /scripts/design-system/saida/
 
-# Cliente do Prisma 7, gerado pelo `prisma generate` (packages/database).
+# Cliente do Prisma 7 e contrato do 8, gerados pelo `pnpm generate` (packages/database).
 /packages/database/src/generated/

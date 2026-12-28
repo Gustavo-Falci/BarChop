@@ -9,6 +9,7 @@ import { marcarAtrasadas } from "./planos-do-cliente";
 import { nomeParaEmail, primeiroNomeParaEmail } from "./texto-de-email";
 import { ErroDoProvedor, type FabricaDeProvedores } from "./provedores";
 import type { LogDoWebhook } from "./webhook-dos-planos";
+import { ehUnicaViolada } from "./erro-do-banco";
 
 // A varredura diária dos ciclos por link (plano
 // pagamentos-online-infinitepay, PR 5). A InfinitePay não renova
@@ -162,7 +163,7 @@ async function gerarLink(assinatura: AssinaturaDaVarredura, vencimento: string, 
   try {
     await prisma.linkDoCiclo.create({ data: linkParaGravar(assinatura.barbeariaId, assinatura.id, criado) });
   } catch (erro) {
-    if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === "P2002") return;
+    if (ehUnicaViolada(erro)) return;
     throw erro;
   }
 }

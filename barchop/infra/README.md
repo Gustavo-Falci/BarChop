@@ -7,7 +7,7 @@ montadas na própria VM. Só o Caddy abre porta (80 e 443).
 | Serviço | O que é |
 |---|---|
 | `postgres` | Postgres 19, volume `banco-19` |
-| `migrar` | `prisma migrate deploy` a cada `up`; a API espera ele terminar bem |
+| `migrar` | `prisma7 migrate deploy` a cada `up`; a API espera ele terminar bem |
 | `api` | `api.barchop.com.br` |
 | `web` | raiz, `www`, `painel.` e `<slug>.barchop.com.br` |
 | `caddy` | TLS (raiz + coringa por DNS-01 na Cloudflare) e proxy |

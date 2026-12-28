@@ -27,17 +27,17 @@ RUN pnpm --filter @barchop/database generate
 RUN pnpm --filter @barchop/api build
 
 # Roda uma vez a cada `docker compose up` e sai (ver compose.yaml). O
-# prisma é devDependency, e por isso a migração tem imagem própria em
+# prisma7 é devDependency, e por isso a migração tem imagem própria em
 # vez de rodar na da API.
 FROM build AS migrar
 WORKDIR /app/packages/database
 # Com o node-linker=hoisted (.npmrc) o binário mora no node_modules da
 # raiz, não no do pacote.
-CMD ["/app/node_modules/.bin/prisma", "migrate", "deploy"]
+CMD ["/app/node_modules/.bin/prisma7", "migrate", "deploy"]
 
 # A API leva o node_modules da instalação filtrada inteiro, e não um
 # `pnpm deploy --prod`: o deploy reinstala e perde o cliente que o
-# `prisma generate` escreveu. Imagem maior, sem surpresa no arranque.
+# `prisma7 generate` escreveu. Imagem maior, sem surpresa no arranque.
 FROM base AS api
 ENV NODE_ENV=production
 COPY --from=build /app/node_modules ./node_modules
